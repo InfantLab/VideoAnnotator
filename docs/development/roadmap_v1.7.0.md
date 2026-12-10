@@ -18,7 +18,7 @@ systematic answers without help.
 2026-11-23): its feedback sets v1.7.x, it is not a gate on v1.7.0.
 **Current Status**: In development on `1.7-dev` (from 2026-10-18). Phase 1: viewer design done
 (spec 023); specs 027–029 built 2026-10-19 to 2026-10-21, each with a walk-through or check by a
-person still to do (see Phase 1); movement metrics not yet specified. Phase 2 (connectors) built
+person still to do (see Phase 1); movement metrics moved to a v1.7.x point release (2026-12-10). Phase 2 (connectors) built
 2026-10-24 (spec 033), checked against fake servers built from the servers' docs; walk-through with
 real servers still to do (`specs/033-model-connectors/checks.md`). UAT and refinement of the
 built viewer started 2026-10-26 ([`uat_v1.7.0.md`](uat_v1.7.0.md)). Phase 7: the audit's chores done bar the coverage gate;
@@ -63,7 +63,8 @@ tools, decisions, journeys). Built by, in order:
       rest (label distribution, ELAN agreement) is deferred to v1.8.0 (2026-10-28). Built 2026-10-21
       ([checks](../../specs/029-videos-and-projects/checks.md): walk-through done in a browser;
       SC-001 with a first-time user and the pilot journeys still to do).
-- [ ] Movement metrics (spec to write, after 029; pulled forward from v1.8.0 Phase 3): simple
+- [ ] Movement metrics, **in a v1.7.x point release, not v1.7.0** (decided 2026-12-10; spec to
+      write; pulled forward from v1.8.0 Phase 3): simple
       per-person measures computed on the server, such as average frame-to-frame deltas of pose
       keypoints, added to the output additively and shown as numeric lanes on the Video page.
       Replaces the person-box-area lane as the movement view.
