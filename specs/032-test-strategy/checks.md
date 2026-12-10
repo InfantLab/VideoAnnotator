@@ -6,8 +6,15 @@ What was run to show each part works, and what it found. Newest last.
 
 `cd viewer && bun run e2e` starts `tests/e2e/serve.py` (a real server on a temporary folder,
 fake Ollama over HTTP, OpenAI-compatible servers through a transport, an egress guard) and runs
-J1–J6 in Chromium: **6 passed in 1.2 min** locally. J2 reports the first answer (SC-002): 0.2 s
-against the fake.
+J1–J6 and H (the hosted server) in Chromium: **7 passed in 1.3 min** locally. J2 reports the
+first answer (SC-002): 0.2 s against the fake. In CI (`.github/workflows/journeys.yml`, run
+48671990652, J1–J6): journeys 1 min 45 s with only core and the `llm` extra installed, release
+checks 35 s.
+
+H: as admin (the connect link), Settings → Ask AI → remote on (warning, "ethics approval") → add
+`https://hosted.example/v1` with a key → Ask AI → Try: "Send frames to hosted.example?" and no
+chat request at the fake; after "Send", one chat request, with the key, answered; then the server
+is removed and remote switched off.
 
 ### Independent tests
 
