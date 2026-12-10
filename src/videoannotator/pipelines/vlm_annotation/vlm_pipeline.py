@@ -38,28 +38,18 @@ from .ollama_client import OllamaVLMClient, VLMCallResult
 
 logger = logging.getLogger(__name__)
 
-# Default prompt: ported verbatim from
-# mother-infant-touch-detection/prompts/maternal_perspective.txt — Irene's
-# current best-performing single-frame binary touch-detection prompt
-# (docs/research_roadmap.md §3). Just a sensible default; any prompt works.
+# Default question: simple and generic, so a first run says something useful
+# about any video (UAT #83). Earlier versions defaulted to a touch prompt.
 DEFAULT_PROMPT = (
-    "Classify as TOUCH only if:\n"
-    "The mother's hand or arm is actually in physical contact with the infant's body.\n"
-    "\n"
-    "Classify as NO_TOUCH if:\n"
-    "The mother's hand or arm visually overlaps the infant in the image, but one is "
-    "clearly in front of or behind the other (the apparent contact is camera "
-    "perspective, not real contact).\n"
-    "The mother's hand or arm is near but not actually touching the infant.\n"
-    "\n"
-    "Return ONLY: TOUCH or NO_TOUCH."
+    "Describe the scene in one or two sentences. Then list each person you can "
+    "see, with their approximate age (infant, child or adult) and gender."
 )
 
-# Generic label extraction: matches the touch-detection labels out of the box,
-# but falls back to a truncated raw response for prompts using different
-# vocabulary — this pipeline isn't touch-detection-specific.
+# A one-word answer from a categorical question (TOUCH, NO, ...) becomes the
+# label; anything longer is kept as text, so a description that happens to
+# contain "no" isn't read as the answer NO.
 _LABEL_RE = re.compile(
-    r"\b(NO_TOUCH|TOUCH|MATERNAL_TOUCH|INFANT_TOUCH|BOTH_TOUCH|YES|NO)\b",
+    r"^\W*(NO_TOUCH|TOUCH|MATERNAL_TOUCH|INFANT_TOUCH|BOTH_TOUCH|YES|NO)\W*$",
     re.IGNORECASE,
 )
 
@@ -67,7 +57,8 @@ _LABEL_RE = re.compile(
 def _parse_label(text: str | None) -> str:
     if not text or not text.strip():
         return "EMPTY"
-    m = _LABEL_RE.search(text)
+    first = text.strip().splitlines()[0]
+    m = _LABEL_RE.match(first)
     if m:
         return m.group(1).upper()
     return re.sub(r"\s+", " ", text.strip())[:200]

@@ -58,12 +58,16 @@ describe('the Data tab', () => {
     }
   });
 
-  it('stops following when the reader scrolls, until "Follow playback"', () => {
+  it('Follow playback is a toggle that stays, off when the reader scrolls (UAT #80)', () => {
     table(demoRows());
-    expect(screen.queryByRole('button', { name: /Follow playback/ })).toBeNull();
+    const toggle = () => screen.getByRole('button', { name: /Follow playback/ });
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
     fireEvent.scroll(screen.getByRole('table'), { target: { scrollTop: 300 } });
-    fireEvent.click(screen.getByRole('button', { name: /Follow playback/ }));
-    expect(screen.queryByRole('button', { name: /Follow playback/ })).toBeNull();
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('filters by lane and searches, saying how many of how many', () => {

@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { explainFailure } from '@/lib/failureHelp';
 import { LaneCanvas } from '@/components/lanes/LaneCanvas';
 import { LaneHeader, type LaneToggles } from '@/components/lanes/LaneHeader';
 import { Playhead } from '@/components/lanes/Playhead';
@@ -320,9 +322,7 @@ export function LaneTimeline({
                   }}
                 >
                   {lane.status === 'failed' ? (
-                    <p className="truncate px-2 text-xs leading-[18px] text-destructive" title={lane.error ?? undefined} data-testid="lane-failed">
-                      Failed: {lane.error}
-                    </p>
+                    <FailedLane pipeline={lane.pipeline} error={lane.error} />
                   ) : lane.status === 'missing' ? (
                     <p className="truncate px-2 text-xs leading-[18px] text-amber-600 dark:text-amber-400" title={lane.error ?? undefined} data-testid="lane-missing">
                       {lane.error}
@@ -348,5 +348,24 @@ export function LaneTimeline({
       </div>
       {hover && <HoverCard hover={hover} />}
     </div>
+  );
+}
+
+/** A pipeline that failed on this video: why, in plain words, and where it's fixed (UAT #81, #82). */
+function FailedLane({ pipeline, error }: { pipeline: string | null; error: string | null | undefined }) {
+  const help = explainFailure(pipeline ?? '', error);
+  return (
+    <p
+      className="flex min-w-0 items-center gap-2 px-2 text-xs leading-[18px] text-destructive"
+      title={`${help.reason} ${help.advice}${error ? `\n\n${error}` : ''}`}
+      data-testid="lane-failed"
+    >
+      <span className="truncate">Failed: {help.reason}</span>
+      {help.fix && (
+        <Link to={help.fix.to} className="shrink-0 font-medium text-primary hover:underline" onClick={(event) => event.stopPropagation()}>
+          {help.fix.label} →
+        </Link>
+      )}
+    </p>
   );
 }

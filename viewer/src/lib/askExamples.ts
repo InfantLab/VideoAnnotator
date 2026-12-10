@@ -6,6 +6,11 @@ export interface ExampleQuestion {
 
 export const EXAMPLE_QUESTIONS: ExampleQuestion[] = [
   {
+    title: 'Scene and people',
+    text:
+      'Describe the scene in one or two sentences. Then list each person you can see, with their approximate age (infant, child or adult) and gender.',
+  },
+  {
     title: 'Touch',
     text:
       "Is the adult's hand or arm touching the infant's body? Overlap caused only by the camera angle is not touch.\n" +

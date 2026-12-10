@@ -158,7 +158,7 @@ def pipeline_state(job: JobSummary, name: str) -> PipelineState | None:
         if job.status == "completed":
             error = "No result was recorded"
         elif job.status == "failed":
-            error = "The run failed before this step finished"
+            error = job.error or "The run failed before this step finished"
     if status == "completed":
         return PipelineState(DONE, run_id, job.job_id, job.completed_at)
     if status == "running":

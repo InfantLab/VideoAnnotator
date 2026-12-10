@@ -34,8 +34,9 @@ describe('Runs', () => {
     expect(rows[0]).toHaveTextContent('48 videos in Peekaboo study');
     expect(within(rows[0]).getByRole('img', { name: 'Running' })).toBeInTheDocument();
     expect(within(rows[0]).getByRole('progressbar')).toBeInTheDocument();
-    expect(within(rows[1]).getByTestId('run-outcome')).toHaveTextContent('46 done, 2 failed why?');
-    expect(within(rows[1]).getByTitle('No faces model')).toBeInTheDocument();
+    // The reason said, not behind a "why?" hover (UAT #81).
+    expect(within(rows[1]).getByTestId('run-outcome')).toHaveTextContent('46 done, 2 failed · No faces model');
+    expect(within(rows[1]).getByTestId('run-failure')).toHaveAttribute('title', expect.stringContaining('report a problem'));
     expect(rows[1]).toHaveTextContent('48 videos: p01_t1.mp4, p02_t1.mp4 +46');
     expect(within(rows[1]).queryByRole('progressbar')).toBeNull();
   });

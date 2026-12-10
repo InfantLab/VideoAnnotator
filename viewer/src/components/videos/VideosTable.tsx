@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { kindColour, kindOfPipeline } from '@/lib/resultKinds';
 import type { ListContext } from '@/lib/listNavigation';
+import { explainFailure } from '@/lib/failureHelp';
 import { formatDay } from '@/lib/when';
 import { folderLabel, hrefOf, shortFolder, videoLink } from '@/lib/videosScope';
 import { useResultValues, valueKey } from '@/hooks/useResultValues';
@@ -28,11 +29,13 @@ const MARKS: Record<string, { mark: string; word: string; className: string }> =
 };
 
 function ResultMark({
+  pipeline,
   title,
   result,
   inRun,
   value,
 }: {
+  pipeline: string;
   title: string;
   result: VideoResult | undefined;
   inRun?: string;
@@ -75,10 +78,33 @@ function ResultMark({
   const look = MARKS[result.state] ?? MARKS.waiting;
   const label = `${title}: ${look.word}${result.error ? `: ${result.error}` : ''}`;
   if (result.state === 'failed') {
-    return (
-      <span className={cn('whitespace-nowrap text-xs', look.className)} title={label} aria-label={label}>
+    // Why, in plain words, and the run's page for what to do (UAT #81).
+    const help = explainFailure(pipeline, result.error);
+    const said = `${title}: failed: ${help.reason}`;
+    const hover = `${said} ${help.advice}${inRun === result.run_id ? '' : ' Click to open the run.'}`;
+    const mark = (
+      <>
         {look.mark} failed
-      </span>
+      </>
+    );
+    if (inRun === result.run_id) {
+      return (
+        <span className={cn('whitespace-nowrap text-xs', look.className)} title={hover} aria-label={said}>
+          {mark}
+        </span>
+      );
+    }
+    return (
+      <Link
+        to={hrefOf({ run: result.run_id })}
+        className={cn('whitespace-nowrap text-xs underline decoration-dotted underline-offset-2', look.className)}
+        title={hover}
+        aria-label={said}
+        onClick={(event) => event.stopPropagation()}
+        data-testid="result-failed"
+      >
+        {mark}
+      </Link>
     );
   }
   return (
@@ -282,6 +308,7 @@ export function VideosTable({
       {pipelines.map((pipeline) => (
         <td key={pipeline} className="px-2 text-center">
           <ResultMark
+            pipeline={pipeline}
             title={nameOf(pipeline)}
             result={video.results[pipeline]}
             inRun={context.kind === 'run' ? context.id : undefined}

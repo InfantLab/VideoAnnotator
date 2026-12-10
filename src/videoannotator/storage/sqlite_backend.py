@@ -490,6 +490,7 @@ class SQLiteStorageBackend(StorageBackend):
                     Job.selected_pipelines,
                     Job.config,
                     Job.started_at,
+                    Job.error_message,
                 ).order_by(Job.created_at.asc())
                 return [
                     JobSummary(
@@ -508,6 +509,7 @@ class SQLiteStorageBackend(StorageBackend):
                         config=row.config,
                         started_at=row.started_at,
                         pipelines=pipelines.get(row.id, {}),
+                        error=row.error_message,
                     )
                     for row in rows
                 ]

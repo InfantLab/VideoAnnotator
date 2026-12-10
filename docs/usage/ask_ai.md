@@ -71,7 +71,9 @@ vllm serve Qwen/Qwen3-VL-8B-Instruct --limit-mm-per-prompt '{"image": 8, "video"
 
 ## Trying a question
 
-Write the question on the left, or start from an **Example**. Say what form the
+Write the question on the left, or start from an **Example**. Without one, Ask AI
+asks a general question: describe the scene, then list each person with an
+approximate age (infant, child or adult) and gender. Say what form the
 answer should take ("Answer with one word: touching or not_touching."): the
 model answers more consistently, and the answers are easier to count.
 
@@ -209,6 +211,11 @@ Video page.
 
 **Run on more videos** opens New run with the question and sampling filled
 in; **Save as workflow** keeps them for later runs.
+
+If Ask AI fails in a run, the run's **What failed** panel (and the failed lane on
+the Video page) says why. When the model server didn't answer, refused the key or
+lacks the model, its link opens **Settings → Model servers**, where that is fixed;
+then **Run Ask AI again on these videos…** reruns just Ask AI, with the run's settings.
 
 ## Answers out
 

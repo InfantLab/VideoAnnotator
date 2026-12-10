@@ -73,7 +73,10 @@ describe('the table', () => {
     const first = rows()[0];
     // What was found, not a tick (UAT #10).
     expect(await within(first).findByLabelText('DeepFace: 2 faces (most in one frame)')).toHaveTextContent('2 faces');
-    expect(within(first).getByLabelText('Whisper large-v3-turbo: failed: No audio track')).toHaveTextContent('✕ failed');
+    // Why in plain words, and a link to the run's page with what to do (UAT #81).
+    const failed = within(first).getByLabelText("Whisper large-v3-turbo: failed: This video has no sound the pipeline could read.");
+    expect(failed).toHaveTextContent('✕ failed');
+    expect(failed).toHaveAttribute('href', expect.stringMatching(/^\/runs\//));
     expect(within(rows()[1]).getByLabelText('DeepFace: running')).toHaveTextContent('●');
     expect(within(rows()[3]).getByLabelText('DeepFace: not run')).toHaveTextContent('–');
   });
@@ -254,5 +257,31 @@ describe('status in place (UAT #6, #43)', () => {
     expect(screen.getByRole('button', { name: 'Show folders and projects' })).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(screen.getByTestId('sidebar-toggle'));
     expect(screen.getByRole('button', { name: 'Hide folders and projects' })).toBeInTheDocument();
+  });
+});
+
+describe("what failed in a run (UAT #81, #82)", () => {
+  it('says why, what to do, and where it is fixed, on the run’s page', async () => {
+    const failedAsk = (name: string) =>
+      video(name, {
+        results: {
+          vlm_annotation: {
+            state: 'failed',
+            run_id: 'b2',
+            job_id: `j-${name}`,
+            finished_at: '2026-12-10T10:00:00Z',
+            error: 'Cannot connect to Ollama: Connection refused',
+            now: null,
+            now_run_id: null,
+          },
+        },
+      });
+    mockVideosApi({ videos: (q) => videosResponse(q, { videos: [failedAsk('a.mp4'), failedAsk('b.mp4')], total: 2 }) });
+    renderAt('/runs/b2', [{ path: '/runs/:runId', element: <Videos /> }]);
+    const problem = await screen.findByTestId('run-problem');
+    expect(problem).toHaveTextContent("failed on 2 videos (a.mp4, b.mp4): The model server didn't answer.");
+    expect(within(problem).getByRole('link', { name: /Model servers/ })).toHaveAttribute('href', '/settings#ask');
+    expect(within(problem).getByRole('button', { name: /again on these 2 videos/ })).toBeEnabled();
+    expect(within(problem).getByText('Details')).toBeInTheDocument();
   });
 });

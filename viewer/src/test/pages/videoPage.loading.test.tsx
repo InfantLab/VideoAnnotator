@@ -203,7 +203,9 @@ describe('empty and error states', () => {
     wideLayout();
     renderVideoPage();
     await lanesLoaded();
-    expect(screen.getByTestId('lane-failed')).toHaveTextContent('Failed: CUDA out of memory');
+    const lane = screen.getByTestId('lane-failed');
+    expect(lane).toHaveTextContent('Failed: The graphics card ran out of memory, or failed.');
+    expect(lane).toHaveAttribute('title', expect.stringContaining('CUDA out of memory'));
   });
 
   it("shows the server's message and hint when the video can't be opened", async () => {

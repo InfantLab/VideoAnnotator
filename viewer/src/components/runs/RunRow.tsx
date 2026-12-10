@@ -14,7 +14,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Progress } from '@/components/ui/progress';
+import { usePipelineNames } from '@/hooks/usePipelineNames';
 import { useRunActions } from '@/hooks/useRunActions';
+import { explainFailure } from '@/lib/failureHelp';
 import { finishedCount, runDuration, runOutcome, runStateOf, videosWord } from '@/lib/runs';
 import { hrefOf } from '@/lib/videosScope';
 import { formatWhen } from '@/lib/when';
@@ -85,6 +87,8 @@ export function RunRow({ run }: { run: RunListItem }) {
   const state = runStateOf(run);
   const took = runDuration(run);
   const href = hrefOf({ run: run.id });
+  const { nameOf } = usePipelineNames(true);
+  const failure = run.failure ? explainFailure(run.failure_pipeline ?? '', run.failure) : null;
   return (
     <li
       className="cursor-pointer space-y-1.5 px-3 py-2.5 hover:bg-muted/50"
@@ -105,13 +109,13 @@ export function RunRow({ run }: { run: RunListItem }) {
       <div className="flex flex-wrap items-center justify-between gap-x-4 pl-6 text-xs text-muted-foreground">
         <span data-testid="run-outcome">
           {runOutcome(run)}
-          {run.failure && (
-            <>
-              {' '}
-              <abbr title={run.failure} className="cursor-help underline decoration-dotted underline-offset-2">
-                why?
-              </abbr>
-            </>
+          {failure && (
+            // Said, not behind a hover; the run's page has what to do (UAT #81).
+            <span className="text-destructive" title={`${failure.advice}${run.failure ? `\n\n${run.failure}` : ''}`} data-testid="run-failure">
+              {' · '}
+              {run.failure_pipeline ? `${nameOf(run.failure_pipeline)}: ` : ''}
+              {failure.reason}
+            </span>
           )}
         </span>
         <span className="tabular-nums">

@@ -875,6 +875,11 @@ class RunListItem(RunSummary):
     failure: str | None = Field(
         default=None, description="Why the first failed video failed, if one did"
     )
+    failure_pipeline: str | None = Field(
+        default=None,
+        description="The pipeline that failure is from; null when the whole "
+        "video failed before any pipeline said why",
+    )
 
 
 class RunListResponse(BaseModel):
@@ -885,15 +890,17 @@ class RunListResponse(BaseModel):
 SHOWN_VIDEOS = 3
 
 
-def _first_failure(run: Run) -> str | None:
+def _first_failure(run: Run) -> tuple[str | None, str | None]:
+    """(why, which pipeline) for the run's first failure: a failed video, or
+    a pipeline that failed in a video whose other pipelines finished (UAT #81:
+    a failed Ask AI in an otherwise finished run said nothing)."""
     for job in run.jobs:
-        if job.status != "failed":
-            continue
-        for result in job.pipelines.values():
-            if result.error:
-                return result.error
-        return "The run failed before it finished"
-    return None
+        for name, result in job.pipelines.items():
+            if result.status == "failed":
+                return result.error or "It failed without saying why", name
+        if job.status == "failed":
+            return job.error or "The run failed before it finished", None
+    return None, None
 
 
 def _run_item(run: Run, catalog: Catalog) -> RunListItem:
@@ -904,10 +911,12 @@ def _run_item(run: Run, catalog: Catalog) -> RunListItem:
             names.append(name)
         if len(names) == SHOWN_VIDEOS:
             break
+    failure, failure_pipeline = _first_failure(run)
     return RunListItem(
         **run_summary(run, catalog).model_dump(),
         videos=names,
-        failure=_first_failure(run),
+        failure=failure,
+        failure_pipeline=failure_pipeline,
     )
 
 

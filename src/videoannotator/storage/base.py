@@ -36,6 +36,9 @@ class JobSummary:
     config: dict[str, Any] | None = None
     started_at: datetime | None = None
     pipelines: dict[str, PipelineSummary] = field(default_factory=dict)
+    # Why the job as a whole failed (the server stopped mid-run, ...), for
+    # pipelines that never recorded a result of their own (UAT #81).
+    error: str | None = None
 
 
 def provenance_sha256(record: Any) -> str | None:
@@ -66,6 +69,7 @@ def summary_of(job: BatchJob) -> JobSummary:
         selected_pipelines=job.selected_pipelines,
         config=job.config,
         started_at=job.started_at,
+        error=job.error_message,
         pipelines={
             name: PipelineSummary(
                 _value(result.status),

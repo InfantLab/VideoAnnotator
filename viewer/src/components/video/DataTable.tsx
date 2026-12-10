@@ -153,12 +153,18 @@ export function DataTable({ rows, currentTime, selectedRow, onRowClick, filter, 
                 : `${shown.length.toLocaleString()} of ${rows.length.toLocaleString()} rows`}
           </span>
         </span>
-        {!following && (
-          <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setFollowing(true)}>
-            <LocateFixed className="mr-1 h-3 w-3" />
-            Follow playback
-          </Button>
-        )}
+        {/* Always there, showing its state: a button that vanished once pressed read as broken (UAT #80). */}
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn('h-6 px-2 text-xs', following ? 'bg-muted text-foreground' : 'text-muted-foreground')}
+          aria-pressed={following}
+          title={following ? 'The table scrolls with the video. Click, scroll or pick a row to stop.' : 'Scroll the table with the video'}
+          onClick={() => setFollowing((on) => !on)}
+        >
+          <LocateFixed className="mr-1 h-3 w-3" />
+          Follow playback{following ? ': on' : ': off'}
+        </Button>
       </div>
       <div
         ref={scroller}

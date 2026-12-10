@@ -3155,14 +3155,7 @@ export interface components {
             timestamp_sec?: number | null;
             /**
              * Prompt
-             * @default Classify as TOUCH only if:
-             *     The mother's hand or arm is actually in physical contact with the infant's body.
-             *
-             *     Classify as NO_TOUCH if:
-             *     The mother's hand or arm visually overlaps the infant in the image, but one is clearly in front of or behind the other (the apparent contact is camera perspective, not real contact).
-             *     The mother's hand or arm is near but not actually touching the infant.
-             *
-             *     Return ONLY: TOUCH or NO_TOUCH.
+             * @default Describe the scene in one or two sentences. Then list each person you can see, with their approximate age (infant, child or adult) and gender.
              */
             prompt: string;
             /** Model */
@@ -5068,6 +5061,11 @@ export interface components {
              * @description Why the first failed video failed, if one did
              */
             failure?: string | null;
+            /**
+             * Failure Pipeline
+             * @description The pipeline that failure is from; null when the whole video failed before any pipeline said why
+             */
+            failure_pipeline?: string | null;
         };
         /** RunListResponse */
         RunListResponse: {

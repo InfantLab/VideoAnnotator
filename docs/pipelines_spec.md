@@ -1,6 +1,6 @@
 # Pipeline Specifications
 
-Generated: 2026-12-10T10:54:01.409409Z
+Generated: 2026-12-10T14:33:10.119980Z
 
 This file is auto-generated. Do not edit by hand.
 
@@ -175,15 +175,7 @@ Cite: `radford2023whisper`.
 
 Asks a vision-language model your question about frames sampled every few seconds, and records its answer and reasoning for each one.
 
-What to measure: Question (`prompt`, default `Classify as TOUCH only if:
-The mother's hand or arm is actually in physical contact with the infant's body.
-
-Classify as NO_TOUCH if:
-The mother's hand or arm visually overlaps the infant in the image, but one is clearly in front of or behind the other (the apparent contact is camera perspective, not real contact).
-The mother's hand or arm is near but not actually touching the infant.
-
-Return ONLY: TOUCH or NO_TOUCH.
-`), Answer shape (`answer_shape`, default `None`), Frames per sample (`sampling_mode`, default `single_frame`), Sample every (`frame_interval_sec`, default `5.0` s), Frames apart (`burst_spacing_sec`, default `None` s).
+What to measure: Question (`prompt`, default `Describe the scene in one or two sentences. Then list each person you can see, with their approximate age (infant, child or adult) and gender.`), Answer shape (`answer_shape`, default `None`), Frames per sample (`sampling_mode`, default `single_frame`), Sample every (`frame_interval_sec`, default `5.0` s), Frames apart (`burst_spacing_sec`, default `None` s).
 
 Homepage: <https://github.com/InfantLab/VideoAnnotator/blob/master/docs/development/vlm_annotation_pipeline.md>
 

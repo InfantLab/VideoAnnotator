@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 
 from tests.fixtures.video_index import JobsDb, write_video
 from videoannotator import video_index
+from videoannotator.batch.types import JobStatus
 from videoannotator.video_index import (
     DONE,
     FAILED,
@@ -202,6 +203,20 @@ def test_a_cancelled_run_shows_as_stopped(tmp_path):
 
     faces = found.results["face_analysis"]
     assert (faces.state, faces.error) == (FAILED, video_index.STOPPED_REASON)
+
+
+def test_a_step_of_a_failed_run_says_why_the_run_failed(tmp_path):
+    jobs = JobsDb(tmp_path)
+    video = write_video(tmp_path / "data" / "p01.mp4")
+    job = jobs.make_job(video, status=JobStatus.FAILED, save=False)
+    job.selected_pipelines = ["face_analysis"]
+    job.error_message = "The server stopped while this was running"
+    jobs.storage.save_job_metadata(job)
+
+    [found] = _index(jobs).videos()
+
+    faces = found.results["face_analysis"]
+    assert (faces.state, faces.error) == (FAILED, job.error_message)
 
 
 def test_latest_pairs_pick_the_newest_completed_job(tmp_path):

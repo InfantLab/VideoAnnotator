@@ -12,6 +12,7 @@ import { AddToProject } from '@/components/videos/AddToProject';
 import { NewProjectDialog } from '@/components/videos/NewProjectDialog';
 import { ProjectHeader } from '@/components/videos/ProjectHeader';
 import { RunHeader } from '@/components/videos/RunHeader';
+import { RunProblems } from '@/components/videos/RunProblems';
 import { RunWhatChanged } from '@/components/videos/RunWhatChanged';
 import { ScopeHeader } from '@/components/videos/ScopeHeader';
 import { SelectionBar } from '@/components/videos/SelectionBar';
@@ -224,6 +225,8 @@ export default function Videos() {
             />
           )
         )}
+
+        {run && data && <RunProblems runId={run.id} videos={data.videos} nameOf={nameOf} />}
 
         {selectedPaths.length > 0 && (
           <SelectionBar paths={selectedPaths} project={project} onClear={() => setSelected(new Set())}>

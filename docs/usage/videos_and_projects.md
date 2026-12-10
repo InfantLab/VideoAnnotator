@@ -34,7 +34,7 @@ The marks in a pipeline's column:
 | ✓ | done: open the video to see the results |
 | ● | running |
 | ◌ | waiting its turn |
-| ✕ | failed: hover for why |
+| ✕ | failed: hover for why; click to open the run, where **What failed** explains it |
 | – | not run |
 
 A video whose file has gone from the server stays in the list, marked **not on the server**, with
@@ -143,6 +143,13 @@ runs): its videos, its progress, and **Cancel**, **Retry failed videos**, **Run 
 **Delete run**. When it has finished, its header leads with its results:
 **48 videos → results table**, with **ELAN** and **Methods** beside it. A run of Ask AI's question
 adds **Compare answers**.
+
+When anything in a run failed, **What failed** under the header lists each pipeline that failed,
+on which videos, and why in plain words, with what to do: a link to where it is fixed (a model
+server, a Hugging Face token, installing a pipeline) and **Run *pipeline* again on these
+videos…**, which opens New run with just that pipeline, those videos and the run's settings.
+**Details** shows the messages as the pipeline gave them, for a problem report. A pipeline that
+can't work on a video (no sound to read) says so rather than offering to run it again.
 
 Each video's Video page lists every run on it under **Runs**: its status (and place in the queue
 while waiting), each pipeline's outcome and error, its settings, where its results are, **Download
