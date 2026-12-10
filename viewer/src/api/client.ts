@@ -81,6 +81,11 @@ import type {
 import { APIError } from './handleError';
 import { API_TOKEN_STORAGE_KEY, API_URL_STORAGE_KEY, defaultApiUrl, normalizeApiUrl } from '@/lib/apiConnection';
 
+type Schemas = components['schemas'];
+
+/** A server answer's fields by their schema names, values unchecked: the mappers below check them. */
+type Raw<T> = { [K in keyof T]?: unknown };
+
 const optionalString = (value: unknown): string | undefined =>
   typeof value === 'string' && value ? value : undefined;
 
@@ -88,7 +93,7 @@ const optionalNumber = (value: unknown): number | undefined =>
   typeof value === 'number' ? value : undefined;
 
 /** The pipeline guide (VideoAnnotator spec 026); nulls become undefined. */
-function mapGuide(record: Record<string, unknown>): Partial<PipelineDescriptor> {
+function mapGuide(record: Raw<Schemas['PipelineInfo']>): Partial<PipelineDescriptor> {
   const benchmarks = Array.isArray(record.benchmarks)
     ? (record.benchmarks as Record<string, unknown>[]).map((b) => ({
         name: String(b.name),
@@ -111,7 +116,7 @@ function mapGuide(record: Record<string, unknown>): Partial<PipelineDescriptor> 
   };
 }
 
-function mapTokenStatus(raw: Record<string, unknown>): HuggingFaceTokenStatus {
+function mapTokenStatus(raw: components['schemas']['HuggingFaceTokenStatus']): HuggingFaceTokenStatus {
   const source = raw.source;
   const check = raw.check;
   return {
@@ -123,8 +128,8 @@ function mapTokenStatus(raw: Record<string, unknown>): HuggingFaceTokenStatus {
   };
 }
 
-function mapParameter(raw: Record<string, unknown>): PipelineParameterSchema {
-  const appliesWhen = raw.applies_when ?? raw.appliesWhen;
+function mapParameter(raw: Raw<Schemas['PipelineParameterSchema']>): PipelineParameterSchema {
+  const appliesWhen = raw.applies_when;
   return {
     ...(raw as unknown as PipelineParameterSchema),
     label: optionalString(raw.label),
@@ -142,7 +147,7 @@ function mapParameter(raw: Record<string, unknown>): PipelineParameterSchema {
 const mapReadinessItems = (value: unknown): ReadinessItem[] =>
   Array.isArray(value)
     ? value
-        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .filter((item): item is Raw<Schemas['ReadinessItem']> => Boolean(item) && typeof item === 'object')
         .map((item) => ({
           kind: String(item.kind ?? ''),
           name: String(item.name ?? ''),
@@ -155,7 +160,7 @@ const mapReadinessItems = (value: unknown): ReadinessItem[] =>
 /** snake_case `readiness` (VideoAnnotator spec 011) -> PipelineReadiness; undefined from older servers. */
 const mapReadiness = (value: unknown): PipelineReadiness | undefined => {
   if (!value || typeof value !== 'object') return undefined;
-  const r = value as Record<string, unknown>;
+  const r = value as Raw<Schemas['PipelineReadiness']>;
   if (typeof r.state !== 'string') return undefined;
   return {
     state: r.state,
@@ -227,14 +232,7 @@ const isValidToken = (token: string): boolean => {
 // Regenerate with scripts/gen_viewer_api_types.sh after changing the server's API.
 export type JobResponse = components['schemas']['JobResponse'];
 
-export interface BatchRerunResult {
-  batch_id: string;
-  rerun_of_batch: string;
-  created: string[];
-  skipped: { job_id: string; reason: string }[];
-  /** Moved videos found in the chosen folder (spec 022). */
-  relocated?: { job_id: string; from: string; to: string }[];
-}
+export type BatchRerunResult = components['schemas']['BatchRerunResponse'];
 export type JobListResponse = components['schemas']['JobListResponse'];
 export type PipelineResponse = components['schemas']['PipelineInfo'];
 export type SubmitJobRequest = NonNullable<paths['/api/v1/jobs/']['post']['requestBody']>['content']['multipart/form-data'];
@@ -419,60 +417,35 @@ class APIClient {
     }
 
     const descriptors: PipelineDescriptor[] = pipelines.map((pipeline) => {
-      const record = pipeline as unknown as Record<string, unknown>;
-      const slug = record.slug;
+      const record: Raw<Schemas['PipelineInfo']> = pipeline;
       const name = record.name;
       const displayName = record.display_name;
       const description = record.description;
       const family = record.pipeline_family;
-      const category = record.category;
-      const version = record.version;
       const variant = record.variant;
-      const modelName = record.model_name;
-      const outputFormats = record.output_formats;
       const outputs = record.outputs;
-      const defaultEnabled = record.default_enabled;
       const enabled = record.enabled;
       const available = record.available;
       const installHint = record.install_hint;
 
-      const formatsFromOutputs = Array.isArray(outputs)
+      const outputFormats = Array.isArray(outputs)
         ? outputs
             .map((output) => (output && typeof output === 'object' ? (output as Record<string, unknown>).format : null))
             .filter((value): value is string => typeof value === 'string')
         : [];
 
-      const resolvedOutputFormats = Array.isArray(outputFormats)
-        ? outputFormats.filter((value): value is string => typeof value === 'string')
-        : formatsFromOutputs;
-
       return {
-        id:
-          (typeof slug === 'string' && slug) ||
-          (typeof name === 'string' && name) ||
-          'unknown',
+        id: (typeof name === 'string' && name) || 'unknown',
         name:
           (typeof displayName === 'string' && displayName) ||
           (typeof name === 'string' && name) ||
           'unknown',
         description: typeof description === 'string' ? description : undefined,
-        group:
-          (typeof family === 'string' && family) ||
-          (typeof category === 'string' && category) ||
-          undefined,
+        group: (typeof family === 'string' && family) || undefined,
         // The variant names the method, not a version; it's shown as the model.
-        version: (typeof version === 'string' && version) || undefined,
-        model:
-          (typeof modelName === 'string' && modelName) ||
-          (typeof variant === 'string' && variant) ||
-          undefined,
-        outputFormats: resolvedOutputFormats,
-        defaultEnabled:
-          typeof defaultEnabled === 'boolean'
-            ? defaultEnabled
-            : typeof enabled === 'boolean'
-              ? enabled
-              : true,
+        model: (typeof variant === 'string' && variant) || undefined,
+        outputFormats,
+        defaultEnabled: typeof enabled === 'boolean' ? enabled : true,
         capabilities: Array.isArray(record.capabilities)
           ? (record.capabilities as PipelineCapability[])
           : undefined,
@@ -554,7 +527,7 @@ class APIClient {
       try {
         const data = await this.request<unknown>(endpoint);
         if (data && typeof data === 'object') {
-          const record = data as Record<string, unknown>;
+          const record = data as Raw<Schemas['PipelineSchemaResponse']>;
           const parameters = record.parameters;
 
           if (!Array.isArray(parameters)) {
@@ -563,13 +536,8 @@ class APIClient {
 
           this.featureFlags.pipelineSchemas = true;
           return {
-            pipeline: (record.pipeline as PipelineDescriptor | undefined) ?? {
-              id: pipelineId,
-              name: (typeof record.name === 'string' ? record.name : pipelineId),
-              description: typeof record.description === 'string' ? record.description : undefined,
-              group: typeof record.group === 'string' ? record.group : undefined
-            },
-            parameters: (parameters as Record<string, unknown>[]).map(mapParameter)
+            pipeline: (record.pipeline as PipelineDescriptor | undefined) ?? { id: pipelineId, name: pipelineId },
+            parameters: (parameters as Raw<Schemas['PipelineParameterSchema']>[]).map(mapParameter)
           };
         }
       } catch (error) {
@@ -631,16 +599,7 @@ class APIClient {
    */
   async getExtrasGroups(): Promise<ExtrasGroupInfo[] | null> {
     try {
-      const response = await this.request<{
-        extras: {
-          name: string;
-          pipelines: string[];
-          installed: boolean;
-          approx_download_mb: number | null;
-          includes_gpu_torch: boolean;
-          install_job_id: string | null;
-        }[];
-      }>('/api/v1/pipelines/extras');
+      const response = await this.request<components['schemas']['ExtrasGroupListResponse']>('/api/v1/pipelines/extras');
       return response.extras.map((g) => ({
         name: g.name,
         pipelines: g.pipelines,
@@ -676,13 +635,13 @@ class APIClient {
   }
 
   async getHuggingFaceToken(): Promise<HuggingFaceTokenStatus> {
-    return mapTokenStatus(await this.request<Record<string, unknown>>('/api/v1/system/huggingface-token'));
+    return mapTokenStatus(await this.request<components['schemas']['HuggingFaceTokenStatus']>('/api/v1/system/huggingface-token'));
   }
 
   /** Check and save a token on the server (admin). Rejected tokens throw an APIError (HF_TOKEN_REJECTED). */
   async saveHuggingFaceToken(token: string): Promise<HuggingFaceTokenStatus> {
     return mapTokenStatus(
-      await this.request<Record<string, unknown>>('/api/v1/system/huggingface-token', {
+      await this.request<components['schemas']['HuggingFaceTokenStatus']>('/api/v1/system/huggingface-token', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token }),
@@ -692,7 +651,7 @@ class APIClient {
 
   async removeHuggingFaceToken(): Promise<HuggingFaceTokenStatus> {
     return mapTokenStatus(
-      await this.request<Record<string, unknown>>('/api/v1/system/huggingface-token', { method: 'DELETE' })
+      await this.request<components['schemas']['HuggingFaceTokenStatus']>('/api/v1/system/huggingface-token', { method: 'DELETE' })
     );
   }
 
@@ -993,7 +952,7 @@ class APIClient {
       ? '/api/v1/pipelines?include_unavailable=true'
       : '/api/v1/pipelines';
     const response = await this.request<
-      { pipelines: PipelineResponse[]; total?: number; restart_required?: boolean } | PipelineResponse[]
+      components['schemas']['PipelineListResponse'] | PipelineResponse[]
     >(endpoint);
 
     // Handle both legacy format (direct array) and new format (object with pipelines key)
@@ -1015,12 +974,7 @@ class APIClient {
    * finding out via a bare 403. Absent on pre-v1.5.0 servers (404).
    */
   async getCurrentUser(): Promise<CurrentUser> {
-    const response = await this.request<{
-      id: string | number;
-      username: string;
-      email: string;
-      is_admin: boolean;
-    }>('/api/v1/auth/me');
+    const response = await this.request<components['schemas']['CurrentUserResponse']>('/api/v1/auth/me');
 
     return {
       id: response.id,
@@ -1035,7 +989,7 @@ class APIClient {
    * POST /api/v1/pipelines/extras/{extra}/install (admin-only; 401/403/422 propagate as APIError)
    */
   async installPipelineExtras(extraName: string): Promise<ExtrasInstallTriggerResponse> {
-    const response = await this.request<{ job_id: string; extra_name: string; status: string }>(
+    const response = await this.request<components['schemas']['ExtrasInstallTriggerResponse']>(
       `/api/v1/pipelines/extras/${encodeURIComponent(extraName)}/install`,
       { method: 'POST' }
     );
@@ -1052,18 +1006,7 @@ class APIClient {
    * GET /api/v1/pipelines/extras/install-jobs/{job_id} (404 once the job is unknown/expired)
    */
   async getExtrasInstallJob(jobId: string): Promise<ExtrasInstallJob> {
-    const response = await this.request<{
-      job_id: string;
-      extra_name: string;
-      status: string;
-      created_at: string;
-      started_at: string | null;
-      finished_at: string | null;
-      command_output: string | null;
-      restart_required?: boolean;
-      activation?: string | null;
-      conflicting_distributions?: { name: string; old_version: string; new_version: string | null }[];
-    }>(`/api/v1/pipelines/extras/install-jobs/${encodeURIComponent(jobId)}`);
+    const response = await this.request<components['schemas']['ExtrasInstallJobResponse']>(`/api/v1/pipelines/extras/install-jobs/${encodeURIComponent(jobId)}`);
 
     return {
       jobId: response.job_id,
@@ -1092,13 +1035,7 @@ class APIClient {
    */
   async getVlmModels(server?: string): Promise<VlmModelsResponse> {
     const query = server && server !== 'default' ? `?server=${encodeURIComponent(server)}` : '';
-    const response = await this.request<{
-      base_url: string;
-      models: string[];
-      endpoint?: { host: string; class: 'local' | 'remote'; confirmed: boolean } | null;
-      server?: string;
-      kind?: 'ollama' | 'openai_compatible';
-    }>(`/api/v1/vlm/models${query}`);
+    const response = await this.request<components['schemas']['VlmModelsResponse']>(`/api/v1/vlm/models${query}`);
     return {
       baseUrl: response.base_url,
       models: response.models,
@@ -1242,7 +1179,7 @@ class APIClient {
 
   /** What each finished result found, as one value, by `<job_id>/<pipeline>` (UAT #10). */
   async getResultValues(results: { job_id: string; pipeline: string }[]): Promise<ResultValues> {
-    const response = await this.request<{ values: ResultValues }>('/api/v1/videos/values', {
+    const response = await this.request<components['schemas']['ValuesResponse']>('/api/v1/videos/values', {
       method: 'POST',
       body: JSON.stringify({ results }),
     });
@@ -1306,7 +1243,7 @@ class APIClient {
 
   /** A video's notes, by start (spec 028). */
   async listNotes(path: string): Promise<VideoNote[]> {
-    const response = await this.request<{ notes: VideoNote[] }>(`/api/v1/videos/notes?${new URLSearchParams({ path })}`);
+    const response = await this.request<components['schemas']['NotesResponse']>(`/api/v1/videos/notes?${new URLSearchParams({ path })}`);
     return response.notes;
   }
 
@@ -1559,12 +1496,7 @@ class APIClient {
   async cancelJob(
     jobId: string,
     reason?: string
-  ): Promise<{
-    job_id: string;
-    status: 'cancelled' | 'cancelling';
-    message: string;
-    cancelled_at?: string;
-  }> {
+  ): Promise<JobResponse> {
     const payload = reason ? { reason } : undefined;
 
     return this.request(`/api/v1/jobs/${jobId}/cancel`, {
@@ -1706,26 +1638,9 @@ class APIClient {
    * @returns Validation result with errors/warnings
    * @throws APIError if validation request fails
    */
-  async validateConfig(config: Record<string, unknown>): Promise<{
-    valid: boolean;
-    errors: Array<{
-      field: string;
-      message: string;
-      severity: 'error' | 'warning' | 'info';
-      error_code?: string;
-      hint?: string;
-      suggested_value?: unknown;
-    }>;
-    warnings: Array<{
-      field: string;
-      message: string;
-      severity: 'error' | 'warning' | 'info';
-      error_code?: string;
-      hint?: string;
-      suggested_value?: unknown;
-    }>;
-    validated_config?: Record<string, unknown>;
-  }> {
+  async validateConfig(
+    config: Record<string, unknown>
+  ): Promise<components['schemas']['videoannotator__api__v1__config__ConfigValidationResponse']> {
     return this.request('/api/v1/config/validate', {
       method: 'POST',
       body: JSON.stringify({ config }),
@@ -1744,26 +1659,7 @@ class APIClient {
   async validatePipeline(
     pipelineName: string,
     config: Record<string, unknown>
-  ): Promise<{
-    valid: boolean;
-    errors: Array<{
-      field: string;
-      message: string;
-      severity: 'error' | 'warning' | 'info';
-      error_code?: string;
-      hint?: string;
-      suggested_value?: unknown;
-    }>;
-    warnings: Array<{
-      field: string;
-      message: string;
-      severity: 'error' | 'warning' | 'info';
-      error_code?: string;
-      hint?: string;
-      suggested_value?: unknown;
-    }>;
-    validated_config?: Record<string, unknown>;
-  }> {
+  ): Promise<components['schemas']['videoannotator__api__v1__pipelines__ConfigValidationResponse']> {
     return this.request(`/api/v1/pipelines/${pipelineName}/validate`, {
       method: 'POST',
       body: JSON.stringify({ config }),

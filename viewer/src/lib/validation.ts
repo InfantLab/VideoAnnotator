@@ -390,38 +390,6 @@ export const ErrorEnvelopeSchema = z.object({
 });
 
 /**
- * Job cancellation response
- */
-export const JobCancellationResponseSchema = z.object({
-    job_id: z.string(),
-    status: z.enum(['cancelled', 'cancelling']),
-    message: z.string(),
-    cancelled_at: z.string().optional(),
-});
-
-/**
- * Validation issue
- */
-export const ValidationIssueSchema = z.object({
-    field: z.string(),
-    message: z.string(),
-    severity: z.enum(['error', 'warning', 'info']),
-    error_code: z.string().optional(),
-    hint: z.string().optional(),
-    suggested_value: z.unknown().optional(),
-});
-
-/**
- * Config validation result
- */
-export const ConfigValidationResultSchema = z.object({
-    valid: z.boolean(),
-    errors: z.array(ValidationIssueSchema),
-    warnings: z.array(ValidationIssueSchema),
-    validated_config: z.record(z.unknown()).optional(),
-});
-
-/**
  * GPU status
  */
 export const GpuStatusSchema = z.object({

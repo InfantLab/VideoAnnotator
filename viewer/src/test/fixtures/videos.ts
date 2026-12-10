@@ -224,6 +224,7 @@ export function workflow(over: Partial<Preset> = {}): Preset {
     owner_user_id: 'u1',
     selected_pipelines: ['face_analysis'],
     config: { face_analysis: { min_face_size: 40 } },
+    tags: {},
     created_at: '2026-10-12T11:00:00Z',
     export_choices: { table: 'csv', elan: true, methods: true },
     source: { kind: 'project', id: PROJECT_ID, name: 'Peekaboo study' },

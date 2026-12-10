@@ -76,11 +76,11 @@ matching check fails and names it.
 
 **Independent test**: rename a field in one response model; the schema check fails naming it.
 
-- [ ] T026 [US3] Add a step to the `viewer` job in `.github/workflows/ci-cd.yml`: set up uv and Python, `bash scripts/gen_viewer_api_types.sh`, `git diff --exit-code viewer/src/api/schema.d.ts` with a message saying to regenerate and commit (FR-014)
-- [ ] T027 [P] [US3] Convert server-answer types in `viewer/src/types/api.ts` to aliases of `components['schemas']` from `viewer/src/api/schema.d.ts` (keep viewer-only types); fix what the type check then finds
-- [ ] T028 [P] [US3] Same for `viewer/src/types/pipelines.ts`, `batches.ts`, `datasets.ts`, `ingest.ts`, `presets.ts`, `prompts.ts`
-- [ ] T029 [US3] Type the server stand-ins in `viewer/src/test/fixtures/` with those aliases so `bun run typecheck` rejects a stand-in the server couldn't return (FR-016); fix the stand-ins it rejects
-- [ ] T030 [US3] Independent test: rename a field in one response model, confirm the schema step fails; regenerate, confirm the type check names the viewer code that used it; restore. Record in `checks.md`
+- [x] T026 [US3] (In the Release gate's `release-checks` job, `.github/workflows/journeys.yml`: `ci-cd.yml` doesn't run on `1.7-dev`.) Add a step to the `viewer` job in `.github/workflows/ci-cd.yml`: set up uv and Python, `bash scripts/gen_viewer_api_types.sh`, `git diff --exit-code viewer/src/api/schema.d.ts` with a message saying to regenerate and commit (FR-014)
+- [x] T027 [P] [US3] Convert server-answer types in `viewer/src/types/api.ts` to aliases of `components['schemas']` from `viewer/src/api/schema.d.ts` (keep viewer-only types); fix what the type check then finds
+- [x] T028 [P] [US3] Same for `viewer/src/types/pipelines.ts`, `batches.ts`, `datasets.ts`, `ingest.ts`, `presets.ts`, `prompts.ts`
+- [x] T029 [US3] Type the server stand-ins in `viewer/src/test/fixtures/` with those aliases so `bun run typecheck` rejects a stand-in the server couldn't return (FR-016); fix the stand-ins it rejects
+- [x] T030 [US3] Independent test: rename a field in one response model, confirm the schema step fails; regenerate, confirm the type check names the viewer code that used it; restore. Record in `checks.md`
 
 ---
 

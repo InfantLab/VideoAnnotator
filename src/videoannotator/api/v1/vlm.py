@@ -10,7 +10,7 @@ is representative of what a real job would actually produce.
 
 import json
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from pydantic import BaseModel, Field
@@ -54,7 +54,7 @@ router = APIRouter()
 
 class VlmEndpoint(BaseModel):
     host: str
-    class_: str = Field(alias="class", description="local or remote")
+    class_: Literal["local", "remote"] = Field(alias="class")
     confirmed: bool
 
     model_config = {"populate_by_name": True}
@@ -65,7 +65,7 @@ class VlmModelsResponse(BaseModel):
     models: list[str]
     endpoint: VlmEndpoint | None = None
     server: str = Field("default", description="The listed server's id")
-    kind: str = Field("ollama", description="ollama or openai_compatible")
+    kind: Literal["ollama", "openai_compatible"] = "ollama"
 
 
 @router.get(

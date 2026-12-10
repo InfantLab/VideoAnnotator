@@ -17,6 +17,7 @@ from ...registry.pipeline_registry import (
     get_registry,
     guide_fields,
 )
+from ...validation.models import FieldError, FieldWarning
 from .. import extras_install
 from ..errors import APIError
 from ..middleware.auth import require_admin
@@ -755,8 +756,8 @@ class ConfigValidationResponse(BaseModel):
     """Response for config validation."""
 
     valid: bool
-    errors: list[dict[str, Any]]
-    warnings: list[dict[str, Any]]
+    errors: list[FieldError]
+    warnings: list[FieldWarning]
     message: str
 
 
@@ -793,8 +794,8 @@ async def validate_pipeline_config(
 
         return ConfigValidationResponse(
             valid=result.valid,
-            errors=[e.model_dump() for e in result.errors],
-            warnings=[w.model_dump() for w in result.warnings],
+            errors=result.errors,
+            warnings=result.warnings,
             message=message,
         )
 

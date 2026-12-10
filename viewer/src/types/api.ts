@@ -1,3 +1,5 @@
+import type { components } from '@/api/schema';
+
 // API types for VideoAnnotator v1.3.0
 // Types for enhanced server features: cancellation, validation, enhanced health
 
@@ -74,63 +76,30 @@ export interface CurrentUser {
 }
 
 // =============================================================================
-// JOB CANCELLATION (v1.3.0)
+// CONFIG VALIDATION
 // =============================================================================
 
-/**
- * Job cancellation request payload
- */
-export interface CancelJobRequest {
-  reason?: string;
-}
+/** POST /api/v1/config/validate: errors and warnings, each naming its pipeline. */
+export type ConfigValidationResult =
+  components['schemas']['videoannotator__api__v1__config__ConfigValidationResponse'];
 
-/**
- * Job cancellation response
- */
-export interface JobCancellationResponse {
-  job_id: string;
-  status: 'cancelled' | 'cancelling';
-  message: string;
-  cancelled_at?: string;
-}
+export type ValidationSeverity = 'error' | 'warning';
 
-// =============================================================================
-// CONFIG VALIDATION (v1.3.0)
-// =============================================================================
-
-/**
- * Configuration validation request
- */
-export interface ConfigValidationRequest {
-  config: Record<string, unknown>;
-  pipeline_name?: string;
-}
-
-/**
- * Validation issue severity
- */
-export type ValidationSeverity = 'error' | 'warning' | 'info';
-
-/**
- * Single validation issue
- */
+/** One error or warning as the panel shows it; severity is which list it came in. */
 export interface ValidationIssue {
   field: string;
   message: string;
   severity: ValidationSeverity;
-  error_code?: string;
-  hint?: string;
-  suggested_value?: unknown;
+  code?: string | null;
+  /** An error's hint or a warning's suggestion. */
+  hint?: string | null;
 }
 
-/**
- * Configuration validation result
- */
-export interface ConfigValidationResult {
-  valid: boolean;
-  errors: ValidationIssue[];
-  warnings: ValidationIssue[];
-  validated_config?: Record<string, unknown>;
+export function validationIssues(result: ConfigValidationResult): ValidationIssue[] {
+  return [
+    ...result.errors.map((e) => ({ field: e.field, message: e.message, severity: 'error' as const, code: e.code, hint: e.hint })),
+    ...result.warnings.map((w) => ({ field: w.field, message: w.message, severity: 'warning' as const, hint: w.suggestion })),
+  ];
 }
 
 // =============================================================================
@@ -212,49 +181,6 @@ export type HealthResponse = EnhancedHealthResponse | LegacyHealthResponse;
 // =============================================================================
 // JOB MANAGEMENT (Extended for v1.3.0)
 // =============================================================================
-
-/**
- * Job status including new cancelled state
- */
-export type JobStatus =
-  | 'pending'
-  | 'queued'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'cancelling'; // Transition state during cancellation
-
-/**
- * Cancellable job statuses
- */
-export type CancellableStatus = 'pending' | 'queued' | 'running';
-
-/**
- * Check if a job status allows cancellation
- */
-export function isCancellable(status: JobStatus): status is CancellableStatus {
-  return status === 'pending' || status === 'queued' || status === 'running';
-}
-
-/**
- * Extended job interface with cancellation support
- */
-export interface Job {
-  job_id: string;
-  status: JobStatus;
-  created_at: string;
-  updated_at?: string;
-  completed_at?: string;
-  cancelled_at?: string;
-  pipeline_name: string;
-  config: Record<string, unknown>;
-  input_file?: string;
-  output_file?: string;
-  error_message?: string;
-  progress?: number;
-  logs?: string[];
-}
 
 // =============================================================================
 // CACHE KEYS (React Query)

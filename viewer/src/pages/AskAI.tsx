@@ -45,7 +45,7 @@ import { parseApiError } from '@/lib/errorHandling';
 import { estimate } from '@/lib/estimate';
 import { saveBlob, zipBlobs } from '@/lib/exports';
 import { formatClock, formatClockTenths } from '@/lib/lanes';
-import { chooseMoments, samplePoints, samplingToConfig } from '@/lib/sampling';
+import { chooseMoments, clipSettings, samplePoints, samplingToConfig } from '@/lib/sampling';
 import { askWizardStart } from '@/lib/wizardStart';
 import { runState } from '@/lib/runTarget';
 import { cleanShape, shapeProblem, withShapeSentence } from '@/lib/answerShape';
@@ -92,7 +92,7 @@ function useDebounced<T>(value: T, ms: number): T {
 /** Frames shown beside the video: the ones a sample sends, from the server's own decoder. */
 function FrameStrip({ path, t, sampling }: { path: string; t: number | null; sampling: AskSampling }) {
   const frames = sampling.frames ?? 1;
-  const clip = sampling.clip ?? null;
+  const clip = clipSettings(sampling.clip);
   const { data, isFetching } = useQuery({
     queryKey: ['ask', 'frames', path, t, sampling.interval, frames, sampling.spacing, clip?.length, clip?.fps],
     queryFn: () =>

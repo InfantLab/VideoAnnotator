@@ -1,6 +1,7 @@
 /**
- * Shared type definitions for VideoAnnotator v1.2.x pipeline discovery
- * and parameter schema introspection.
+ * Pipelines as the viewer holds them: camelCase, mapped in `api/client.ts` from the server's
+ * answers. The mappers read those answers by their schema names (`Raw<Schemas[...]>`), so a
+ * renamed server field fails the type check there.
  */
 
 import type { ModelEndpoint } from './ask';

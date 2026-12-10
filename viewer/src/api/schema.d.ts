@@ -2994,7 +2994,7 @@ export interface components {
              * Stopped
              * @default false
              */
-            stopped: boolean;
+            stopped?: boolean;
         };
         /** Answer */
         Answer: {
@@ -3004,12 +3004,12 @@ export interface components {
              * Frame Numbers
              * @default []
              */
-            frame_numbers: number[];
+            frame_numbers?: number[];
             /**
              * Frame Times
              * @default []
              */
-            frame_times: number[];
+            frame_times?: number[];
             /**
              * Status
              * @enum {string}
@@ -3047,7 +3047,7 @@ export interface components {
              * @description A listed server's id
              * @default default
              */
-            server: string;
+            server?: string;
         };
         /** BatchCancelResponse */
         BatchCancelResponse: {
@@ -3158,19 +3158,19 @@ export interface components {
              * Prompt
              * @default Describe the scene in one or two sentences. Then list each person you can see, with their approximate age (infant, child or adult) and gender.
              */
-            prompt: string;
+            prompt?: string;
             /** Model */
             model: string;
             /**
              * Sampling Mode
              * @default single_frame
              */
-            sampling_mode: string;
+            sampling_mode?: string;
             /**
              * Frame Interval Sec
              * @default 5
              */
-            frame_interval_sec: number;
+            frame_interval_sec?: number;
             /**
              * Burst Offsets
              * @description JSON-encoded list[int], e.g. '[-2,-1,0,1,2]'
@@ -3185,7 +3185,7 @@ export interface components {
              * Think
              * @default false
              */
-            think: boolean;
+            think?: boolean;
             /** Base Url */
             base_url?: string | null;
             /**
@@ -3193,7 +3193,7 @@ export interface components {
              * @description ollama or openai_compatible
              * @default ollama
              */
-            backend: string;
+            backend?: string;
             /**
              * Answer Shape
              * @description JSON-encoded answer shape (spec 033), or none
@@ -3247,12 +3247,12 @@ export interface components {
              * Length
              * @default 2
              */
-            length: number;
+            length?: number;
             /**
              * Fps
              * @default 4
              */
-            fps: number;
+            fps?: number;
         };
         /** ConfirmRequest */
         ConfirmRequest: {
@@ -3286,7 +3286,7 @@ export interface components {
              * Is Admin
              * @default false
              */
-            is_admin: boolean;
+            is_admin?: boolean;
         };
         /**
          * DatasetCreateRequest
@@ -3304,20 +3304,20 @@ export interface components {
              * Video Manifest
              * @default []
              */
-            video_manifest: components["schemas"]["VideoManifestEntry"][];
+            video_manifest?: components["schemas"]["VideoManifestEntry"][];
             /** Server Folder */
             server_folder?: string | null;
             /**
              * Server Folder Recursive
              * @default false
              */
-            server_folder_recursive: boolean;
+            server_folder_recursive?: boolean;
             /**
              * Server Selection
              * @description The manifest is a chosen subset of server_folder (spec 022): using the dataset runs exactly those videos, and files added to the folder are not differences
              * @default false
              */
-            server_selection: boolean;
+            server_selection?: boolean;
         };
         /** DatasetListResponse */
         DatasetListResponse: {
@@ -3350,12 +3350,12 @@ export interface components {
              * Server Folder Recursive
              * @default false
              */
-            server_folder_recursive: boolean;
+            server_folder_recursive?: boolean;
             /**
              * Server Selection
              * @default false
              */
-            server_selection: boolean;
+            server_selection?: boolean;
             /** @description The settings a new run on it starts from (spec 029); null until a run starts on it or someone sets them */
             current_settings?: components["schemas"]["RunSettings"] | null;
             /**
@@ -3435,7 +3435,7 @@ export interface components {
              * @default ollama
              * @enum {string}
              */
-            backend: "ollama" | "openai_compatible";
+            backend?: "ollama" | "openai_compatible";
             /** Answer Shape */
             answer_shape?: {
                 [key: string]: unknown;
@@ -3444,13 +3444,13 @@ export interface components {
              * Think
              * @default false
              */
-            think: boolean;
+            think?: boolean;
             /** @default {
              *       "interval": 5,
              *       "start": 0,
              *       "frames": 1
              *     } */
-            sampling: components["schemas"]["Sampling"];
+            sampling?: components["schemas"]["Sampling"];
         };
         /** EndpointState */
         EndpointState: {
@@ -3470,13 +3470,13 @@ export interface components {
              * @description Frames may go there now: local, or confirmed and allowed
              * @default true
              */
-            sendable: boolean;
+            sendable?: boolean;
             /**
              * Before Switch
              * @description Confirmed before remote servers needed switching on
              * @default false
              */
-            before_switch: boolean;
+            before_switch?: boolean;
         };
         /** EntriesResponse */
         EntriesResponse: {
@@ -3514,7 +3514,7 @@ export interface components {
              * @default ollama
              * @enum {string}
              */
-            backend: "ollama" | "openai_compatible";
+            backend?: "ollama" | "openai_compatible";
             /** Answer Shape */
             answer_shape?: {
                 [key: string]: unknown;
@@ -3552,7 +3552,7 @@ export interface components {
              * Starred
              * @default false
              */
-            starred: boolean;
+            starred?: boolean;
             /** Created At */
             created_at: string;
             /** Finished At */
@@ -3592,7 +3592,7 @@ export interface components {
              * Includes Gpu Torch
              * @default false
              */
-            includes_gpu_torch: boolean;
+            includes_gpu_torch?: boolean;
             /** Install Job Id */
             install_job_id?: string | null;
         };
@@ -3630,14 +3630,14 @@ export interface components {
              * Restart Required
              * @default false
              */
-            restart_required: boolean;
+            restart_required?: boolean;
             /** Activation */
             activation?: string | null;
             /**
              * Conflicting Distributions
              * @default []
              */
-            conflicting_distributions: components["schemas"]["ConflictingDistribution"][];
+            conflicting_distributions?: components["schemas"]["ConflictingDistribution"][];
         };
         /**
          * ExtrasInstallTriggerResponse
@@ -3650,6 +3650,53 @@ export interface components {
             extra_name: string;
             /** Status */
             status: string;
+        };
+        /**
+         * FieldError
+         * @description Represents a configuration field error.
+         */
+        FieldError: {
+            /**
+             * Field
+             * @description Dotted path to the invalid field
+             */
+            field: string;
+            /**
+             * Message
+             * @description Human-readable error message
+             */
+            message: string;
+            /**
+             * Code
+             * @description Machine-readable error code
+             */
+            code: string;
+            /**
+             * Hint
+             * @description Optional hint for fixing the error
+             */
+            hint?: string | null;
+        };
+        /**
+         * FieldWarning
+         * @description Represents a configuration field warning.
+         */
+        FieldWarning: {
+            /**
+             * Field
+             * @description Dotted path to the field with warning
+             */
+            field: string;
+            /**
+             * Message
+             * @description Human-readable warning message
+             */
+            message: string;
+            /**
+             * Suggestion
+             * @description Optional suggestion for improvement
+             */
+            suggestion?: string | null;
         };
         /** FolderCount */
         FolderCount: {
@@ -3666,13 +3713,13 @@ export interface components {
              * Uploads
              * @default false
              */
-            uploads: boolean;
+            uploads?: boolean;
             /**
              * Recursive
              * @description A place to look in, listed with its subfolders
              * @default false
              */
-            recursive: boolean;
+            recursive?: boolean;
         };
         /** FolderRef */
         FolderRef: {
@@ -3757,13 +3804,13 @@ export interface components {
              * @description The server runs in a container (spec 024)
              * @default false
              */
-            in_container: boolean;
+            in_container?: boolean;
             /**
              * Managed By Launcher
              * @description Started by videoannotator-start, which can stop sharing a folder (spec 024)
              * @default false
              */
-            managed_by_launcher: boolean;
+            managed_by_launcher?: boolean;
             /**
              * Shares
              * @description Folders shared with VideoAnnotator, present or not (spec 024)
@@ -3797,7 +3844,7 @@ export interface components {
              * Truncated
              * @default false
              */
-            truncated: boolean;
+            truncated?: boolean;
         };
         /** IngestDirectory */
         IngestDirectory: {
@@ -3812,7 +3859,7 @@ export interface components {
              * @description Videos are in this folder or a few levels below it (spec 022), so a researcher can tell which folders lead somewhere
              * @default false
              */
-            has_videos: boolean;
+            has_videos?: boolean;
         };
         /** IngestRequest */
         IngestRequest: {
@@ -3826,7 +3873,7 @@ export interface components {
              * @description Also include videos in subfolders
              * @default false
              */
-            recursive: boolean;
+            recursive?: boolean;
             /**
              * Files
              * @description Only these videos, as paths relative to `path` (spec 022). Omit for every video in the folder; `recursive` is ignored when set.
@@ -3962,7 +4009,7 @@ export interface components {
              * @description Completed/total selected pipelines, as a percentage (spec 006)
              * @default 0
              */
-            progress_percentage: number;
+            progress_percentage?: number;
             /**
              * Batch Id
              * @description Client-supplied identifier grouping jobs submitted together (spec 008)
@@ -4000,7 +4047,7 @@ export interface components {
              * @description Whether the job's video is still at its location (spec 022)
              * @default true
              */
-            video_available: boolean;
+            video_available?: boolean;
             /**
              * Video Display Path
              * @description `video_path` as the researcher's own machine shows it (differs under Docker; spec 024)
@@ -4078,12 +4125,12 @@ export interface components {
              * Models
              * @default []
              */
-            models: string[];
+            models?: string[];
             /**
              * Starred
              * @default false
              */
-            starred: boolean;
+            starred?: boolean;
             /** Last Used At */
             last_used_at?: string | null;
         };
@@ -4130,7 +4177,7 @@ export interface components {
              * Models
              * @default []
              */
-            models: string[];
+            models?: string[];
             endpoint: components["schemas"]["ModelServerCheckEndpoint"];
             /** Video */
             video?: boolean | null;
@@ -4188,7 +4235,7 @@ export interface components {
              * Before Switch
              * @default false
              */
-            before_switch: boolean;
+            before_switch?: boolean;
         };
         /** ModelServerOut */
         ModelServerOut: {
@@ -4219,7 +4266,7 @@ export interface components {
              * Video Models
              * @default {}
              */
-            video_models: {
+            video_models?: {
                 [key: string]: boolean;
             };
             /** Removable */
@@ -4237,7 +4284,7 @@ export interface components {
              * Clear Key
              * @default false
              */
-            clear_key: boolean;
+            clear_key?: boolean;
         };
         /** ModelServerSettings */
         ModelServerSettings: {
@@ -4247,12 +4294,12 @@ export interface components {
              * Fixed By Environment
              * @default false
              */
-            fixed_by_environment: boolean;
+            fixed_by_environment?: boolean;
             /**
              * Warning
              * @default With remote model servers switched on, frames from the videos people ask about can be sent to servers outside this computer and your local network, run by someone else. For video of research participants this is usually a question for your ethics approval and consent forms. Each remote server still has to be confirmed before its first frames are sent.
              */
-            warning: string;
+            warning?: string;
         };
         /** ModelServerSettingsChange */
         ModelServerSettingsChange: {
@@ -4334,6 +4381,57 @@ export interface components {
             path: string;
         };
         /**
+         * PipelineFieldError
+         * @description A configuration error, and the pipeline whose settings have it.
+         */
+        PipelineFieldError: {
+            /**
+             * Field
+             * @description Dotted path to the invalid field
+             */
+            field: string;
+            /**
+             * Message
+             * @description Human-readable error message
+             */
+            message: string;
+            /**
+             * Code
+             * @description Machine-readable error code
+             */
+            code: string;
+            /**
+             * Hint
+             * @description Optional hint for fixing the error
+             */
+            hint?: string | null;
+            /** Pipeline */
+            pipeline: string;
+        };
+        /**
+         * PipelineFieldWarning
+         * @description A configuration warning, and the pipeline whose settings have it.
+         */
+        PipelineFieldWarning: {
+            /**
+             * Field
+             * @description Dotted path to the field with warning
+             */
+            field: string;
+            /**
+             * Message
+             * @description Human-readable warning message
+             */
+            message: string;
+            /**
+             * Suggestion
+             * @description Optional suggestion for improvement
+             */
+            suggestion?: string | null;
+            /** Pipeline */
+            pipeline: string;
+        };
+        /**
          * PipelineInfo
          * @description Information about an available pipeline (extended taxonomy).
          */
@@ -4348,7 +4446,7 @@ export interface components {
              * Enabled
              * @default true
              */
-            enabled: boolean;
+            enabled?: boolean;
             /** Pipeline Family */
             pipeline_family?: string | null;
             /** Variant */
@@ -4357,22 +4455,22 @@ export interface components {
              * Tasks
              * @default []
              */
-            tasks: string[];
+            tasks?: string[];
             /**
              * Modalities
              * @default []
              */
-            modalities: string[];
+            modalities?: string[];
             /**
              * Capabilities
              * @default []
              */
-            capabilities: string[];
+            capabilities?: string[];
             /**
              * Backends
              * @default []
              */
-            backends: string[];
+            backends?: string[];
             /** Stability */
             stability?: string | null;
             /** Outputs */
@@ -4387,14 +4485,14 @@ export interface components {
              * Examples
              * @default []
              */
-            examples: {
+            examples?: {
                 [key: string]: unknown;
             }[];
             /**
              * Available
              * @default true
              */
-            available: boolean;
+            available?: boolean;
             /** Install Hint */
             install_hint?: string | null;
             readiness?: components["schemas"]["PipelineReadiness"] | null;
@@ -4418,7 +4516,7 @@ export interface components {
              * Citations
              * @default []
              */
-            citations: {
+            citations?: {
                 [key: string]: string;
             }[];
         };
@@ -4435,7 +4533,7 @@ export interface components {
              * Restart Required
              * @default false
              */
-            restart_required: boolean;
+            restart_required?: boolean;
         };
         /**
          * PipelineParameterOption
@@ -4471,7 +4569,7 @@ export interface components {
              * Group
              * @default technical
              */
-            group: string;
+            group?: string;
             /** Unit */
             unit?: string | null;
             /** Min */
@@ -4509,12 +4607,12 @@ export interface components {
              * Blockers
              * @default []
              */
-            blockers: components["schemas"]["ReadinessItem"][];
+            blockers?: components["schemas"]["ReadinessItem"][];
             /**
              * Notes
              * @default []
              */
-            notes: components["schemas"]["ReadinessItem"][];
+            notes?: components["schemas"]["ReadinessItem"][];
         };
         /**
          * PipelineResultResponse
@@ -4629,19 +4727,19 @@ export interface components {
              * Selected Pipelines
              * @default []
              */
-            selected_pipelines: string[];
+            selected_pipelines?: string[];
             /**
              * Config
              * @default {}
              */
-            config: {
+            config?: {
                 [key: string]: unknown;
             };
             /**
              * Tags
              * @default {}
              */
-            tags: {
+            tags?: {
                 [key: string]: unknown;
             };
             /** Export Choices */
@@ -4712,7 +4810,7 @@ export interface components {
              * Unavailable Pipelines
              * @default []
              */
-            unavailable_pipelines: string[];
+            unavailable_pipelines?: string[];
         };
         /**
          * PresetUpdateRequest
@@ -4768,7 +4866,7 @@ export interface components {
              * Follows Folder
              * @default false
              */
-            follows_folder: boolean;
+            follows_folder?: boolean;
             /** Server Folder */
             server_folder?: string | null;
         };
@@ -4798,17 +4896,17 @@ export interface components {
              * Tags
              * @default []
              */
-            tags: string[];
+            tags?: string[];
             /**
              * Starred
              * @default false
              */
-            starred: boolean;
+            starred?: boolean;
             /**
              * Hidden
              * @default false
              */
-            hidden: boolean;
+            hidden?: boolean;
             /**
              * First Used At
              * Format: date-time
@@ -4829,17 +4927,17 @@ export interface components {
              * Models
              * @default []
              */
-            models: string[];
+            models?: string[];
             /**
              * Job Ids
              * @default []
              */
-            job_ids: string[];
+            job_ids?: string[];
             /**
              * Use Count
              * @default 0
              */
-            use_count: number;
+            use_count?: number;
         };
         /**
          * PromptUpdateRequest
@@ -4891,7 +4989,7 @@ export interface components {
              * Warning
              * @default With remote model servers switched on, frames from the videos people ask about can be sent to servers outside this computer and your local network, run by someone else. For video of research participants this is usually a question for your ethics approval and consent forms. Each remote server still has to be confirmed before its first frames are sent.
              */
-            warning: string;
+            warning?: string;
         };
         /**
          * RerunRequest
@@ -5003,7 +5101,7 @@ export interface components {
              * @description Percent of its pipelines done
              * @default 0
              */
-            progress: number;
+            progress?: number;
             /**
              * Queue Position
              * @description While waiting: its place in the queue, from 1
@@ -5095,7 +5193,7 @@ export interface components {
              * @default ollama
              * @enum {string}
              */
-            backend: "ollama" | "openai_compatible";
+            backend?: "ollama" | "openai_compatible";
             /** Answer Shape */
             answer_shape?: {
                 [key: string]: unknown;
@@ -5104,19 +5202,19 @@ export interface components {
              * Think
              * @default false
              */
-            think: boolean;
+            think?: boolean;
             /**
              * Enforce Shape
              * @description Force the answer shape through the server's structured output (D5); off, the shape only reads the reply into fields
              * @default false
              */
-            enforce_shape: boolean;
+            enforce_shape?: boolean;
             /** @default {
              *       "interval": 5,
              *       "start": 0,
              *       "frames": 1
              *     } */
-            sampling: components["schemas"]["Sampling"];
+            sampling?: components["schemas"]["Sampling"];
         };
         /**
          * RunSettings
@@ -5127,12 +5225,12 @@ export interface components {
              * Selected Pipelines
              * @default []
              */
-            selected_pipelines: string[];
+            selected_pipelines?: string[];
             /**
              * Config
              * @default {}
              */
-            config: {
+            config?: {
                 [key: string]: unknown;
             };
             /**
@@ -5235,12 +5333,12 @@ export interface components {
              * Interval
              * @default 5
              */
-            interval: number;
+            interval?: number;
             /**
              * Start
              * @default 0
              */
-            start: number;
+            start?: number;
             /** End */
             end?: number | null;
             /** Moments */
@@ -5249,7 +5347,7 @@ export interface components {
              * Frames
              * @default 1
              */
-            frames: number;
+            frames?: number;
             /** Spacing */
             spacing?: number | null;
             /** @description A short clip per sample instead of frames (spec 033) */
@@ -5306,7 +5404,7 @@ export interface components {
              * @description Stop sharing was asked for: it stops at the next start
              * @default false
              */
-            stop_requested: boolean;
+            stop_requested?: boolean;
         };
         /** Skipped */
         Skipped: {
@@ -5376,7 +5474,7 @@ export interface components {
              * @description An H.264 copy for browsers that can't play the original: none, making, ready, failed or unavailable (no ffmpeg)
              * @default none
              */
-            playable_copy: string;
+            playable_copy?: string;
         };
         /** Subfolder */
         Subfolder: {
@@ -5398,7 +5496,7 @@ export interface components {
              * @default ollama
              * @enum {string}
              */
-            backend: "ollama" | "openai_compatible";
+            backend?: "ollama" | "openai_compatible";
         };
         /** SuggestShapeResponse */
         SuggestShapeResponse: {
@@ -5426,7 +5524,7 @@ export interface components {
              * @default ollama
              * @enum {string}
              */
-            backend: "ollama" | "openai_compatible";
+            backend?: "ollama" | "openai_compatible";
             /** Answer Shape */
             answer_shape?: {
                 [key: string]: unknown;
@@ -5435,19 +5533,19 @@ export interface components {
              * Think
              * @default false
              */
-            think: boolean;
+            think?: boolean;
             /**
              * Enforce Shape
              * @description Force the answer shape through the server's structured output (D5); off, the shape only reads the reply into fields
              * @default false
              */
-            enforce_shape: boolean;
+            enforce_shape?: boolean;
             /** @default {
              *       "interval": 5,
              *       "start": 0,
              *       "frames": 1
              *     } */
-            sampling: components["schemas"]["Sampling"];
+            sampling?: components["schemas"]["Sampling"];
             /**
              * At
              * @description One moment: "Try on this frame"
@@ -5641,7 +5739,7 @@ export interface components {
              * Recursive
              * @default false
              */
-            recursive: boolean;
+            recursive?: boolean;
         };
         /** VideoUploadResponse */
         VideoUploadResponse: {
@@ -5670,7 +5768,7 @@ export interface components {
              * @description latest: per video and pipeline, its newest completed result; all: every run's (the `run` column tells them apart)
              * @default latest
              */
-            results: string;
+            results?: string;
             /**
              * Format
              * @description Table: csv or parquet; methods: json or markdown; ELAN: unused
@@ -5740,9 +5838,9 @@ export interface components {
             host: string;
             /**
              * Class
-             * @description local or remote
+             * @enum {string}
              */
-            class: string;
+            class: "local" | "remote";
             /** Confirmed */
             confirmed: boolean;
         };
@@ -5758,13 +5856,13 @@ export interface components {
              * @description The listed server's id
              * @default default
              */
-            server: string;
+            server?: string;
             /**
              * Kind
-             * @description ollama or openai_compatible
              * @default ollama
+             * @enum {string}
              */
-            kind: string;
+            kind?: "ollama" | "openai_compatible";
         };
         /** VlmPreviewResponse */
         VlmPreviewResponse: {
@@ -5788,7 +5886,7 @@ export interface components {
              * Frames
              * @default []
              */
-            frames: components["schemas"]["PreviewFrame"][];
+            frames?: components["schemas"]["PreviewFrame"][];
         };
         /** YourDefaults */
         YourDefaults: {
@@ -5824,13 +5922,9 @@ export interface components {
             /** Valid */
             valid: boolean;
             /** Errors */
-            errors: {
-                [key: string]: unknown;
-            }[];
+            errors: components["schemas"]["PipelineFieldError"][];
             /** Warnings */
-            warnings: {
-                [key: string]: unknown;
-            }[];
+            warnings: components["schemas"]["PipelineFieldWarning"][];
             /** Message */
             message: string;
             /** Pipelines Validated */
@@ -5856,13 +5950,9 @@ export interface components {
             /** Valid */
             valid: boolean;
             /** Errors */
-            errors: {
-                [key: string]: unknown;
-            }[];
+            errors: components["schemas"]["FieldError"][];
             /** Warnings */
-            warnings: {
-                [key: string]: unknown;
-            }[];
+            warnings: components["schemas"]["FieldWarning"][];
             /** Message */
             message: string;
         };

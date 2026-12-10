@@ -16,4 +16,4 @@ with open(sys.argv[1], "w") as f:
 ' "$tmp_dir/openapi.json" > /dev/null
 
 cd viewer
-bunx openapi-typescript "$tmp_dir/openapi.json" -o src/api/schema.d.ts
+bunx openapi-typescript "$tmp_dir/openapi.json" --default-non-nullable false -o src/api/schema.d.ts

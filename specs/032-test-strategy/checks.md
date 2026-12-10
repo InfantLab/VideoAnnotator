@@ -65,3 +65,53 @@ Not fixed yet:
 Checked, not a problem: an AVI the browser can't play sat at 0:00 in an early look, but that was
 before pressing Play; the player shows a notice on a decode error, with **Make a copy this browser can play**
 (`PlaybackProblemNotice`, `PlayableCopyOffer`). No journey covers it yet.
+
+## Step 3: the viewer and the server agree (US3, 2026-12-10)
+
+The Release gate's `release-checks` job regenerates `viewer/src/api/schema.d.ts` from the
+server and fails if it differs (FR-014), then runs the viewer's type check (FR-015, FR-016).
+
+- `types/batches.ts`, `datasets.ts`, `ingest.ts`, `presets.ts`, `prompts.ts`: aliases of the
+  schema now; helpers and viewer-only types stay. `types/api.ts`: the unused `Job`, cancel and
+  validation copies are gone; validation is the schema's answer plus a viewer-side
+  `ValidationIssue`.
+- `types/pipelines.ts` stays camelCase (the client maps it), but the mappers in `api/client.ts`
+  read answers by their schema names (`Raw<Schemas[...]>`), and the inline answer shapes in the
+  client (`request<{...}>`) are schema types.
+- `gen_viewer_api_types.sh` now passes `--default-non-nullable false`: a field with a default is
+  optional, as the schema says. Before, every request had to send `tags`, `server_selection` and
+  the like.
+- The only answers left without a schema are the server's own untyped ones (`/api/v1/health`,
+  `/api/v1/system/health` and the debug routes), so `types/system.ts` and the health types stay
+  hand-written.
+
+What the type check found when the copies went:
+
+- **Validation errors on New run showed as warnings.** The server sends errors and warnings in
+  two lists of `{field, message, code, hint}` / `{field, message, suggestion}`; the viewer
+  coloured and counted by a `severity` the server never sends, and read `error_code` and
+  `suggested_value`, which don't exist. The server now declares those lists
+  (`PipelineFieldError`, `PipelineFieldWarning`, `FieldError`, `FieldWarning` instead of
+  `dict`), and the panel takes severity from the list (`validationIssues`). A test fails without
+  the fix ("counts an error as an error...").
+- `cancelJob` was typed as `{message, cancelled_at}`; the server returns the job. Nothing read
+  it.
+- The catalog mapper read `slug`, `category`, `version`, `model_name`, `output_formats`,
+  `default_enabled` and `appliesWhen`, none of which the server sends: removed.
+- `/api/v1/vlm/models` said `class` and `kind` were any string; they are `Literal`s now.
+- Stand-ins the server couldn't return: a workflow without `tags`, validation answers with
+  `severity` and without `message`/`pipelines_validated`, a cancel answer, a catalog with `slug`.
+  Fixed to the server's shapes.
+
+Viewer unit tests: 1157 passed. Server validation tests: 77 passed.
+
+### Independent test (T030)
+
+Renamed `VlmModelsResponse.base_url` to `server_url` in `api/v1/vlm.py`:
+
+- Schema step: `git diff --exit-code viewer/src/api/schema.d.ts` exited 1, showing
+  `-base_url: string; +server_url: string;`.
+- Type check: `src/api/client.ts(1040,25): Property 'base_url' does not exist on type
+  '{ server_url: string; ...'` and the same at 1042: the two lines of `getVlmModels` that read it.
+
+Restored; the regenerated schema matched the committed one byte for byte.

@@ -362,7 +362,7 @@ describe('Ask AI', () => {
       const runEntry = entry({ id: 'r1', kind: 'run', status: 'running', job_id: 'job-1', answers: null, moments: null });
       vi.mocked(apiClient.createRun).mockResolvedValue(runEntry);
       vi.mocked(apiClient.getEntry).mockResolvedValue(runEntry);
-      vi.mocked(apiClient.cancelJob).mockResolvedValue({ job_id: 'job-1', status: 'cancelled', message: '' });
+      vi.mocked(apiClient.cancelJob).mockResolvedValue({ id: 'job-1', status: 'cancelled' });
       const pages = [
         { status: 'running', planned: 7, done: 1, stopped_early: false, answers: [answer(0, 'TOUCH')], skipped: [] },
         { status: 'running', planned: 7, done: 2, stopped_early: false, answers: [answer(5, 'NO_TOUCH')], skipped: [] },

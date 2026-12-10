@@ -126,17 +126,21 @@ describe('Configuration Validation Integration', () => {
     it('should complete full validation flow: config change → debounced API → error display → submit blocking', async () => {
         const validResult: ConfigValidationResult = {
             valid: true,
+                message: '',
+                pipelines_validated: [],
             errors: [],
             warnings: [],
         };
 
         const invalidResult: ConfigValidationResult = {
             valid: false,
+                message: '',
+                pipelines_validated: [],
             errors: [
                 {
                     field: 'scene_detection.threshold',
                     message: 'Threshold must be between 0 and 1',
-                    severity: 'error',
+                    code: 'INVALID', pipeline: 'test',
                     hint: 'Try a value like 0.3',
                 },
             ],
@@ -197,12 +201,14 @@ describe('Configuration Validation Integration', () => {
     it('should allow submission with warnings after confirmation', async () => {
         const resultWithWarnings: ConfigValidationResult = {
             valid: true,
+                message: '',
+                pipelines_validated: [],
             errors: [],
             warnings: [
                 {
                     field: 'scene_detection.min_scene_length',
                     message: 'Very short scenes may produce noisy results',
-                    severity: 'warning',
+                    pipeline: 'test',
                 },
             ],
         };
@@ -248,6 +254,8 @@ describe('Configuration Validation Integration', () => {
     it('should debounce rapid config changes', async () => {
         const validResult: ConfigValidationResult = {
             valid: true,
+                message: '',
+                pipelines_validated: [],
             errors: [],
             warnings: [],
         };
@@ -290,16 +298,18 @@ describe('Configuration Validation Integration', () => {
     it('should display multiple field-level errors', async () => {
         const multiErrorResult: ConfigValidationResult = {
             valid: false,
+                message: '',
+                pipelines_validated: [],
             errors: [
                 {
                     field: 'scene_detection.threshold',
                     message: 'Threshold out of range',
-                    severity: 'error',
+                    code: 'INVALID', pipeline: 'test',
                 },
                 {
                     field: 'person_tracking.confidence',
                     message: 'Confidence must be positive',
-                    severity: 'error',
+                    code: 'INVALID', pipeline: 'test',
                 },
             ],
             warnings: [],
@@ -324,11 +334,13 @@ describe('Configuration Validation Integration', () => {
     it('should clear previous errors when config becomes valid', async () => {
         const invalidResult: ConfigValidationResult = {
             valid: false,
+                message: '',
+                pipelines_validated: [],
             errors: [
                 {
                     field: 'scene_detection.threshold',
                     message: 'Threshold error',
-                    severity: 'error',
+                    code: 'INVALID', pipeline: 'test',
                 },
             ],
             warnings: [],
@@ -336,6 +348,8 @@ describe('Configuration Validation Integration', () => {
 
         const validResult: ConfigValidationResult = {
             valid: true,
+                message: '',
+                pipelines_validated: [],
             errors: [],
             warnings: [],
         };

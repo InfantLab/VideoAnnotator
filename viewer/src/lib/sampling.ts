@@ -94,6 +94,15 @@ export function parseMoments(text: string): number[] {
     .filter((n) => Number.isFinite(n) && n >= 0);
 }
 
+/** A clip's length and frame rate; the server's `Clip` defaults, for a clip that leaves one out. */
+export const DEFAULT_CLIP = { length: 2, fps: 4 };
+
+export function clipSettings(
+  clip: { length?: number; fps?: number } | null | undefined,
+): { length: number; fps: number } | null {
+  return clip ? { length: clip.length ?? DEFAULT_CLIP.length, fps: clip.fps ?? DEFAULT_CLIP.fps } : null;
+}
+
 export interface WindowSampling {
   interval?: number | null;
   start?: number | null;
@@ -101,7 +110,7 @@ export interface WindowSampling {
   moments?: number[] | null;
   frames?: number | null;
   spacing?: number | null;
-  clip?: { length: number; fps: number } | null;
+  clip?: { length?: number; fps?: number } | null;
 }
 
 /** The window's sampling as vlm_annotation settings: the twin of ask.py's sampling_to_config. */
@@ -114,9 +123,10 @@ export function samplingToConfig(s: WindowSampling): Record<string, unknown> {
     moments_sec: s.moments ? [...new Set(s.moments)].sort((a, b) => a - b) : null,
     sampling_mode: s.clip ? 'clip' : frames === 1 ? 'single_frame' : 'frame_burst',
   };
-  if (s.clip) {
-    config.clip_length_sec = s.clip.length;
-    config.clip_fps = s.clip.fps;
+  const clip = clipSettings(s.clip);
+  if (clip) {
+    config.clip_length_sec = clip.length;
+    config.clip_fps = clip.fps;
   } else if (frames > 1) {
     config.burst_offsets = burstOffsetsFor(frames);
     config.burst_spacing_sec = s.spacing ?? null;

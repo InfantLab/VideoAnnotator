@@ -44,15 +44,15 @@ export interface VideosQuery {
 }
 
 /** A workflow's export choices (spec 029 R7); absent means the defaults. */
-export interface ExportChoices {
+export type ExportChoices = {
   table?: 'csv' | 'parquet';
   elan?: boolean;
   methods?: boolean;
-}
+};
 
 /** What a workflow or a project's settings came from. */
-export interface SettingsSource {
+export type SettingsSource = {
   kind: 'project' | 'run' | 'edit' | 'workflow';
   id?: string | null;
   name?: string | null;
-}
+};

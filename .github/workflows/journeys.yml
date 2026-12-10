@@ -82,3 +82,22 @@ jobs:
 
       - name: Release checks
         run: uv run pytest -q tests/release tests/integration/test_e2e_server.py tests/unit/test_e2e_egress.py
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.x"
+
+      # FR-014: the viewer's API types are the server's schema, current.
+      - name: API types match the server
+        run: |
+          (cd viewer && bun install --frozen-lockfile)
+          bash scripts/gen_viewer_api_types.sh
+          git diff --exit-code viewer/src/api/schema.d.ts || {
+            echo "::error file=viewer/src/api/schema.d.ts::The server's API changed: run scripts/gen_viewer_api_types.sh and commit viewer/src/api/schema.d.ts"
+            exit 1
+          }
+
+      # FR-015/016: the viewer's code and its tests' stand-ins against those types.
+      - name: Viewer type check
+        run: cd viewer && bun run typecheck

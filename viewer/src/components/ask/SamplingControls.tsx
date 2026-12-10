@@ -6,7 +6,7 @@ import { Switch } from '@/components/ui/switch';
 import { SAMPLING_DOCS_URL } from '@/lib/ask';
 import { formatEstimate, type Estimate } from '@/lib/estimate';
 import { formatClock, formatClockTenths } from '@/lib/lanes';
-import { parseMoments } from '@/lib/sampling';
+import { DEFAULT_CLIP, clipSettings, parseMoments } from '@/lib/sampling';
 import type { AskSampling } from '@/types/ask';
 
 interface SamplingControlsProps {
@@ -20,7 +20,6 @@ interface SamplingControlsProps {
   at?: number | null;
 }
 
-const DEFAULT_CLIP = { length: 2, fps: 4 };
 /** Odd counts, so the moment is the middle frame. */
 const FRAME_CHOICES = [1, 3, 5];
 const CONTEXT_SPACING = 0.2;
@@ -43,7 +42,7 @@ const clockText = (t: number | null | undefined) => (t == null ? '' : formatCloc
 export function SamplingControls({ sampling, onChange, count, estimate, video, at }: SamplingControlsProps) {
   const listed = sampling.moments != null;
   const frames = sampling.frames ?? 1;
-  const clip = sampling.clip ?? null;
+  const clip = clipSettings(sampling.clip);
   const [momentsText, setMomentsText] = useState(() => (sampling.moments ?? []).map(formatClock).join(', '));
   const [fromText, setFromText] = useState(() => clockText(sampling.start));
   const [toText, setToText] = useState(() => clockText(sampling.end));

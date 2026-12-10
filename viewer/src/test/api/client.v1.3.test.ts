@@ -2,7 +2,12 @@
 // Tests for cancelJob, validateConfig, validatePipeline, getEnhancedHealth
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { APIClient } from '@/api/client';
+import { APIClient, type JobResponse } from '@/api/client';
+import type { components } from '@/api/schema';
+
+type Schemas = components['schemas'];
+type ConfigAnswer = Schemas['videoannotator__api__v1__config__ConfigValidationResponse'];
+type PipelineConfigAnswer = Schemas['videoannotator__api__v1__pipelines__ConfigValidationResponse'];
 
 const TEST_BASE_URL = 'http://127.0.0.1:18011';
 const TEST_TOKEN = 'va_test12345678';
@@ -29,12 +34,7 @@ describe('APIClient v1.3.0 methods', () => {
 
   describe('cancelJob', () => {
     it('should cancel a job successfully', async () => {
-      const mockResponse = {
-        job_id: 'job123',
-        status: 'cancelled' as const,
-        message: 'Job cancelled successfully',
-        cancelled_at: '2025-10-27T10:00:00Z',
-      };
+      const mockResponse: JobResponse = { id: 'job123', status: 'cancelled' };
 
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -58,11 +58,7 @@ describe('APIClient v1.3.0 methods', () => {
     });
 
     it('should handle cancellation with reason', async () => {
-      const mockResponse = {
-        job_id: 'job456',
-        status: 'cancelling' as const,
-        message: 'Cancellation in progress',
-      };
+      const mockResponse: JobResponse = { id: 'job456', status: 'cancelled' };
 
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -122,14 +118,12 @@ describe('APIClient v1.3.0 methods', () => {
 
   describe('validateConfig', () => {
     it('should validate a valid config', async () => {
-      const mockResponse = {
+      const mockResponse: ConfigAnswer = {
         valid: true,
         errors: [],
         warnings: [],
-        validated_config: {
-          pipeline: 'pose_detection',
-          confidence_threshold: 0.5,
-        },
+        message: 'Configuration is valid for all 1 pipeline(s)',
+        pipelines_validated: ['pose_detection'],
       };
 
       mockFetch.mockResolvedValueOnce({
@@ -152,18 +146,20 @@ describe('APIClient v1.3.0 methods', () => {
     });
 
     it('should return errors for invalid config', async () => {
-      const mockResponse = {
+      const mockResponse: ConfigAnswer = {
         valid: false,
         errors: [
           {
             field: 'confidence_threshold',
             message: 'Value must be between 0 and 1',
-            severity: 'error' as const,
-            error_code: 'VALUE_OUT_OF_RANGE',
+            code: 'VALUE_OUT_OF_RANGE',
             hint: 'Try a value like 0.5',
+            pipeline: 'pose_detection',
           },
         ],
         warnings: [],
+        message: 'Configuration has errors',
+        pipelines_validated: [],
       };
 
       mockFetch.mockResolvedValueOnce({
@@ -186,21 +182,19 @@ describe('APIClient v1.3.0 methods', () => {
     });
 
     it('should return warnings for suboptimal config', async () => {
-      const mockResponse = {
+      const mockResponse: ConfigAnswer = {
         valid: true,
         errors: [],
         warnings: [
           {
             field: 'confidence_threshold',
             message: 'Low threshold may result in false positives',
-            severity: 'warning' as const,
-            error_code: 'SUBOPTIMAL_VALUE',
-            suggested_value: 0.5,
+            suggestion: 'Try 0.5',
+            pipeline: 'pose_detection',
           },
         ],
-        validated_config: {
-          confidence_threshold: 0.1,
-        },
+        message: 'Configuration is valid',
+        pipelines_validated: ['pose_detection'],
       };
 
       mockFetch.mockResolvedValueOnce({
@@ -218,20 +212,17 @@ describe('APIClient v1.3.0 methods', () => {
 
       expect(result.valid).toBe(true);
       expect(result.warnings).toHaveLength(1);
-      expect(result.warnings[0].suggested_value).toBe(0.5);
+      expect(result.warnings[0].suggestion).toBe('Try 0.5');
     });
   });
 
   describe('validatePipeline', () => {
     it('should validate pipeline-specific config', async () => {
-      const mockResponse = {
+      const mockResponse: PipelineConfigAnswer = {
         valid: true,
         errors: [],
         warnings: [],
-        validated_config: {
-          model: 'yolov8n',
-          confidence: 0.5,
-        },
+        message: 'Configuration is valid',
       };
 
       mockFetch.mockResolvedValueOnce({

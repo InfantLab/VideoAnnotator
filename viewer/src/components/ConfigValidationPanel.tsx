@@ -2,8 +2,7 @@
 // Displays configuration validation results with errors, warnings, and hints
 
 import React, { useState } from 'react';
-import type { ConfigValidationResult } from '@/types/api';
-import type { ValidationIssue } from '@/types/api';
+import { validationIssues, type ConfigValidationResult, type ValidationIssue } from '@/types/api';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -37,7 +36,7 @@ export function ConfigValidationPanel({
     React.useEffect(() => {
         if (validationResult) {
             const issuesByField = new Map<string, ValidationIssue[]>();
-            [...(validationResult.errors || []), ...(validationResult.warnings || [])].forEach((issue) => {
+            validationIssues(validationResult).forEach((issue) => {
                 const fullField = issue.field || 'general';
                 const parentField = fullField.split('.')[0];
                 if (!issuesByField.has(parentField)) {
@@ -87,8 +86,8 @@ export function ConfigValidationPanel({
     }
 
     // Group issues by parent field (first segment before dot)
-    const issuesByField = new Map<string, typeof errors>();
-    [...errors, ...warnings].forEach((issue) => {
+    const issuesByField = new Map<string, ValidationIssue[]>();
+    validationIssues(validationResult).forEach((issue) => {
         const fullField = issue.field || 'general';
         // Extract parent field (e.g., "scene_detection.threshold" -> "scene_detection")
         const parentField = fullField.split('.')[0];
@@ -205,20 +204,10 @@ export function ConfigValidationPanel({
                                                     </p>
                                                 )}
 
-                                                {issue.suggested_value !== undefined && (
-                                                    <p className={`text-sm ${issue.severity === 'error' ? 'text-red-700 dark:text-red-300' : 'text-yellow-700 dark:text-yellow-300'
-                                                        }`}>
-                                                        <span className="font-medium">Suggested:</span>{' '}
-                                                        <code className="px-1 py-0.5 rounded bg-black/10">
-                                                            {JSON.stringify(issue.suggested_value)}
-                                                        </code>
-                                                    </p>
-                                                )}
-
-                                                {isDev && issue.error_code && (
+                                                {isDev && issue.code && (
                                                     <p className={`text-xs font-mono ${issue.severity === 'error' ? 'text-red-600' : 'text-yellow-600'
                                                         }`}>
-                                                        Code: {issue.error_code}
+                                                        Code: {issue.code}
                                                     </p>
                                                 )}
                                             </div>
