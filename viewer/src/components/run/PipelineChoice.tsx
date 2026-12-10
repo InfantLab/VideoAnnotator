@@ -404,14 +404,6 @@ export const PipelineSelectionStep = ({
         </Alert>
       )}
 
-      {!manage && selectedPipelines.length === 0 && (
-        <Alert>
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            Please select at least one pipeline to proceed.
-          </AlertDescription>
-        </Alert>
-      )}
     </div>
   );
 };

@@ -154,6 +154,22 @@ describe('with a target, Start is the only confirmation', () => {
     expect(screen.getByTestId('settings-source')).toHaveTextContent('nothing ticked until you choose');
   });
 
+  it('offers nothing to tick until the starting settings are in, so a tick is not undone', async () => {
+    const api = mockRunApi();
+    let answer: (value: unknown) => void = () => {};
+    api.getRunSettings.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    open({ target: { kind: 'videos', paths: ['/a.mp4'], label: 'a.mp4' } });
+
+    await waitFor(() => expect(api.getRunSettings).toHaveBeenCalled());
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+
+    answer({ ...RUN_SETTINGS.defaults, selected_pipelines: [] });
+    const box = await screen.findByRole('checkbox', { name: /Whisper/ });
+    await userEvent.click(box);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(box).toBeChecked();
+  });
+
   it('asks before a big run, saying its size (UAT #42)', async () => {
     const api = mockRunApi({ ...RUN_SETTINGS.project, selected_pipelines: ['face_analysis', 'scene_detection'] });
     const paths = Array.from({ length: 21 }, (_, i) => `/v${i}.mp4`);

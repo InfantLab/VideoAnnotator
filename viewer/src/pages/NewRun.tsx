@@ -184,6 +184,11 @@ export default function NewRun() {
     setApplied(settings.key);
   }, [settings, pipelines, applied, yours.isLoading, yours.data]);
 
+  // Until the starting settings are applied a tick would be overwritten by them.
+  const settingsPending = settings
+    ? pipelines.length > 0 && applied !== settings.key
+    : server.isLoading || rerunSettings.isLoading;
+
   const onConfig = useCallback((updater: (prev: Record<string, unknown>) => Record<string, unknown>) => setConfig(updater), []);
 
   const paths = target?.kind === 'videos' ? target.paths : target?.kind === 'project' || target?.kind === 'folder' ? targetVideos.data ?? null : null;
@@ -336,7 +341,7 @@ export default function NewRun() {
             <CardContent>
               <WhatToFind
                 pipelines={pipelines}
-                isLoading={catalog.isLoading}
+                isLoading={catalog.isLoading || settingsPending}
                 error={catalog.error}
                 restartRequired={catalog.data?.restartRequired ?? false}
                 selected={selected}
