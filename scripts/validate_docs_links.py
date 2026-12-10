@@ -70,7 +70,7 @@ def broken_links(root: Path) -> list[str]:
                 else path.parent / local
             )
             if not resolved.exists():
-                problems.append(f"{path.relative_to(root)}:{line}: {target}")
+                problems.append(f"{path.relative_to(root).as_posix()}:{line}: {target}")
     return problems
 
 
