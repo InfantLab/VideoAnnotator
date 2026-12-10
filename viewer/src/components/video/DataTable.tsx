@@ -1,7 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { LocateFixed } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { filterRows, rowDetails, shownAtTime } from '@/lib/dataTable';
@@ -47,6 +45,8 @@ function cellText(row: Row): string {
 }
 
 /** The video's results table beside the video, following playback (spec 028 US3). */
+const RESUME_FOLLOWING_MS = 4000;
+
 export function DataTable({ rows, currentTime, selectedRow, onRowClick, filter, onFilterChange, runLabels }: DataTableProps) {
   const [search, setSearch] = useState('');
   const [summary, setSummary] = useState(true);
@@ -91,9 +91,18 @@ export function DataTable({ rows, currentTime, selectedRow, onRowClick, filter, 
     setScrollTop(el.scrollTop);
   };
 
+  // Follows only as the playing row changes: resuming never jumps the table by itself.
   useEffect(() => {
     if (following) scrollToPosition(playing);
-  }, [following, playing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // No control for following (UAT #84): scrolling or a row picked on the timeline pauses it,
+  // and it picks up again a few seconds later.
+  useEffect(() => {
+    if (following) return;
+    const resume = window.setTimeout(() => setFollowing(true), RESUME_FOLLOWING_MS);
+    return () => window.clearTimeout(resume);
+  }, [following, scrollTop, selectedRow]);
 
   useEffect(() => {
     const fromHere = clickedHere.current;
@@ -162,29 +171,6 @@ export function DataTable({ rows, currentTime, selectedRow, onRowClick, filter, 
                 : `${shown.length.toLocaleString()} of ${rows.length.toLocaleString()} rows`}
           </span>
         </span>
-        {/* Like a transcript: it follows the video until you scroll it, then offers the way back.
-            Clicking a row moves the video, so it keeps following (UAT #80, #84). */}
-        {following ? (
-          <span
-            className="flex h-6 items-center px-2 text-xs text-muted-foreground"
-            title="The highlighted row is the one at the playhead, and the table scrolls with the video. Scroll the table to look elsewhere; click a row to move the video there."
-            data-testid="follow-state"
-          >
-            <LocateFixed className="mr-1 h-3 w-3" aria-hidden="true" />
-            Following the video
-          </span>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 border-primary px-2 text-xs text-primary"
-            title="Scroll back to the row at the playhead, and follow the video again"
-            onClick={() => setFollowing(true)}
-          >
-            <LocateFixed className="mr-1 h-3 w-3" aria-hidden="true" />
-            Back to the video
-          </Button>
-        )}
       </div>
       <div
         ref={scroller}

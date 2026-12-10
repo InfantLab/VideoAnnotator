@@ -1,7 +1,7 @@
 /** Spec 028 US3: the values beside the video. */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DataTable } from '@/components/video/DataTable';
@@ -58,26 +58,22 @@ describe('the Data tab', () => {
     }
   });
 
-  it('follows the video until you scroll it, then offers the way back (UAT #80, #84)', () => {
-    table(demoRows());
-    expect(screen.getByTestId('follow-state')).toHaveTextContent('Following the video');
-    fireEvent.scroll(screen.getByRole('table'), { target: { scrollTop: 300 } });
-    expect(screen.queryByTestId('follow-state')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Back to the video/ }));
-    expect(screen.getByTestId('follow-state')).toBeInTheDocument();
-  });
-
-  it('a row clicked moves the video there and keeps following; one picked on the timeline stops it', () => {
-    const rows = demoRows();
-    const { rerender, props } = table(rows);
-    fireEvent.scroll(screen.getByRole('table'), { target: { scrollTop: 300 } });
-    const clicked = screen.getAllByTestId('data-row')[2];
-    fireEvent.click(clicked);
-    expect(props.onRowClick).toHaveBeenCalledWith(Number(clicked.dataset.row));
-    rerender(<DataTable {...props} selectedRow={Number(clicked.dataset.row)} />);
-    expect(screen.getByTestId('follow-state')).toBeInTheDocument();
-    rerender(<DataTable {...props} selectedRow={rows.length - 1} />);
-    expect(screen.getByRole('button', { name: /Back to the video/ })).toBeInTheDocument();
+  it('stops following while the reader scrolls, and follows again a few seconds later (UAT #80, #84)', () => {
+    vi.useFakeTimers();
+    try {
+      const rows = demoRows();
+      const { rerender, props } = table(rows);
+      const scroller = screen.getByRole('table');
+      fireEvent.scroll(scroller, { target: { scrollTop: 300 } });
+      rerender(<DataTable {...props} currentTime={rows[rows.length - 1].start} />);
+      expect(scroller.scrollTop).toBe(300);
+      act(() => vi.advanceTimersByTime(4000));
+      rerender(<DataTable {...props} currentTime={rows[rows.length - 2].start} />);
+      expect(scroller.scrollTop).not.toBe(300);
+      expect(screen.queryByText(/Follow|Back to the video/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('filters by lane and searches, saying how many of how many', () => {
