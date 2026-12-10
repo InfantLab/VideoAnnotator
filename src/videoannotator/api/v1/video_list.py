@@ -191,6 +191,15 @@ def _item(video: Video, catalog: Catalog, run_id: str | None = None) -> VideoIte
     )
 
 
+def _moving_rank(video: Video) -> int:
+    states = {s for r in video.results.values() for s in (r.state, r.now) if s}
+    if video_index.RUNNING in states:
+        return 0
+    if video_index.WAITING in states:
+        return 1
+    return 2
+
+
 def run_summary(run: Run, catalog: Catalog) -> RunSummary:
     project = catalog.dataset(run.project_id) if run.project_id else None
     return RunSummary(
@@ -454,6 +463,10 @@ async def list_videos(
             key=lambda v: _naive_local(v.last_run_at or datetime.min),
             reverse=True,
         )
+    else:
+        # A video just started can't be found by name in a long list (UAT #79):
+        # running, then waiting, then the rest, each still by name.
+        videos = sorted(videos, key=_moving_rank)
     return VideosResponse(
         scope=scope,
         videos=[_item(v, catalog, run) for v in videos[offset : offset + limit]],

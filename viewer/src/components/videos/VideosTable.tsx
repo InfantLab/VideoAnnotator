@@ -88,7 +88,7 @@ function ResultMark({
   );
 }
 
-type SortKey = { column: 'name' | 'folder' | string; descending: boolean };
+type SortKey = { column: 'name' | 'folder' | 'added' | string; descending: boolean };
 
 /** A pipeline column's sort value: what was found, then done without a value, failed, not run. */
 function rank(video: VideoItem, pipeline: string, values: ResultValues): number {
@@ -106,7 +106,14 @@ function sorted(videos: VideoItem[], sort: SortKey | null, values: ResultValues)
   const byName = (a: VideoItem, b: VideoItem) => a.name.localeCompare(b.name, undefined, { numeric: true });
   return [...videos].sort((a, b) => {
     if (sort.column === 'name') return sign * byName(a, b);
-    if (sort.column === 'folder') return sign * a.folder.localeCompare(b.folder) || byName(a, b);
+    if (sort.column === 'folder') return sign * whereText(a).localeCompare(whereText(b)) || byName(a, b);
+    if (sort.column === 'added') {
+      // Never run: no date, at the bottom either way.
+      const ta = a.added_at ? Date.parse(a.added_at) : null;
+      const tb = b.added_at ? Date.parse(b.added_at) : null;
+      if (ta === null || tb === null) return (ta === null ? 1 : 0) - (tb === null ? 1 : 0) || byName(a, b);
+      return sign * (ta - tb) || byName(a, b);
+    }
     const ra = rank(a, sort.column, values);
     const rb = rank(b, sort.column, values);
     // Not run and failed stay at the bottom either way.
@@ -115,11 +122,9 @@ function sorted(videos: VideoItem[], sort: SortKey | null, values: ResultValues)
   });
 }
 
-/** Where a video is: its folder, or for an upload when it came (UAT #8: copies of one name). */
+/** Where a video is, and only that: when it came is the Added column (UAT #79). */
 function whereText(video: VideoItem): string {
-  if (video.folder !== 'uploads') return shortFolder(video.folder);
-  const day = formatDay(video.added_at);
-  return day ? `Uploaded ${day}` : 'Uploaded';
+  return video.folder === 'uploads' ? 'Uploaded' : shortFolder(video.folder);
 }
 
 interface VideosTableProps {
@@ -267,6 +272,8 @@ export function VideosTable({
       <td className="max-w-[14rem] truncate px-2 text-muted-foreground" title={folderLabel(video.folder)}>
         {whereText(video)}
       </td>
+      {/* Tells copies of one name apart (UAT #8). */}
+      <td className="whitespace-nowrap px-2 text-muted-foreground">{formatDay(video.added_at)}</td>
       {anyProjects && (
         <td className="max-w-[12rem] px-2" onClick={(event) => event.stopPropagation()}>
           <ProjectChips projects={shownProjects(video)} />
@@ -322,6 +329,9 @@ export function VideosTable({
               {openColumn && <th className="w-20 px-2 py-2" aria-label="Open" />}
               <th className="px-2 py-2 font-medium" aria-sort={ariaSort(sort, 'folder')}>
                 <SortButton column="folder" sort={sort} onSort={sortBy}>Folder</SortButton>
+              </th>
+              <th className="px-2 py-2 font-medium" aria-sort={ariaSort(sort, 'added')} title="When it was first run, or uploaded">
+                <SortButton column="added" sort={sort} onSort={sortBy}>Added</SortButton>
               </th>
               {anyProjects && <th className="px-2 py-2 font-medium">{context.kind === 'project' ? 'Also in' : 'Projects'}</th>}
               {pipelines.map((pipeline) => {

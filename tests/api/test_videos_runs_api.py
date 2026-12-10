@@ -79,3 +79,35 @@ def test_videos_by_their_last_run(api):
 
     assert r.status_code == 200, r.text
     assert [v["name"] for v in r.json()["videos"]] == ["b.mp4", "a.mp4"]
+
+
+def test_videos_moving_first_then_by_name(api):
+    """UAT #79: a video just started is at the top, not somewhere by name."""
+    for name in ("a.mp4", "b.mp4", "c.mp4", "d.mp4"):
+        write_video(api.shared / name)
+    now = datetime.now()
+    api.jobs.make_job(
+        api.shared / "a.mp4",
+        created_at=now - timedelta(days=1),
+        pipelines={"face_analysis": ("completed", None, None)},
+    )
+    api.jobs.make_job(
+        api.shared / "c.mp4",
+        created_at=now - timedelta(minutes=2),
+        pipelines={"face_analysis": ("pending", None, None)},
+    )
+    api.jobs.make_job(
+        api.shared / "d.mp4",
+        created_at=now - timedelta(minutes=1),
+        pipelines={"face_analysis": ("running", None, None)},
+    )
+
+    r = api.client.get("/api/v1/videos", params={"folder": str(api.shared)})
+
+    assert r.status_code == 200, r.text
+    assert [v["name"] for v in r.json()["videos"]] == [
+        "d.mp4",
+        "c.mp4",
+        "a.mp4",
+        "b.mp4",
+    ]

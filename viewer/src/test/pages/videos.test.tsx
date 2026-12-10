@@ -68,7 +68,7 @@ describe('the table', () => {
     await screen.findAllByTestId('video-row');
     const header = screen.getAllByRole('columnheader').map((h) => h.textContent);
     // Named by what runs (D1, UAT #9); the task is on hover.
-    expect(header).toEqual(['', 'Video', 'Folder', 'Projects', 'DeepFace', 'Whisper large-v3-turbo']);
+    expect(header).toEqual(['', 'Video', 'Folder', 'Added', 'Projects', 'DeepFace', 'Whisper large-v3-turbo']);
     expect(screen.getByRole('columnheader', { name: 'DeepFace' })).toHaveAttribute('title', 'DeepFace · where they are and their expression');
     const first = rows()[0];
     // What was found, not a tick (UAT #10).
@@ -122,7 +122,7 @@ describe('the table', () => {
     ]);
   });
 
-  it('keeps both ends of a long name, and says when an upload came (UAT #7, #8)', async () => {
+  it('keeps both ends of a long name, and says when an upload came apart from where (UAT #7, #8, #79)', async () => {
     const long = (n: number) =>
       video(`2UWdXP.joke1.rep${n}.take1.Peekaboo_h265.mp4`, { folder: 'uploads', added_at: '2026-09-26T19:26:48Z' });
     mockVideosApi({ videos: (q) => videosResponse(q, { videos: [long(2), long(3)], total: 2 }) });
@@ -131,7 +131,9 @@ describe('the table', () => {
     const names = screen.getAllByTestId('file-name');
     expect(names[0].lastElementChild).toHaveTextContent('.Peekaboo_h265.mp4');
     expect(names[0].firstElementChild).toHaveTextContent('2UWdXP.joke1.rep2.take1');
-    expect(rows()[0]).toHaveTextContent('Uploaded 26 Sep');
+    const cells = within(rows()[0]).getAllByRole('cell').map((c) => c.textContent);
+    expect(cells).toContain('Uploaded');
+    expect(cells.some((c) => c?.startsWith('26 Sep'))).toBe(true);
   });
 
   it('opens a row on the Video page, moving through the same list', async () => {
@@ -203,7 +205,9 @@ describe('progress while a run is going (T032)', () => {
   it("sums a folder's rows still moving", async () => {
     mockVideosApi();
     show(`/videos?folder=${encodeURIComponent(PK)}`);
-    expect(await screen.findByTestId('scope-progress')).toHaveTextContent('1 video running');
+    const progress = await screen.findByTestId('scope-progress');
+    expect(progress).toHaveTextContent('1 video running');
+    expect(within(progress).getByRole('link')).toHaveAttribute('href', '/runs');
   });
 
   it('polls while anything moves', async () => {

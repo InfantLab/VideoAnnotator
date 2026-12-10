@@ -21,7 +21,13 @@ The words, once:
 On the left: **All videos**, **Not in a project**, your **Projects** and your **Folders**, each
 with how many videos it holds. Pick one and the table shows its videos.
 
-The table has a row per video and a column per pipeline that ever ran on them:
+The table has a row per video: its **Folder** (or *Uploaded*), when it was **Added** (first run or
+uploaded, which tells copies with one name apart), its projects, and a column per pipeline that
+ever ran on them. Videos with a pipeline running come first, then those waiting, then the rest by
+name; click a heading to sort by it (**Added** puts the newest first). The line above the table
+saying how many videos are running opens **Runs**.
+
+The marks in a pipeline's column:
 
 | Mark | Means |
 |---|---|

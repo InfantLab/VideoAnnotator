@@ -44,12 +44,16 @@ export function ActiveRuns({ runs, videos }: { runs: RunSummary[]; videos: Video
   }
   const { running, waiting } = moving(videos);
   if (!running && !waiting) return null;
+  // The runs behind these rows aren't this scope's: Runs lists them, the one going on first (UAT #79).
   return (
     <p className="text-sm" data-testid="scope-progress">
-      <span className="mr-1 animate-pulse text-blue-600">●</span>
-      {running > 0 && `${videosWord(running)} running`}
-      {running > 0 && waiting > 0 && ', '}
-      {waiting > 0 && `${videosWord(waiting)} waiting`}
+      <Link to="/runs" className="hover:underline">
+        <span className="mr-1 animate-pulse text-blue-600">●</span>
+        {running > 0 && `${videosWord(running)} running`}
+        {running > 0 && waiting > 0 && ', '}
+        {waiting > 0 && `${videosWord(waiting)} waiting`}
+        <span className="text-muted-foreground"> · see Runs</span>
+      </Link>
     </p>
   );
 }
