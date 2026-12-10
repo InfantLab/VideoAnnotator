@@ -16,6 +16,9 @@ Auto-generated from feature plans by `.specify/scripts/bash/update-agent-context
   dependency), `model_servers` and `server_settings` tables, keys in `model_server_keys.json`
   beside the database (or a named env var), `endpoint_confirmations.before_switch`, and
   `answer_shape`/`backend` columns on `ask_entries` (and `answer_shape` on `prompts`)
+- 032-test-strategy adds dev-only test tools: Playwright journeys against a real server with fake
+  models (`tests/e2e/serve.py`, `viewer/e2e/`), Schemathesis (API fuzzing, `tests/fuzz/`) and
+  mutmut (weekly mutation report, `tests/mutation/`); no runtime dependency
 
 ## Project Structure
 ```
@@ -77,7 +80,8 @@ built 2026-10-24 (`specs/033-model-connectors/checks.md`: checked against fakes 
 docs; T055, the walk-through with real servers and SC-001/SC-003, still to do). Now (from 2026-10-26): UAT and
 refinement of the built viewer, fixes on `1.7-dev`, not new specs (`docs/development/uat_v1.7.0.md`);
 batches 0–5 done 2026-10-27, 6–8 next (`docs/development/handover_v1.7.0_uat.md`).
-Then, in the v1.7.0 roadmap: spec 032 (tests), docs, launch (target was the week of
+Then, in the v1.7.0 roadmap: spec 032 (tests; planned 2026-12-10,
+`specs/032-test-strategy/plan.md`), docs, launch (target was the week of
 2026-11-23). Movement metrics go in a v1.7.x point release after it (2026-12-10). The pilot follows the public release, not before it (2026-11-23).
 Spec 010's rest (label distribution, ELAN agreement) is deferred to v1.8.0 (2026-10-28).
 ## Recent Changes
