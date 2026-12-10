@@ -52,6 +52,11 @@ def seek_frame_jpeg(
     import cv2
 
     frame_number = max(0, round(timestamp_sec * fps))
+    # A grid point at the video's end (10 s of a 10 s video) is one frame past
+    # the last: it is the last frame.
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    if total > 0:
+        frame_number = min(frame_number, total - 1)
     cap.set(cv2.CAP_PROP_POS_FRAMES, frame_number)
     ret, frame = cap.read()
     if not ret:
