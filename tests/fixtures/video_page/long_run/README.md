@@ -10,5 +10,6 @@ every run writes the same bytes:
 - `long_run_speaker_diarization.rttm`: 3 speakers, 6,000 turns.
 
 The files (about 15 MB) are not committed: `viewer/src/test/lib/lanePerformance.test.ts` runs the
-script when they are missing. To write them by hand: `python3 scripts/make_long_run_fixture.py`.
+script when they are missing. To write them by hand: `python3 scripts/make_long_run_fixture.py`; add `--video` for
+`long_run.mp4`, a blank hour (about 10 MB, needs ffmpeg) to open them with in `/viewer`.
 Nothing in them comes from a real recording.

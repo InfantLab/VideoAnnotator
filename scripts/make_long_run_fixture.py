@@ -12,13 +12,15 @@ writes deterministic stand-ins (seeded) in the pipelines' own formats:
 
 Standard library only, so the viewer's tests can run it wherever Python 3 is.
 
-    python3 scripts/make_long_run_fixture.py [out_dir]
+    python3 scripts/make_long_run_fixture.py [out_dir] [--video]
 """
 
 from __future__ import annotations
 
 import json
 import random
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -142,5 +144,22 @@ def main(out: Path) -> None:
     (out / f"{STEM}_speaker_diarization.rttm").write_text(rttm(rng), encoding="utf-8")
 
 
+def video(out: Path) -> None:
+    """A blank hour to play the results against in /viewer (by hand, SC-004)."""
+    if not shutil.which("ffmpeg"):
+        sys.exit("--video needs ffmpeg")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi"]
+        + ["-i", f"testsrc=duration={DURATION}:size=320x180:rate=5"]
+        + ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "40"]
+        + ["-pix_fmt", "yuv420p", "-g", "50", str(out / f"{STEM}.mp4")],
+        check=True,
+    )
+
+
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_OUT)
+    args = [a for a in sys.argv[1:] if a != "--video"]
+    target = Path(args[0]) if args else DEFAULT_OUT
+    main(target)
+    if "--video" in sys.argv[1:]:
+        video(target)
