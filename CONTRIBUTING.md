@@ -452,13 +452,9 @@ snakeviz profile.stats
 
 ### Adding a New Pipeline
 
-1. Create pipeline class in `src/videoannotator/pipelines/`
-2. Implement `BasePipeline` interface
-3. Add configuration schema
-4. Create unit tests
-5. Add integration tests
-6. Update documentation
-7. Add example usage
+Start from the template in `examples/pipeline_template/` and follow
+[Contributing a pipeline](docs/development/contributing_a_pipeline.md): the class, its metadata,
+an extras group, a reader for the results table, tests, and a model card. Open an issue first.
 
 ### Adding Dependencies
 

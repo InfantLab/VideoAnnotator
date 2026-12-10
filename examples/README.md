@@ -4,6 +4,11 @@ This directory contains example scripts that demonstrate how to use the moderniz
 
 ## Available Examples
 
+### A new pipeline (`pipeline_template/`)
+
+A small working pipeline (frame brightness) and its metadata, to copy when adding a pipeline. See
+[Contributing a pipeline](../docs/development/contributing_a_pipeline.md).
+
 ### 1. Basic Video Processing (`basic_video_processing.py`)
 
 Demonstrates the complete video annotation pipeline processing a single video file through all available pipelines.
@@ -227,10 +232,7 @@ To create your own custom example:
 2. **Create configuration:**
 
    ```python
-   config = ScenePipelineConfig(
-       threshold=0.3,
-       min_scene_length=2.0
-   )
+   config = ScenePipelineConfig(threshold=0.3, min_scene_length=2.0)
    ```
 
 3. **Initialize and run pipeline:**
@@ -242,7 +244,7 @@ To create your own custom example:
 
 4. **Handle results:**
    ```python
-   with open('results.json', 'w') as f:
+   with open("results.json", "w") as f:
        json.dump(results, f, indent=2, default=str)
    ```
 
@@ -269,6 +271,7 @@ For performance analysis, consider adding timing information:
 
 ```python
 import time
+
 start_time = time.time()
 results = pipeline.process_video(video_path)
 processing_time = time.time() - start_time

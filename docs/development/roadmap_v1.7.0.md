@@ -121,8 +121,10 @@ Built as spec 033 (2026-10-24); the walk-through with real servers is still to d
 - [x] **Data protection**: what runs where, what never leaves the machine, what changes with a
       hosted backend or a cloud agent. Written 2026-12-10:
       [`data_protection.md`](../usage/data_protection.md).
-- [ ] **Contributing a pipeline**: a guide and template, with `vlm_annotation` as the worked
+- [x] **Contributing a pipeline**: a guide and template, with `vlm_annotation` as the worked
       example. Contributions go into core by pull request; entry-point plugins wait for v1.8.0.
+      Written 2026-12-10: [`contributing_a_pipeline.md`](contributing_a_pipeline.md), template in
+      [`examples/pipeline_template/`](../../examples/pipeline_template/) (tested).
 - [ ] **A 10-minute screencast**, reused for the webinar and conference tutorial.
 
 ---
