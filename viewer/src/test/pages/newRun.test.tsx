@@ -119,7 +119,8 @@ describe('with a target, Start is the only confirmation', () => {
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
     await waitFor(() => expect(api.runVideos).toHaveBeenCalled());
-    expect(api.runVideos.mock.calls[0][0].config).toEqual({ face_analysis: { min_face_size: 40, max_faces: 3 } });
+    const [request] = api.runVideos.mock.calls[0] as [{ config: unknown }];
+    expect(request.config).toEqual({ face_analysis: { min_face_size: 40, max_faces: 3 } });
   });
 
   it('a selection: exactly those videos', async () => {

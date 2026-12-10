@@ -60,7 +60,7 @@ describe('Report a problem', () => {
   });
 
   it('copies the report as text', async () => {
-    const writeText = vi.fn(async () => {});
+    const writeText = vi.fn(async (_text: string) => {});
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     show();
     await userEvent.type(screen.getByLabelText('What happened?'), 'The lane is empty');
