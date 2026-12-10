@@ -33,8 +33,9 @@ PHRASES = {
     "across frames",
     # Age and gender only when switched on, which the settings list then says.
     "face_analysis": "Faces were detected and their emotional expression estimated",
-    "face_openface3_embedding": "Faces were detected and facial action units, head "
-    "pose and gaze estimated",
+    # OpenFace 3 has no head pose output (see its metadata summary).
+    "face_openface3_embedding": "Faces were detected and facial action units and "
+    "gaze estimated",
     "scene_detection": "Scene changes were detected and each scene classified",
     "speaker_diarization": "Speaker turns were identified",
     "speech_recognition": "Speech was transcribed",

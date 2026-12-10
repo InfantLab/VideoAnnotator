@@ -275,3 +275,9 @@ def test_ollama_is_cited_only_when_it_ran(tmp_path, backend, cited):
     described = describe(from_folder(run))
     assert ("@ollama" in described.prose) is cited
     assert ("@software{ollama" in described.bibtex) is cited
+
+
+def test_openface3_phrase_claims_only_what_it_outputs():
+    from videoannotator.exporters.methods import PHRASES
+
+    assert "head pose" not in PHRASES["face_openface3_embedding"]
