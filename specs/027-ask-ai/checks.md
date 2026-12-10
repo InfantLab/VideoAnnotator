@@ -21,6 +21,14 @@ step that needs a real answer could be checked, nor SC-001 (first answer in unde
 SC-004 (lag) or SC-005 (reading the badge). Still to do on a machine with a vision model:
 quickstart §1–§6 in the viewer.
 
+**Round 1 with a person (Caspar, 2026-12-10, Ollama `qwen3.5:9b`;
+[walk-through](../../docs/development/archive/walkthrough_v1.7.0_round1.md) part B):** B1 (first
+answer, SC-001 under a minute, the time not written down; the page says what's missing when Ollama is stopped), B2 (history)
+and B3 (sampling) pass. B4's switch to remote is on; the remote badge and confirmation, B5 (a run
+on the whole video, Stop, SC-005) and B6 (exports in R) are still to do. Found: the default
+question was the old touch study's (UAT #83); a failed Ask AI in a run linked to the Ask AI page
+instead of the model server (#82).
+
 What was checked, against a live server (isolated database and storage), the real Ollama and the
 demo clip (`…Peekaboo_h265.mp4`):
 

@@ -36,6 +36,12 @@ Found and fixed: `test_shaped` predated D5. It sent a shape without `enforce_sha
 default question, which asks for `TOUCH` or `NO_TOUCH`, so 0 of 3 fit and the run summary had no
 `structured_output`. It now sets `enforce_shape: true`.
 
+Round 1 with a person (Caspar, 2026-12-10,
+[walk-through](../../docs/development/archive/walkthrough_v1.7.0_round1.md) part C): answer shapes
+on Ollama pass (Suggest from the question and from the model, fields per answer, the wide CSV in R
+and pandas); the misfit step was unclear and is in the follow-up. Ollama back-compat passes (history,
+a workflow and a project's settings still run).
+
 Still to do: Story 1 with llama.cpp, Story 3 (a hosted key), Story 4 (vLLM), and SC-001/SC-007
 with a person ([walkthrough_v1.7.0.md](../../docs/development/walkthrough_v1.7.0.md), part C).
 

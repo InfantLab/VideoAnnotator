@@ -1,232 +1,123 @@
-# Walk-through before v1.7.0
+# Walk-through before v1.7.0, round 2
 
-For Caspar: the checks by a person still open before the release. Together they cover spec 027
-T068, 028 T062, 033 T055, and 029 SC-001. Tick each box as you go. Under each part, note anything
-odd: a finding goes in [`uat_v1.7.0.md`](uat_v1.7.0.md) as usual, and timings and results go in
-the spec's `checks.md` (Claude can write these up from your notes).
+For Caspar: what is still open after [round 1](archive/walkthrough_v1.7.0_round1.md). About an
+hour with Ollama running. Tick as you go and note anything odd under the item; Claude turns the
+notes into UAT findings and `checks.md` entries.
 
-The parts are ordered by what they need. Part A needs no model server, B needs Ollama, and C needs
-other servers. Each part stands alone, so you can do them on different days.
-
-**Gate for the release:** A1–A3, B, C1 and C2. C3 (a hosted key) and C4 (vLLM) are optional: they
-can go in the release notes as "checked against recorded replies only".
-
-## 0. Start (5 min)
+**Gate for the release:** parts 1–3. Part 4 is after the release.
 
 ```bash
-export HF_HUB_OFFLINE=1        # weights are cached; skip update checks
-bash scripts/dev.sh            # API on 18011, viewer on http://127.0.0.1:19011
+export HF_HUB_OFFLINE=1
+bash scripts/dev.sh            # viewer at http://127.0.0.1:19011
 ```
 
-- [ ] http://127.0.0.1:19011 opens on **Home** and shows **Connected** at the top right. If it
-      doesn't: `uv run videoannotator generate-token --port 18011` and open the link it prints
-      (use 127.0.0.1, not localhost).
-- [ ] Have the demo clip ready: `viewer/demo-assets/2UWdXP.joke1.rep3.take1.Peekaboo_h265.mp4`.
-- [ ] Have a large video ready (about 2 GB, under a shared folder) for A2's start-up time.
+Ollama on the laptop with `OLLAMA_HOST=0.0.0.0` and `qwen3.5:9b` pulled.
 
 ---
 
-## A. Without a model server
+## 1. Recheck the fixes from round 1 (15 min)
 
-### A1. First-time user (029 SC-001; about 20 min, needs someone else)
+**Follow playback (UAT #80).** Video page, demo clip, **Data** tab.
+- [ ] Play: the highlighted row follows. The **Follow playback** button is always there and reads
+      on.
+- [ ] Click it: it reads off and the table stops moving. Click it again: it follows again.
+- [ ] Scroll the table while playing: it turns off by itself.
 
-Someone who hasn't used VideoAnnotator: a lab member or student. Give them a folder of a few short
-videos on the server and the viewer link, and no documentation. Don't help, just watch and time it.
+**What failed, and what to do (#81, #82).** Make an Ask AI failure on purpose:
+- [ ] Stop Ollama. In **New run**, run the demo clip with **Scenes** and **Ask AI**.
+- [ ] When it ends, the run's page has a **What failed** panel: "Ask AI failed on 1 video: The model
+      server didn't answer", what to do, and a **Model servers** link (not the Ask AI page).
+- [ ] The video's ✕ under Ask AI on **Videos** opens that run. On **Runs**, the run's line says
+      "Ask AI: …" in red.
+- [ ] On the Video page, the failed Ask AI lane says why, with the same link.
+- [ ] Start Ollama. Press **Run Ask AI again on this video…**: New run opens with only Ask AI, that
+      video, and the run's settings. Start it: it finishes, and the panel is gone from the new run.
+- [ ] **Details** under the panel shows the message as the pipeline gave it.
 
-- [ ] Start the clock when they open the viewer.
-- [ ] They find the folder of videos (Videos → Folders, or New run → A folder on the server).
-- [ ] They start a run with at least one pipeline (Scenes is fastest).
-- [ ] They follow the run: **Runs** in the nav, or the activity indicator.
-- [ ] They download the results table (the activity indicator's **Results table**, or Export on
-      the run).
-- [ ] Stop the clock. Target: **under 5 minutes** of their own time (not counting the run). Time:
-      ______
-- [ ] Note every point where they hesitated, asked, or went back. Each is a UAT finding.
+**The default question (#83).** Ask AI, a new question box (clear it, or a fresh browser).
+- [ ] The question is "Describe the scene… list each person… age… gender", and so is the first
+      **Example**. **Try on this frame**: a short description and a list of people.
 
-### A2. The Video page (028 T062; about 40 min)
+**Running videos first (#79).** Start a run on a video far down the list.
+- [ ] On **Videos** it is at the top while it runs. **Folder** says *Uploaded* or the folder, and
+      **Added** sorts newest first. "1 video running · see Runs" opens Runs.
 
-Setup: in **New run**, run the demo clip with every installed pipeline. Then run Faces on it a
-second time with a different detection threshold (open its settings under the pipeline).
+## 2. The Video page items left from round 1 (20 min)
 
-**Reading the timeline**
-- [ ] Open the clip from **Videos**. The address becomes `/video?path=…&run=…`.
-- [ ] Each lane is labelled and names its run. Speakers has a row per speaker, in its overlay
-      colour.
-- [ ] Zoom to about 10 s (`+` or Ctrl+wheel). The range bar shows where you are, and the view
-      follows playback.
-- [ ] Select Speech. `]` jumps to the next utterance, and hovering shows its text and times.
-- [ ] The Faces count chart has a labelled scale.
+**A video that has gone.** The page should keep the results when the video file is no longer on
+the server.
+- [ ] Copy the demo clip into a shared folder (on the server's machine, e.g.
+      `cp viewer/demo-assets/2UWdXP*.mp4 <shared folder>/gone-test.mp4`) and run **Scenes** on it.
+- [ ] Open it on the Video page, then move the file out of the shared folder
+      (`mv <shared folder>/gone-test.mp4 /tmp/`) and reload.
+- [ ] The lanes and Data table are still there, and where the picture was, the page says the video
+      is no longer on the server. On **Videos** its row says **not on the server**. Move it back
+      afterwards.
 
-**Lanes as controls**
-- [ ] Clicking "Scenes" collapses it. The eye on Faces hides the boxes.
-- [ ] **Layers**: none, then all.
-- [ ] Reload, then open another video. The same lanes are collapsed and the same overlays are off.
+**Which run a lane shows.** When a pipeline has run more than once on a video, each lane shows one
+run, and you can pick which.
+- [ ] Setup: run **Faces** twice on the demo clip, the second time with a different detection
+      threshold (New run → Faces → its settings).
+- [ ] On the Video page, find the small list icon at the right end of the **Faces** lane's name
+      (hover: "Faces from <run>. Choose another run, or compare"). It names the newest run.
+- [ ] Click it and choose the other run: the Faces lane, the boxes on the video and the Data table
+      change to that run's faces.
+- [ ] Click it again → **Compare with…** → the other run: there are now two Faces lanes, one per
+      run, so you can see where the two thresholds disagree. The **About** tab lists the setting
+      that differs (the threshold).
 
-**Data beside the video**
-- [ ] On the **Data** tab (it opens on the summary), play: the highlighted row follows. Scroll and
-      it stops following; **Follow playback** resumes.
-- [ ] Clicking a row in the second half seeks the video there.
-- [ ] Filter to Speakers: "n of N rows". Search "peekaboo".
-- [ ] Export the table. The CSV's rows for this run match the Data tab's (order and values).
+**Where the video belongs.** (Round 1 marked these [z]: say if that meant "skip".)
+- [ ] Open a video from a run of several videos (from the run's page). The header says "3 of N"
+      and ‹ › step through the run's videos, keeping your lane settings.
+- [ ] Open a video by its address alone (paste `/video?path=…` in a new tab, without `&from=`).
+      The header lists the projects it is in.
 
-**Plays at once (SC-001)**
-- [ ] With dev tools' Network panel open, load the page. There is no `/artifacts` zip and no
-      folder dialog, and the video is a range request to `/api/v1/videos/stream`.
-- [ ] The 2 GB video's page plays **within 3 s**. Time: ______
-- [ ] Move a video away on the server and reload. Lanes and table stay, and the page says the
-      video is missing.
-- [ ] `/viewer`: drop the demo clip and its result files (the `demo-assets` folder). It works
-      without a server, and Notes says it needs one.
+**Numbers not written down in round 1.**
+- [ ] SC-003: at a 1440×900 window, the `<video>` element's box (dev tools). Expected about
+      1080 × 607. Measured: ______
+- [ ] The 2 GB video plays within 3 s. Time: ______
+- [ ] Ask AI's first answer (round 1, B1) took: ______
+- [ ] SC-004: open the synthetic hour (`tests/fixtures/video_page/long_run/`, 50,000 events). Zoom
+      and pan at full and narrow ranges, and play, with Chrome's Performance panel recording: no
+      frames over 50 ms while panning. Result: ______
 
-**Which run**
-- [ ] Faces names the newest run. Choose the earlier run from its menu: lane, boxes and table
-      change.
-- [ ] **Compare with…** the other run gives two Faces lanes, and About lists the threshold that
-      differs.
+## 3. The rest of Ask AI, and a quick look (25 min)
 
-**Notes**
-- [ ] Play, press N, type "infant looks away", Enter. Then Shift+N, wait, Shift+N, and type a span
-      note.
-- [ ] Reload. Both notes are in the Notes lane (last, styled as yours) and on the Notes tab.
-- [ ] Typing "n" in a search box doesn't create a note.
-- [ ] Export the table: two `note` rows with your name in `author`. Export ELAN and open it in
-      ELAN: there's a "Notes (researcher)" tier.
-
-**Where the video belongs**
-- [ ] Open a video from a run of several videos: "3 of N", and ‹ › move through them with the lane
-      settings kept.
-- [ ] Open the same video from its address without `from`. The header lists its projects.
-
-**Measurements**
-- [ ] SC-003: at a 1440×900 window, measure the picture (dev tools, the `<video>` element's box).
-      Expected about 1080 × 607. Measured: ______
-- [ ] SC-004: open the synthetic hour (`tests/fixtures/video_page/long_run/`, 50,000 events).
-      Zoom and pan at full and narrow ranges, and play. Record in Chrome's Performance panel: no
-      long frames over 50 ms while panning. Result: ______
-
-### A3. Quick look at the rest (10 min)
-
-- [ ] Home, Videos, Runs, Pipelines, Help and Settings each open, and no page says job, batch,
-      dataset or preset.
-- [ ] **Report a problem** in the footer offers to copy the report, open a GitHub issue, or email
-      it.
-- [ ] Old addresses redirect: `/jobs`, `/batches/<id>`, `/datasets`, `/workbench`.
-
----
-
-## B. Ask AI with Ollama (027 T068; about 45 min)
-
-On the laptop: start Ollama and `ollama pull qwen3.5:9b` (or any vision model). Ollama must be
-listening on all interfaces so the container can reach it (`OLLAMA_HOST=0.0.0.0`). Check from
-the container with `curl http://host.docker.internal:11434/api/tags`.
-
-**B1. First answer (SC-001)**
-- [ ] Start the clock. Go Home → **Ask AI about a video** → drop the demo clip.
-- [ ] Pick the first example question → **Try on this frame**.
-- [ ] The answer and reasoning appear beside the video, with a marker at the playhead.
-- [ ] The badge reads **Local · qwen3.5:9b on this computer**.
-- [ ] Time from opening Ask AI to the first answer, **under 1 minute**: ______
-- [ ] Stop Ollama and reload. The page says what's missing and how to start Ollama, not an error
-      code. Start Ollama again.
-
-**B2. History**
-- [ ] Make five tries with different wordings. Close the browser and reopen `/ask`.
-- [ ] All five are in History, newest first, with who made them. Restore the third: the question,
-      model and sampling come back, and the others are still in History.
-- [ ] Show two entries: two lanes and two table columns, at the same moments.
-- [ ] `/workbench?prompt=hello` opens Ask AI with "hello" in the question.
-
-**B3. Sampling**
-- [ ] Every 5 s, then every 2 s: ticks and count change at once (no network request).
-- [ ] 3 frames 0.5 s apart, with the playhead near a tick: three thumbnails with their times.
-- [ ] Before any try, the estimate says it's a rough guess. After a try, it uses the measured time.
-- [ ] Listed moments `0:12, 0:47, 1:30` (on a clip at least 2 min long) give three ticks only.
-
-**B4. Local or remote**
-- [ ] As admin, switch remote model servers on in Settings → **Ask AI** (they're off by default).
+**Remote servers (B4).** Remote is already switched on in Settings → Ask AI.
 - [ ] Add a model server with a public address, e.g. `http://8.8.8.8:11434` (it needn't answer).
       The badge reads **Remote · frames are sent to …** in the warning colour.
 - [ ] The first try asks you to confirm. After confirming, a second browser doesn't ask again.
-- [ ] Switch remote back off and remove that server.
+- [ ] Remove that server and switch remote back off.
 
-**B5. Run on the whole video** (a clip of about 2 min, every 5 s)
+**A run on the whole video (B5).** A clip of about 2 min, every 5 s, on Ollama.
 - [ ] **Run on whole video**: answers fill the lane and table as they come.
-- [ ] While it runs, **Try on this frame**: the try's answer comes after at most one of the run's
+- [ ] While it runs, **Try on this frame**: its answer comes after at most one of the run's
       samples.
-- [ ] **Stop**: the answers so far stay, and the run says "Stopped after N of M", not failed.
+- [ ] **Stop**: the answers so far stay, and it says "Stopped after N of M", not failed.
 - [ ] **Run on more videos** opens New run with the question and sampling filled in.
-- [ ] Badge check (SC-005): ask someone watching what the badge means. Their answer: ______
+- [ ] Ask someone watching what the badge means. Their answer: ______
 
-**B6. Out**
+**Answers out (B6).**
 - [ ] Export the table from a try and from the run. Both read in R with `readr::read_csv`, and the
       distinct answers match the tally.
-- [ ] A free-text question ("describe the scene") on 10 moments shows the hint to state the
-      allowed answers.
+- [ ] A free-text question on 10 moments shows the hint to say what answers are allowed.
 
----
+**An answer that doesn't fit its shape.** With fields set, the model is told the allowed answers;
+when it answers something else anyway, the answer is kept but marked.
+- [ ] Question "Is the adult touching the child?". Under **Answer**, choose **Fields**: one field,
+      **One of a list**, with the choices `purple` and `orange` (answers the model won't give for
+      this question). Leave **Make the model answer in exactly this form** off.
+- [ ] Try on 5 moments: at least one answer reads **Didn't fit: …** in amber, with the model's
+      own reply beside it, and the tally counts it under "didn't fit".
 
-## C. Other model servers (033 T055)
+**Quick look.**
+- [ ] **Report a problem** (the page footer) offers to copy the report, open a GitHub issue, or
+      email it.
+- [ ] Old addresses redirect to their new pages: `/jobs`, `/batches/x`, `/datasets`, `/workbench`.
 
-### C1. A lab's server: llama.cpp (about 20 min)
+## 4. After the release
 
-On the laptop: `llama-server -hf ggml-org/gemma-3-4b-it-GGUF --port 8080 --host 0.0.0.0` (or
-LM Studio's server).
-
-- [ ] Start the clock (SC-001: first answer from a lab's server **within 5 min**).
-- [ ] Settings → **Ask AI** → Model servers → Add: "workstation", OpenAI-compatible,
-      `http://host.docker.internal:8080`. Check offers the `/v1` address, then says "Reachable. 1
-      model." Add it.
-- [ ] Ask AI → server "workstation" → **Try on this frame**: answer and time shown. Stop the clock:
-      ______
-- [ ] Stop llama-server and Check again: "Can't reach…" with a hint. Then point the
-      OpenAI-compatible kind at Ollama's port without `/v1`: it says the kind is wrong and
-      suggests the right one.
-- [ ] Run on the whole video. In the results: `backend: openai_compatible`, and provenance has
-      `vlm.backend`, the model, `revision_kind: unknown` and a reason. The methods text cites no
-      Ollama.
-- [ ] Back on Ollama: your B2 history, a workflow and a project's settings still open and run.
-
-### C2. Answers in a fixed shape (about 20 min, Ollama)
-
-- [ ] Question: "Is the adult touching the child? Who started it? Return ONLY: TOUCH or
-      NO_TOUCH". **Suggest** gives `answer`, one of TOUCH or NO_TOUCH, "suggested from your
-      question".
-- [ ] Remove the "Return ONLY" line and **Suggest** again: "suggested by the model". Edit it to
-      `touch` (yes/no) and `initiator` (adult, child, both, none). Try on 5 moments: the fields
-      are shown per answer.
-- [ ] Run on the video. Download **Answers, one column per field**: columns `touch`,
-      `initiator`, `fit`. It reads in R and pandas with no text parsing.
-- [x] SC-003: at least 95% of answers fit with the default model. Measured by Claude
-      2026-12-10: 21/21 both forced and with the sentence in the question
-      ([033 checks](../../specs/033-model-connectors/checks.md)). Still worth seeing the count in
-      the tally yourself.
-- [ ] Force a misfit (a choice the model won't use): "Didn't fit: …" with the raw reply.
-- [ ] Repeat the fields try on llama.cpp. If it refuses the schema, the note "can't enforce the
-      answer shape" appears and answers are still checked.
-
-### C3. A hosted model (optional; demo clip only, never participants)
-
-- [ ] With remote switched off, adding `https://api.openai.com/v1` is refused: "switched off on
-      this server".
-- [ ] As admin, switch it on, read the warning and confirm. Add the server with the key.
-- [ ] Try: the confirmation names the host, and the badge reads Remote in the warning colour.
-- [ ] SC-006: `grep -r "<key>"` over the results folder, the server log, the database, the
-      exported tables, the methods text and saved network responses finds nothing.
-- [ ] A wrong key gives "the server refused the key", and a run stops at once.
-- [ ] Revoke the key afterwards.
-
-### C4. A short clip per sample (optional; vLLM)
-
-vLLM with a Qwen-VL model (e.g. `Qwen/Qwen2.5-VL-3B-Instruct` on an 8 GB GPU).
-
-- [ ] With the vLLM server and its model chosen, **A short clip** appears. On llama.cpp it's
-      disabled, with the reason.
-- [ ] Clip 2 s, every 5 s. Run: each answer records `clip_start_sec`, `clip_end_sec` and
-      `clip_fps`.
-
----
-
-## After
-
-- [ ] Send Claude your notes and timings. Claude updates the four `checks.md` files, ticks the
-      tasks, and fixes the findings.
+- First-time user, 029 SC-001 (round 1 part A1): someone new, no docs, under 5 minutes to a
+  downloaded table.
+- A lab's server with llama.cpp (round 1 part C1), and the fields try on it.
+- A hosted model with a key (C3), and a short clip per sample on vLLM (C4).

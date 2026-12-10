@@ -37,6 +37,7 @@ Scripts and screenshots were kept in the session's scratch folder, not the repos
 
 - **SC-001**: time a first-time user from opening the viewer to a downloaded table (target under
   5 minutes, no docs). The scripted path took 28 s of server and browser time.
+  Decided 2026-12-10: with a first-time user after the v1.7.0 release, not as a gate for it.
 - Spec 023's journeys with pilot users (layout may change then).
 - Ask AI's runs and **Compare answers** with a vision model (Ollama was not reachable here).
 - Hover checks of tooltips (`Term`, settings) by eye; they are covered by tests.

@@ -34,5 +34,11 @@ measured areas here.
   time to first frame, SC-003 measured areas (above), SC-004 frames while panning, and anything
   that doesn't match. Every behaviour so far is checked in Vitest against the real page with a
   mocked API; nothing has been looked at in a browser.
+  **Round 1 (Caspar, 2026-12-10,
+  [walk-through](../../docs/development/archive/walkthrough_v1.7.0_round1.md) part A2):** the
+  timeline, lanes as controls, the Data tab (but Follow playback could not be turned back on:
+  UAT #80), plays at once (the 2 GB video within 3 s, a range request, no zip), `/viewer` without
+  a server, Notes, and SC-003 were ticked (the numbers were not written down). Still to do: a missing video, choosing and
+  comparing runs (the steps were unclear), "3 of N" and projects in the header, and SC-004.
 - **T056, the rest**: `VideoAnnotationViewer` and its controls still serve demo results from the
   local library and `/viewer`'s upload screen; they go with the local library in spec 029.

@@ -71,7 +71,7 @@ tools, decisions, journeys). Built by, in order:
       he finds is fixed as refinement on `1.7-dev`, not as new specs. Includes the walk-throughs
       still open (027 T068, 028 T062, 033 T055). Log: [`uat_v1.7.0.md`](uat_v1.7.0.md).
       The walk-throughs and 029 SC-001 as one checklist (2026-12-10):
-      [`walkthrough_v1.7.0.md`](walkthrough_v1.7.0.md).
+      [`walkthrough_v1.7.0.md`](walkthrough_v1.7.0.md) (round 2; round 1, with its answers, in [`archive/`](archive/walkthrough_v1.7.0_round1.md)). The first-time-user check (029 SC-001) and llama.cpp, a hosted key and vLLM (033) come after the release (decided 2026-12-10).
 - Researchers try the design through pilot feedback after release, not before (spec 023,
   clarified 2026-10-19).
 
