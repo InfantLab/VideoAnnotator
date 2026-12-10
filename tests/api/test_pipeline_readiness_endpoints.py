@@ -68,3 +68,23 @@ def test_extras_listing_is_its_own_route_not_a_pipeline_name():
     audio = groups[names.index("audio")]
     assert {"speaker_diarization", "speech_recognition"} <= set(audio["pipelines"])
     assert isinstance(audio["approx_download_mb"], int)
+
+
+def test_a_pipeline_being_restored_stays_listed_as_restoring(monkeypatch):
+    """Spec 024 R7: the default list hides pipelines that aren't installed,
+    but not one being reinstalled in a new container (it can be chosen; the
+    run waits)."""
+    from videoannotator.api import extras_install
+    from videoannotator.api.v1 import pipelines as pipelines_module
+
+    monkeypatch.setattr(pipelines_module, "extras_available", lambda extras: False)
+    monkeypatch.setattr(readiness, "extras_available", lambda extras: False)
+
+    def names():
+        return {p["name"] for p in client.get("/api/v1/pipelines").json()["pipelines"]}
+
+    assert "scene_detection" not in names()
+    monkeypatch.setattr(extras_install, "_restoring", {"scene"})
+    body = client.get("/api/v1/pipelines").json()["pipelines"]
+    scene = next(p for p in body if p["name"] == "scene_detection")
+    assert scene["readiness"]["state"] == "restoring"

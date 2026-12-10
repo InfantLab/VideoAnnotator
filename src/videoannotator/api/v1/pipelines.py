@@ -219,7 +219,12 @@ async def list_pipelines(
         pipeline_models: list[PipelineInfo] = []
         for m in metas:
             available = extras_available(m.requires_extras)
-            if not available and not include_unavailable:
+            # Being reinstalled in a new container: it can be chosen (the run
+            # waits), and its card says "restoring" (spec 024 R7).
+            restoring = bool(m.requires_extras) and all(
+                extras_install.restoring(e) for e in m.requires_extras
+            )
+            if not available and not include_unavailable and not restoring:
                 continue
             pipeline_models.append(
                 PipelineInfo(
