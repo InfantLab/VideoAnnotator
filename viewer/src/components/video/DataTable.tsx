@@ -56,6 +56,8 @@ export function DataTable({ rows, currentTime, selectedRow, onRowClick, filter, 
   const scroller = useRef<HTMLDivElement>(null);
   // Where we last scrolled to: a scroll landing elsewhere is the reader's.
   const ourScroll = useRef<number | null>(null);
+  // A row clicked here also moves the video there, so the table keeps following.
+  const clickedHere = useRef(false);
 
   const kinds = useMemo(() => {
     const present = new Set(rows.map((r) => tableKindOf(r).kind));
@@ -67,7 +69,11 @@ export function DataTable({ rows, currentTime, selectedRow, onRowClick, filter, 
   const shown = useMemo(() => filterRows(rows, kind, search, summary), [rows, kind, search, summary]);
   const playing = shownAtTime(rows, shown, currentTime);
   const selectedPosition = selectedRow === null ? -1 : shown.indexOf(selectedRow);
-  const highlight = selectedPosition >= 0 && !following ? selectedPosition : playing;
+  // While following, a picked row at the playhead's moment stays the highlighted one, not
+  // whichever other row starts at the same time.
+  const pickedIsPlaying =
+    selectedPosition >= 0 && playing >= 0 && rows[shown[selectedPosition]]?.start === rows[shown[playing]]?.start;
+  const highlight = selectedPosition >= 0 && (!following || pickedIsPlaying) ? selectedPosition : playing;
 
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -90,8 +96,11 @@ export function DataTable({ rows, currentTime, selectedRow, onRowClick, filter, 
   }, [following, playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    const fromHere = clickedHere.current;
+    clickedHere.current = false;
     if (selectedPosition >= 0) {
-      setFollowing(false);
+      // Picked on the timeline: the video stays where it is, so stop here to show the row.
+      if (!fromHere) setFollowing(false);
       scrollToPosition(selectedPosition);
     }
   }, [selectedRow]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -153,18 +162,29 @@ export function DataTable({ rows, currentTime, selectedRow, onRowClick, filter, 
                 : `${shown.length.toLocaleString()} of ${rows.length.toLocaleString()} rows`}
           </span>
         </span>
-        {/* Always there, showing its state: a button that vanished once pressed read as broken (UAT #80). */}
-        <Button
-          variant="ghost"
-          size="sm"
-          className={cn('h-6 px-2 text-xs', following ? 'bg-muted text-foreground' : 'text-muted-foreground')}
-          aria-pressed={following}
-          title={following ? 'The table scrolls with the video. Click, scroll or pick a row to stop.' : 'Scroll the table with the video'}
-          onClick={() => setFollowing((on) => !on)}
-        >
-          <LocateFixed className="mr-1 h-3 w-3" />
-          Follow playback{following ? ': on' : ': off'}
-        </Button>
+        {/* Like a transcript: it follows the video until you scroll it, then offers the way back.
+            Clicking a row moves the video, so it keeps following (UAT #80, #84). */}
+        {following ? (
+          <span
+            className="flex h-6 items-center px-2 text-xs text-muted-foreground"
+            title="The highlighted row is the one at the playhead, and the table scrolls with the video. Scroll the table to look elsewhere; click a row to move the video there."
+            data-testid="follow-state"
+          >
+            <LocateFixed className="mr-1 h-3 w-3" aria-hidden="true" />
+            Following the video
+          </span>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 border-primary px-2 text-xs text-primary"
+            title="Scroll back to the row at the playhead, and follow the video again"
+            onClick={() => setFollowing(true)}
+          >
+            <LocateFixed className="mr-1 h-3 w-3" aria-hidden="true" />
+            Back to the video
+          </Button>
+        )}
       </div>
       <div
         ref={scroller}
@@ -199,7 +219,8 @@ export function DataTable({ rows, currentTime, selectedRow, onRowClick, filter, 
                 style={{ top: position * DATA_ROW_HEIGHT, height: DATA_ROW_HEIGHT }}
                 title={rowDetails(row, runLabels[row.run])}
                 onClick={() => {
-                  setFollowing(false);
+                  clickedHere.current = true;
+                  setFollowing(true);
                   onRowClick(index);
                 }}
                 data-testid="data-row"

@@ -63,9 +63,10 @@ then lists the settings that differ between the two, as their provenance records
 ## Data, About, Runs
 
 - **Data** is the [results table](exporting_results.md#the-table) for this video and the runs
-  shown, with your notes as `note` rows. The row at the playhead is highlighted and kept in view
-  until you scroll (**Follow playback** resumes). Filter by track, search, and click a row to go
-  there; clicking an event on the timeline picks out its row.
+  shown, with your notes as `note` rows. Like a transcript, it follows the video: the row at the
+  playhead is highlighted and kept in view (**Following the video**). Scroll it to look elsewhere
+  and it stops, until **Back to the video**. Click a row to move the video there (it keeps
+  following); clicking an event on the timeline picks out its row. Filter by track, and search.
 - **About** gives, for each pipeline and run, the model, VideoAnnotator's version and the settings
   ("not recorded" for results made before provenance), and the result files to download.
 - **Runs** lists every run on this video, newest first, including runs of earlier uploads of the

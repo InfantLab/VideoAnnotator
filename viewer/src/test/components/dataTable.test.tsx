@@ -58,16 +58,26 @@ describe('the Data tab', () => {
     }
   });
 
-  it('Follow playback is a toggle that stays, off when the reader scrolls (UAT #80)', () => {
+  it('follows the video until you scroll it, then offers the way back (UAT #80, #84)', () => {
     table(demoRows());
-    const toggle = () => screen.getByRole('button', { name: /Follow playback/ });
-    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('follow-state')).toHaveTextContent('Following the video');
     fireEvent.scroll(screen.getByRole('table'), { target: { scrollTop: 300 } });
-    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(toggle());
-    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(toggle());
-    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('follow-state')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Back to the video/ }));
+    expect(screen.getByTestId('follow-state')).toBeInTheDocument();
+  });
+
+  it('a row clicked moves the video there and keeps following; one picked on the timeline stops it', () => {
+    const rows = demoRows();
+    const { rerender, props } = table(rows);
+    fireEvent.scroll(screen.getByRole('table'), { target: { scrollTop: 300 } });
+    const clicked = screen.getAllByTestId('data-row')[2];
+    fireEvent.click(clicked);
+    expect(props.onRowClick).toHaveBeenCalledWith(Number(clicked.dataset.row));
+    rerender(<DataTable {...props} selectedRow={Number(clicked.dataset.row)} />);
+    expect(screen.getByTestId('follow-state')).toBeInTheDocument();
+    rerender(<DataTable {...props} selectedRow={rows.length - 1} />);
+    expect(screen.getByRole('button', { name: /Back to the video/ })).toBeInTheDocument();
   });
 
   it('filters by lane and searches, saying how many of how many', () => {
