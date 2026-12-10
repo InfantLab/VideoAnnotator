@@ -115,8 +115,9 @@ Built as spec 033 (2026-10-24); the walk-through with real servers is still to d
       Speech: Whisper loops on repetitive child-directed speech and laughter, so shortened
       (`[…]`) stretches are to be listened to, not trusted
       ([speech_models_v1.7.0.md](speech_models_v1.7.0.md)).
-- [ ] **Data protection**: what runs where, what never leaves the machine, what changes with a
-      hosted backend or a cloud agent.
+- [x] **Data protection**: what runs where, what never leaves the machine, what changes with a
+      hosted backend or a cloud agent. Written 2026-12-10:
+      [`data_protection.md`](../usage/data_protection.md).
 - [ ] **Contributing a pipeline**: a guide and template, with `vlm_annotation` as the worked
       example. Contributions go into core by pull request; entry-point plugins wait for v1.8.0.
 - [ ] **A 10-minute screencast**, reused for the webinar and conference tutorial.
