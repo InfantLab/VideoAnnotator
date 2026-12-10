@@ -196,9 +196,10 @@ LM Studio's server).
       are shown per answer.
 - [ ] Run on the video. Download **Answers, one column per field**: columns `touch`,
       `initiator`, `fit`. It reads in R and pandas with no text parsing.
-- [ ] SC-003: at least 95% of answers fit with the default model. Fit rate: ______
-      (Or Claude can measure it: `pytest -m real_vlm_server
-      tests/integration/test_openai_real_server.py` with Ollama running.)
+- [x] SC-003: at least 95% of answers fit with the default model. Measured by Claude
+      2026-12-10: 21/21 both forced and with the sentence in the question
+      ([033 checks](../../specs/033-model-connectors/checks.md)). Still worth seeing the count in
+      the tally yourself.
 - [ ] Force a misfit (a choice the model won't use): "Didn't fit: …" with the raw reply.
 - [ ] Repeat the fields try on llama.cpp. If it refuses the schema, the note "can't enforce the
       answer shape" appears and answers are still checked.

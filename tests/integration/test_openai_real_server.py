@@ -66,7 +66,9 @@ def test_free_text(tmp_path):
 
 
 def test_shaped(tmp_path):
-    p, data = _run(tmp_path, answer_shape=SHAPE)
+    # Forcing the shape is the explicit tick box (viewer design D5); without
+    # it the shape only checks answers, and the question must ask for JSON.
+    p, data = _run(tmp_path, answer_shape=SHAPE, enforce_shape=True)
     annotations = data["annotations"]
     fits = [a["fit"] for a in annotations]
     assert all(isinstance(f, bool) for f in fits)

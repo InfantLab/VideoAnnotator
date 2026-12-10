@@ -15,6 +15,30 @@ No model server was reachable from the dev container: no Ollama (the configured
   VA_TEST_OPENAI_MODEL=… pytest -m real_vlm_server tests/integration/test_openai_real_server.py`
   (prints the fit rate), and walk through [quickstart.md](quickstart.md) in a browser.
 
+## SC-003 with the default model (2026-12-10)
+
+Ollama 0.33.2 on the laptop's RTX 4060, reached from the dev container at
+`host.docker.internal:11434`; `qwen3.5:9b`; the demo clip; quickstart Story 2's fields `touch`
+(yes/no) and `initiator` (adult, child, both, none); a sample every 0.5 s (22 planned, 21
+answered: the last point falls past the last readable frame).
+
+| Backend | How the shape was asked for | Fit | Time |
+|---|---|---|---|
+| Ollama | forced (`enforce_shape: true`), recorded as `structured_output: enforced` | **21/21** | 41 s |
+| Ollama | the viewer's sentence in the question (D5 default): "Answer as JSON with "touch": "yes" or "no", "initiator": one of …" | **21/21** | 26 s |
+| OpenAI-compatible (Ollama's `/v1`) | forced; `pytest -m real_vlm_server tests/integration/test_openai_real_server.py` (3 samples) | 3/3, `enforced` | 94 s for both tests |
+
+SC-003 (at least 95% fit) passes. Fit isn't sense: forced, the model answered `touch: no,
+initiator: child` on every sample, an answer that fits but contradicts itself; with the sentence,
+`no` / `none`.
+
+Found and fixed: `test_shaped` predated D5. It sent a shape without `enforce_shape` and with the
+default question, which asks for `TOUCH` or `NO_TOUCH`, so 0 of 3 fit and the run summary had no
+`structured_output`. It now sets `enforce_shape: true`.
+
+Still to do: Story 1 with llama.cpp, Story 3 (a hosted key), Story 4 (vLLM), and SC-001/SC-007
+with a person ([walkthrough_v1.7.0.md](../../docs/development/walkthrough_v1.7.0.md), part C).
+
 ## Walk-through with recorded replies over HTTP
 
 A browser (Playwright's Chromium) against a fresh server (`--dev`, a fresh database, one shared
