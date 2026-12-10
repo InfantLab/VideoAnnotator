@@ -21,7 +21,7 @@ trap cleanup EXIT
 
 start() { "$LAUNCHER" --engine "$ENGINE" --image "$IMAGE" --no-browser --yes "$@"; }
 key() { sed -n 's/^key=//p' "$CONF"; }
-api() { curl -fsS -H "Authorization: Bearer $(key)" "$URL$1" "${@:2}"; }
+api() { curl -sS --fail-with-body -H "Authorization: Bearer $(key)" "$URL$1" "${@:2}"; }
 py() { python3 -c "import json, sys; d = json.load(sys.stdin); $1" "${@:2}"; }
 scene_state() {
     api /api/v1/pipelines | py 'print(next(p["readiness"]["state"] + " " + str(p["readiness"].get("install_job_id")) for p in d["pipelines"] if p["name"] == "scene_detection"))'

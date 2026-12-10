@@ -136,6 +136,19 @@ def test_the_card_says_restoring(monkeypatch):
     assert body["next_action"] == "wait"
 
 
+def test_a_run_needing_a_restoring_group_is_accepted_to_wait(monkeypatch):
+    """Not refused as "not installed" while it is being reinstalled: the
+    queue holds it (below). Refused when it is simply missing."""
+    from videoannotator.api.v1 import jobs as jobs_module
+    from videoannotator.api.v1.exceptions import PipelineUnavailableException
+
+    monkeypatch.setattr(jobs_module, "extras_available", lambda extras: False)
+    with pytest.raises(PipelineUnavailableException):
+        jobs_module.validate_pipeline_selection(["scene_detection"], None)
+    extras_install._restoring.add("scene")
+    jobs_module.validate_pipeline_selection(["scene_detection"], None)
+
+
 def _manager(jobs: dict[str, BatchJob]):
     storage = MagicMock()
     storage.list_jobs.side_effect = lambda status_filter=None: [

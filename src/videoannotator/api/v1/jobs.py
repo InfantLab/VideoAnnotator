@@ -39,6 +39,7 @@ from ...results_folder import (
 from ...storage.base import StorageBackend
 from ...storage.manager import get_storage_provider
 from ...validation.validator import ConfigValidator
+from .. import extras_install
 from ..database import get_storage_backend
 from ..errors import APIError
 from ..middleware.auth import validate_api_key
@@ -361,6 +362,10 @@ def validate_pipeline_selection(
             raise PipelineRemovedException(pipeline_name)
         meta = registry.get(pipeline_name)
         if meta is not None and not extras_available(meta.requires_extras):
+            # Being reinstalled in a new container: the job waits for it
+            # (spec 024 R7, `_waits_for_restore`) rather than being refused.
+            if all(extras_install.restoring(e) for e in meta.requires_extras):
+                continue
             raise PipelineUnavailableException(pipeline_name, meta.requires_extras)
 
     # Validate configuration if pipelines are specified (v1.3.0)
