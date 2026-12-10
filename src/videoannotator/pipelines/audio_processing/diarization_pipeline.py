@@ -33,6 +33,16 @@ def _load_waveform(audio_path: Path) -> dict[str, Any]:
     return {"waveform": torch.from_numpy(data.T.copy()), "sample_rate": sample_rate}
 
 
+def _device(requested: str | None) -> str:
+    """`auto` is the GPU when there is one: pyannote loads on the CPU, where a
+    10-minute video takes minutes rather than seconds (lw009, 2026-12-10)."""
+    if requested and requested != "auto":
+        return requested
+    import torch
+
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
 class DiarizationPipeline(BasePipeline):
     """Speaker diarization pipeline using PyAnnote.
 
@@ -51,6 +61,7 @@ class DiarizationPipeline(BasePipeline):
             "min_speakers": 1,
             "max_speakers": 10,
             "use_auth_token": True,
+            "device": "auto",
         }
         if config:
             default_config.update(config)
@@ -82,18 +93,27 @@ class DiarizationPipeline(BasePipeline):
             )
 
         model = self.config["model"]
+        device = _device(self.config.get("device"))
 
         def load() -> Any:
-            self.logger.info(f"Loading diarization model: {model}")
+            import torch
+
+            self.logger.info(f"Loading diarization model: {model} on {device}")
             try:
                 if hf_token:
-                    return PyAnnotePipeline.from_pretrained(model, token=hf_token)
-                return PyAnnotePipeline.from_pretrained(model)
+                    loaded = PyAnnotePipeline.from_pretrained(model, token=hf_token)
+                else:
+                    loaded = PyAnnotePipeline.from_pretrained(model)
             except Exception as e:
                 self.logger.error(f"Failed to load diarization model: {e}")
                 raise
+            if device != "cpu":
+                loaded.to(torch.device(device))
+            return loaded
 
-        self._shared = model_cache.get(("pyannote", model, bool(hf_token)), load)
+        self._shared = model_cache.get(
+            ("pyannote", model, bool(hf_token), device), load
+        )
         self.diarization_model = self._shared.value
 
         self._model_refs.append(hub_ref(self.config["model"]))
