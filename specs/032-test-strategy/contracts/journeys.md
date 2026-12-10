@@ -6,7 +6,7 @@ server log (FR-005). Budget for all of them with the release checks: 10 minutes 
 
 | Id | File | Owner | Steps | Checks |
 |---|---|---|---|---|
-| J1 | `add-video.spec.ts` | 029 | open Videos; add `clip.avi` by upload; open it | it is listed; the Video page plays it (currentTime advances) |
+| J1 | `add-video.spec.ts` | 029 | open Videos; add `clip.webm` by upload; open it | it is listed; the Video page plays it (currentTime advances) |
 | J2 | `ask.spec.ts` | 027 | Ask AI; choose the video; write a question; Try on 10 moments | one answer per sampled moment; first-answer time < 60 s, reported |
 | J3 | `run-and-stop.spec.ts` | 027 | Run on whole video with the fake delaying; watch; Stop | answers appear one by one; after Stop, "Stopped after N of M" and the N answers stay |
 | J4 | `review.spec.ts` | 028 | finish a run; open the video | the Ask AI lane has a marker at each answer's time; clicking one seeks there |

@@ -3,7 +3,7 @@
     uv run python tests/e2e/serve.py [--port 18999] [--data DIR]
 
 Everything it writes is under `--data` (a new temporary folder by default,
-removed on exit): database, storage, shared folder (with `clip.avi`, a 10 s
+removed on exit): database, storage, shared folder (with `clip.webm`, a 10 s
 synthetic video), results, logs. Ollama is `tests/e2e/fake_ollama.py`, over
 HTTP on 127.0.0.1; OpenAI-compatible servers are
 `tests/fixtures/fake_openai_server.py`, reached through a transport, never a
@@ -57,8 +57,11 @@ def _prepare(data: Path) -> dict[str, Path]:
         write_synthetic_video_avi,
     )
 
+    # WebM: Playwright's Chromium has no H.264 and no browser plays AVI.
     write_synthetic_video_avi(
-        paths["shared"] / "clip.avi", SyntheticVideoSpec(fps=10, num_frames=100)
+        paths["shared"] / "clip.webm",
+        SyntheticVideoSpec(fps=10, num_frames=100),
+        fourcc_code="VP80",
     )
     return paths
 

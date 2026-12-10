@@ -72,10 +72,8 @@ export const test = base.extend<Fixtures>({
             if (frame !== page.mainFrame()) return
             scans.push(
                 page
-                    .locator('main')
-                    .first()
-                    .waitFor({ timeout: 10_000 })
-                    .then(() => page.waitForTimeout(500))
+                    .waitForLoadState('load')
+                    .then(() => page.waitForTimeout(800))
                     .then(() => expectResearcherWords(page, allowWords))
                     .catch((e: Error) => {
                         if (!/closed|Target page/.test(e.message)) throw e

@@ -63,7 +63,7 @@ def test_the_journey_server(server):
     url, proc = server
     info = httpx.get(f"{url}/__e2e__/info").json()
     data = Path(info["data"])
-    assert (Path(info["shared"]) / "clip.avi").is_file()
+    assert (Path(info["shared"]) / "clip.webm").is_file()
 
     viewer = httpx.get(f"{url}/viewer/", follow_redirects=True)
     assert viewer.status_code == 200 and "<html" in viewer.text.lower()
@@ -73,7 +73,7 @@ def test_the_journey_server(server):
     r = httpx.post(
         f"{url}/api/v1/ask/tries",
         json={
-            "video_path": str(Path(info["shared"]) / "clip.avi"),
+            "video_path": str(Path(info["shared"]) / "clip.webm"),
             "prompt": "Describe the scene.",
             "model": "qwen3.5:9b",
             "at": 1.0,

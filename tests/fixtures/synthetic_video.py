@@ -26,7 +26,7 @@ class SyntheticVideoSpec:
 
 
 def write_synthetic_video_avi(
-    path: Path, spec: SyntheticVideoSpec | None = None
+    path: Path, spec: SyntheticVideoSpec | None = None, fourcc_code: str = "MJPG"
 ) -> None:
     """Write a deterministic AVI video to disk.
 
@@ -35,6 +35,7 @@ def write_synthetic_video_avi(
     Args:
         path: Output file path (should typically end with .avi)
         spec: Video specification
+        fourcc_code: "MJPG" for AVI; "VP80" writes WebM, which a browser plays
 
     Raises:
         RuntimeError: If the video writer cannot be opened.
@@ -45,7 +46,7 @@ def write_synthetic_video_avi(
     spec = spec or SyntheticVideoSpec()
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    fourcc = cv2.VideoWriter_fourcc(*"MJPG")
+    fourcc = cv2.VideoWriter_fourcc(*fourcc_code)
     writer = cv2.VideoWriter(
         str(path), fourcc, float(spec.fps), (spec.width, spec.height)
     )

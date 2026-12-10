@@ -21,7 +21,7 @@ Ready when `GET /health` answers 200. Stops on SIGTERM and deletes a temporary `
 
 - `AUTH_REQUIRED=false`; database, `STORAGE_ROOT`, results folder and
   `VIDEOANNOTATOR_INGEST_ROOTS` inside `--data`; `HF_HUB_OFFLINE=1`.
-- `shared/` holds `clip.avi`, a 10 s synthetic video (`synthetic_video.py`, 10 fps, 160×120).
+- `shared/` holds `clip.webm`, a 10 s synthetic video (`synthetic_video.py`, VP8, 10 fps, 160×120): WebM because Playwright's Chromium has no H.264 and no browser plays AVI.
 - Ask AI's Ollama client → `FakeVLM` (runs) and `FakeTryVLM` (tries); the OpenAI-compatible
   transport → `FakeOpenAIServer` for host `hosted.example` only.
 - The egress guard (`tests/e2e/egress.py`) installed in this process.
