@@ -284,7 +284,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.13
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -341,18 +341,11 @@ jobs:
         run: |
           uv sync --dev --all-extras
 
+      # Plain timing asserts: no test uses pytest-benchmark's fixture, so the old
+      # --benchmark-only step had nothing to record (and the plugin isn't installed).
       - name: Run performance tests
         run: |
-          uv run pytest -q -m performance --benchmark-only --benchmark-json=benchmark.json
-
-      - name: Store benchmark result
-        uses: benchmark-action/github-action-benchmark@v1
-        with:
-          name: Python Benchmark
-          tool: "pytest"
-          output-file-path: benchmark.json
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          auto-push: true
+          uv run pytest -q -m performance
 
   paper:
     runs-on: ubuntu-latest
