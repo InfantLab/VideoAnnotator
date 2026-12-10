@@ -107,6 +107,23 @@ describe('the table', () => {
     expect(within(rows()[0]).queryByRole('link', { name: 'Peekaboo study' })).toBeNull();
   });
 
+  it('remembers the sort for the next visit (UAT #85)', async () => {
+    const set = vi.spyOn(localStorage, 'setItem');
+    mockVideosApi();
+    const first = show();
+    await screen.findAllByTestId('video-row');
+    fireEvent.click(within(screen.getByRole('columnheader', { name: 'Added' })).getByRole('button'));
+    expect(set).toHaveBeenCalledWith('videoannotator_videos_sort', JSON.stringify({ column: 'added', descending: true }));
+    first.unmount();
+
+    vi.spyOn(localStorage, 'getItem').mockImplementation((key) =>
+      key === 'videoannotator_videos_sort' ? JSON.stringify({ column: 'added', descending: true }) : null,
+    );
+    show();
+    await screen.findAllByTestId('video-row');
+    expect(screen.getByRole('columnheader', { name: 'Added' })).toHaveAttribute('aria-sort', 'descending');
+  });
+
   it('sorts by what a column found, failed and not run last (UAT #10)', async () => {
     mockVideosApi();
     show();

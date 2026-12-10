@@ -126,6 +126,26 @@ function rank(video: VideoItem, pipeline: string, values: ResultValues): number 
   return value ? value.count : -1;
 }
 
+// Kept in this browser, for every list of videos (UAT #85).
+const SORT_KEY = 'videoannotator_videos_sort';
+
+function storedSort(): SortKey | null {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SORT_KEY) ?? 'null');
+    return typeof stored?.column === 'string' ? { column: stored.column, descending: Boolean(stored.descending) } : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeSort(sort: SortKey) {
+  try {
+    localStorage.setItem(SORT_KEY, JSON.stringify(sort));
+  } catch {
+    // Private browsing without storage: the sort lasts until the page is left.
+  }
+}
+
 function sorted(videos: VideoItem[], sort: SortKey | null, values: ResultValues): VideoItem[] {
   if (!sort) return videos;
   const sign = sort.descending ? -1 : 1;
@@ -194,14 +214,17 @@ export function VideosTable({
   // An empty Projects column only takes room (UAT #5).
   const anyProjects = videos.some((v) => shownProjects(v).length > 0);
   const values = useResultValues(videos, pipelines);
-  const [sort, setSort] = useState<SortKey | null>(null);
+  const [sort, setSort] = useState<SortKey | null>(storedSort);
   const shown = useMemo(() => sorted(videos, sort, values), [videos, sort, values]);
   const sortBy = (column: string) =>
-    setSort((now) =>
-      now?.column === column
-        ? { column, descending: !now.descending }
-        : { column, descending: column !== 'name' && column !== 'folder' },
-    );
+    setSort((now) => {
+      const next =
+        now?.column === column
+          ? { column, descending: !now.descending }
+          : { column, descending: column !== 'name' && column !== 'folder' };
+      storeSort(next);
+      return next;
+    });
   const navigate = useNavigate();
   const filterRef = useRef<HTMLInputElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
