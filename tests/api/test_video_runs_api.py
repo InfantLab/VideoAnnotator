@@ -103,7 +103,12 @@ def test_a_moved_video_still_lists_its_runs(tmp_path):
     assert len(body["runs"]) == 1
 
 
-def test_a_path_no_job_read_outside_the_shared_folders(tmp_path):
+def test_a_path_no_job_read_outside_the_shared_folders(tmp_path, monkeypatch):
+    # Shared folders named, not the default (home): on Windows tmp_path is inside home.
+    from videoannotator.api.v1 import ingest
+
+    (tmp_path / "shared").mkdir()
+    monkeypatch.setattr(ingest, "INGEST_ROOTS", str(tmp_path / "shared"))
     video = tmp_path / "private.mp4"
     video.write_bytes(b"video")
 

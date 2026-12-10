@@ -68,6 +68,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1 \
     UV_NO_SYNC=1 \
+    VIDEOANNOTATOR_PROJECT_ROOT=/app \
     NVIDIA_VISIBLE_DEVICES=all \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility \
     VIDEOANNOTATOR_MODELS_DIR=/app/models \

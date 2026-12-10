@@ -101,7 +101,12 @@ def test_a_note_that_does_not_exist(video):
     assert client.delete(f"/api/v1/videos/notes/{missing}").status_code == 404
 
 
-def test_a_path_no_job_read_outside_the_shared_folders(tmp_path):
+def test_a_path_no_job_read_outside_the_shared_folders(tmp_path, monkeypatch):
+    # Shared folders named, not the default (home): on Windows tmp_path is inside home.
+    from videoannotator.api.v1 import ingest
+
+    (tmp_path / "shared").mkdir()
+    monkeypatch.setattr(ingest, "INGEST_ROOTS", str(tmp_path / "shared"))
     private = tmp_path / "private.mp4"
     private.write_bytes(b"v")
     assert _create(str(private)).status_code == 403

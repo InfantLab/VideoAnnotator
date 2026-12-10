@@ -608,3 +608,16 @@ class TestDeferImportDuringInstall:
 
     def test_deferred_error_is_an_import_error(self):
         assert issubclass(extras_install.ImportDeferredError, ImportError)
+
+
+def test_an_image_names_its_project_root_so_installs_follow_the_lock(
+    tmp_path, monkeypatch
+):
+    """The Docker image's package is in /app/.venv, its lock in /app: without
+    the lock, installs upgraded loaded packages and wanted a restart."""
+    (tmp_path / "uv.lock").write_text("")
+    (tmp_path / "pyproject.toml").write_text("")
+    monkeypatch.setenv("VIDEOANNOTATOR_PROJECT_ROOT", str(tmp_path))
+    assert extras_install._source_checkout_root() == tmp_path
+    monkeypatch.setenv("VIDEOANNOTATOR_PROJECT_ROOT", str(tmp_path / "nothing"))
+    assert extras_install._source_checkout_root() != tmp_path

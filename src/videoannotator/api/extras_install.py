@@ -12,6 +12,7 @@ import importlib
 import importlib.machinery
 import importlib.metadata
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -249,10 +250,20 @@ def resolve_install_command(extra_name: str) -> tuple[list[str], Path | None]:
 
 def _source_checkout_root() -> Path | None:
     """The project root when running from a source checkout (which has a
-    `uv.lock`), else None -- a wheel install has no lockfile to honour."""
-    root = Path(__file__).resolve().parents[3]
-    if (root / "uv.lock").is_file() and (root / "pyproject.toml").is_file():
-        return root
+    `uv.lock`), else None -- a wheel install has no lockfile to honour.
+
+    `VIDEOANNOTATOR_PROJECT_ROOT` names it for an environment built from the
+    lock but not run from the checkout: the Docker image, whose package is in
+    `/app/.venv` while its lock is in `/app`. Without it, the image installed
+    a group unconstrained, which upgraded `click` and `idna` (newer releases
+    in range) that the server had loaded, so every install wanted a restart
+    (CI's extras-restore-e2e, failing from 2026-11-16)."""
+    named = os.environ.get("VIDEOANNOTATOR_PROJECT_ROOT", "").strip()
+    candidates = [Path(named)] if named else []
+    candidates.append(Path(__file__).resolve().parents[3])
+    for root in candidates:
+        if (root / "uv.lock").is_file() and (root / "pyproject.toml").is_file():
+            return root
     return None
 
 

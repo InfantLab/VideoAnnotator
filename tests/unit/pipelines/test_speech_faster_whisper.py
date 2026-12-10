@@ -219,7 +219,7 @@ def test_a_loop_is_shortened_in_the_text_words_and_webvtt(
     assert (segment["start"], segment["end"]) == (4.4, 21.0)
     assert segment["repeats_shortened"] is True
     write_webvtt([result], tmp_path / "s.vtt")
-    assert expected in (tmp_path / "s.vtt").read_text()
+    assert expected in (tmp_path / "s.vtt").read_text(encoding="utf-8")
 
 
 def test_shorten_repeats_zero_keeps_the_loop(faster_whisper, cpu):

@@ -2,6 +2,7 @@
 
 import logging
 import stat
+import sys
 
 import pytest
 
@@ -96,7 +97,8 @@ def test_unknown_address_has_no_key(db):
 def test_key_kept_in_a_private_file_not_the_database(db):
     model_servers.add(db, "lab", "openai_compatible", LAB, api_key=KEY)
     path = secrets_store.model_server_keys_path()
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    if sys.platform != "win32":  # Windows has no owner-only mode bits; ACLs instead
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert KEY in path.read_text()
     row = db.query(ModelServer).one()
     assert KEY not in repr(vars(row))
