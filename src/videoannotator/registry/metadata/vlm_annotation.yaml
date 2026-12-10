@@ -231,3 +231,17 @@ citations:
         title = {Ollama},
         url = {https://github.com/ollama/ollama}
       }
+
+# Roadmap v1.7.0 Phase 3: the model card (docs/pipelines_spec.md, `pipelines describe`).
+model_card:
+  model: The vision model you choose on your model server. The default is qwen3.5:9b, on Ollama on this
+    computer.
+  trained_on: 'Depends on the model: see its own page.'
+  licence: The pipeline is VideoAnnotator's (MIT); the model has its own licence, on its page.
+  known_failures:
+  - 'Answers change with the wording of the question and between models: try a question on a few moments,
+    then keep the wording and model fixed for a run.'
+  - Without a stated answer format the answers are free text. Give the allowed answers, or set an answer
+    shape, and count the answers that didn't fit.
+  - 'The model sees only the sampled frames, or a short clip: no sound, and nothing between samples.'
+  - Models can describe things that aren't there. Check answers against the video.

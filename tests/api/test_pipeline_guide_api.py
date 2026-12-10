@@ -33,7 +33,15 @@ EXISTING_KEYS = {
     "install_hint",
     "readiness",
 }
-GUIDE_KEYS = {"title", "summary", "homepage", "benchmarks", "quality_note", "citations"}
+GUIDE_KEYS = {
+    "title",
+    "summary",
+    "homepage",
+    "benchmarks",
+    "quality_note",
+    "model_card",
+    "citations",
+}
 
 
 @pytest.fixture

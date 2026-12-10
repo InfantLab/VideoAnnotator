@@ -85,6 +85,7 @@ class PipelineInfo(BaseModel):
     homepage: str | None = None
     benchmarks: list[dict[str, Any]] | None = None
     quality_note: str | None = None
+    model_card: dict[str, Any] | None = None
     citations: list[dict[str, str]] = []
 
 

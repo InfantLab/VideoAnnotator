@@ -108,3 +108,20 @@ citations:
         year = {2022},
         doi = {10.1007/978-3-031-20047-2_1}
       }
+
+# Roadmap v1.7.0 Phase 3: the model card (docs/pipelines_spec.md, `pipelines describe`).
+model_card:
+  model: YOLO26n-pose (Ultralytics), the smallest YOLO26 pose model, with the ByteTrack tracker to follow
+    each person from frame to frame.
+  trained_on: 'COCO Keypoints: everyday photos from the web with 17 body points marked on each person.
+    Not chosen for infants or for home video.'
+  licence: AGPL-3.0 for the code and the weights, or an Ultralytics Enterprise licence. Research use is
+    fine; building it into closed software, or running it as a service for others, needs that software
+    under AGPL-3.0 or the enterprise licence.
+  known_failures:
+  - 'Infants are missed: on 12 BabyJokes home-webcam clips the baby wasn''t detected at all in 3 (2026-11-26).'
+  - When people overlap or leave the frame, the tracker can give the same person a new number. Count people
+    from what you see on the Video page, not from the numbers.
+  - 'Which person is the parent and which the infant isn''t decided: labelling by size is off by default,
+    because the smaller person isn''t always the baby.'
+  - Body points out of view are still given a position, with low confidence. Filter points by their confidence.

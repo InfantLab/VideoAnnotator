@@ -4416,6 +4416,10 @@ export interface components {
             }[] | null;
             /** Quality Note */
             quality_note?: string | null;
+            /** Model Card */
+            model_card?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Citations
              * @default []

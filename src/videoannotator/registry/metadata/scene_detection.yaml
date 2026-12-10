@@ -85,3 +85,18 @@ citations:
         booktitle = {Advances in Neural Information Processing Systems 35, Datasets and Benchmarks Track},
         year = {2022}
       }
+
+# Roadmap v1.7.0 Phase 3: the model card (docs/pipelines_spec.md, `pipelines describe`).
+model_card:
+  model: 'PySceneDetect finds cuts from changes between frames (no learning). CLIP ViT-B-32 (OpenCLIP,
+    laion2b_s34b_b79k) then picks which of a list of settings each scene looks most like: by default living
+    room, kitchen, bedroom, outdoor, clinic, nursery, office, playground.'
+  trained_on: 'CLIP: LAION-2B, two billion English image-text pairs from the web, uncurated (its model
+    card).'
+  licence: BSD-3-Clause (PySceneDetect); MIT (the CLIP weights). LAION's card puts deployed use out of
+    scope and English prompts only.
+  known_failures:
+  - 'CLIP always picks one of the list, even when none fits: a home video can come out as "clinic". Check
+    the labels, or set the list (`scene_prompts`) to the settings in your study.'
+  - A continuous webcam recording has no cuts, so it is one scene.
+  - Gradual changes, such as fades or a camera slowly turning, can be missed as cuts.

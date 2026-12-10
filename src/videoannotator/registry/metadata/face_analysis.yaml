@@ -201,3 +201,22 @@ citations:
         pages = {5203--5212},
         year = {2020}
       }
+
+# Roadmap v1.7.0 Phase 3: the model card (docs/pipelines_spec.md, `pipelines describe`).
+model_card:
+  model: RetinaFace finds the faces; DeepFace's expression model gives each face the most likely of seven
+    expressions (angry, disgust, fear, happy, sad, surprise, neutral). Its age and gender models are off
+    by default.
+  trained_on: 'Expression: FER2013, small greyscale faces from web images, as DeepFace''s README links.
+    Age and gender: IMDB-WIKI, photos of actors and Wikipedia''s people. RetinaFace: WIDER FACE (its paper,
+    arXiv 1905.00641).'
+  licence: MIT (DeepFace and RetinaFace). DeepFace asks users to check the licences of the models' training
+    data before production use.
+  known_failures:
+  - On BabyJokes infants, "happy" agreed with the parents' reports of laughter no better than chance (tutorial,
+    chapter 9).
+  - Faces side-on, small or in dim light are missed or mislabelled, and infants' faces on home webcams
+    are often all three.
+  - 'An expression is the likeliest of seven labels for one frame''s face, not a measure of emotion: report
+    it as what the face looked like.'
+  - Age and gender estimates are for adults and mean nothing for infants; they are off by default.

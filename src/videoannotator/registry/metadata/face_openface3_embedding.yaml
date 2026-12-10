@@ -99,3 +99,19 @@ citations:
         eprint = {2506.02891},
         archiveprefix = {arXiv}
       }
+
+# Roadmap v1.7.0 Phase 3: the model card (docs/pipelines_spec.md, `pipelines describe`).
+model_card:
+  model: OpenFace 3.0 (CMU), one model for 98 facial landmarks, eight action units, gaze and expression,
+    plus a description of each face used to tell people apart. Weights from Hugging Face (nutPace/openface_weights).
+  trained_on: 'Landmarks: 300W and WFLW. Action units: DISFA and BP4D. Gaze: MPIIGaze and Gaze360. Expression:
+    AffectNet. The backbone was pretrained on VGGFace2 (the paper, Table I). Mostly adult faces.'
+  licence: Academic or non-profit, non-commercial research use only (CMU's licence). Not for commercial
+    use.
+  known_failures:
+  - 'AU12 (lip corners pulled up, a smile) agreed with BabyJokes parents'' reports of laughter on 65%
+    of repetitions, kappa 0.17: better than chance, not a stand-in for a human coder (tutorial, chapter
+    9).'
+  - 'Each action unit is the chance it is present, per face per frame, not its intensity: choose a threshold
+    and report it.'
+  - Faces turned away or small in the frame are missed.

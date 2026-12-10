@@ -110,11 +110,13 @@ Built as spec 033 (2026-10-24); the walk-through with real servers is still to d
       chapter 9 is still to write.
 - [ ] **Which pipeline for which question**, in the field's terms: caregiver speech, infant
       vocalisations, movement, faces, joint attention, touch.
-- [ ] **A model card per pipeline**: the model, what it was trained on (few include infants), known
+- [x] **A model card per pipeline**: the model, what it was trained on (few include infants), known
       failure modes, licence (Ultralytics is AGPL-3.0; pyannote models are gated), what to cite.
       Speech: Whisper loops on repetitive child-directed speech and laughter, so shortened
       (`[…]`) stretches are to be listened to, not trusted
-      ([speech_models_v1.7.0.md](speech_models_v1.7.0.md)).
+      ([speech_models_v1.7.0.md](speech_models_v1.7.0.md)). Done 2026-12-10: `model_card` in each
+      pipeline's metadata, generated into [`pipelines_spec.md`](../pipelines_spec.md), in
+      `pipelines describe` and the API; the viewer's Pipelines page doesn't show it yet.
 - [x] **Data protection**: what runs where, what never leaves the machine, what changes with a
       hosted backend or a cloud agent. Written 2026-12-10:
       [`data_protection.md`](../usage/data_protection.md).

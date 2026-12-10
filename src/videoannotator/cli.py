@@ -1439,6 +1439,15 @@ def describe_pipeline(
     if meta.citations:
         typer.echo(f"  Cite       {', '.join(c.key for c in meta.citations)}")
         typer.echo("             (--json includes the BibTeX)")
+    card = meta.model_card
+    if card is not None:
+        typer.echo("")
+        typer.echo("Model card")
+        typer.echo(f"  Model      {card.model}")
+        typer.echo(f"  Trained on {card.trained_on}")
+        typer.echo(f"  Licence    {card.licence}")
+        for failure in card.known_failures:
+            typer.echo(f"  Fails      {failure}")
 
 
 def _require_api_key(api_key: str | None) -> str:

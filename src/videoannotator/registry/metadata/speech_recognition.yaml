@@ -201,3 +201,23 @@ citations:
         pages = {28492--28518},
         year = {2023}
       }
+
+# Roadmap v1.7.0 Phase 3: the model card (docs/pipelines_spec.md, `pipelines describe`).
+model_card:
+  model: 'Whisper large-v3-turbo (OpenAI): large-v3 pruned from 32 decoder layers to 4 and fine-tuned,
+    run on faster-whisper (a CTranslate2 conversion).'
+  trained_on: 'Turbo''s own training data isn''t stated (its model card: "No information provided"); Whisper
+    models were trained on more than 5 million hours of labelled audio. Nothing in particular on child-directed
+    speech or infant vocalisations.'
+  licence: MIT (the weights, faster-whisper and the conversion).
+  known_failures:
+  - 'Loops on repetitive child-directed speech and laughter: on BabyJokes, "no" about 240 times over 17
+    s of Nom Nom Nom. More than 8 repeats are shortened to `[…]` and the segment marked `repeats_shortened`:
+    listen to those stretches.'
+  - Writes text that wasn't said, especially on non-speech audio, such as "Thank you." at the end of a
+    clip.
+  - 'The language is detected per video unless set: a 4 s clip of an infant squealing came out as Korean.
+    Set `language` when you know it.'
+  - Infant vocalisations are mostly not transcribed, so a transcript isn't a measure of infant vocal activity.
+  - With `temperature_fallback` on (off by default), the same video gives a different transcript on each
+    run.
