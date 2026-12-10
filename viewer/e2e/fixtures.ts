@@ -1,7 +1,7 @@
 import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
-import { expectResearcherWords } from './words'
+import { watchResearcherWords } from './words'
 
 /** What tests/e2e/serve.py says about itself (GET /__e2e__/info). */
 export interface ServerInfo {
@@ -22,10 +22,8 @@ interface Fixtures {
     server: ServerInfo
     /** Sets the fake model for this journey (and resets its log). */
     fake: (settings?: FakeSettings) => Promise<void>
-    /** User content the word scan should ignore (file names, typed questions). */
+    /** User content the word watch should ignore (file names, typed questions). */
     allowWords: string[]
-    /** Scan the page now (also done after every navigation). */
-    scanWords: () => Promise<void>
 }
 
 async function info(request: APIRequestContext): Promise<ServerInfo> {
@@ -48,10 +46,6 @@ export const test = base.extend<Fixtures>({
         })
     },
 
-    scanWords: async ({ page, allowWords }, use) => {
-        await use(() => expectResearcherWords(page, allowWords))
-    },
-
     page: async ({ page, request, server, allowWords, baseURL }, use, testInfo) => {
         await request.post('/__e2e__/egress/reset')
         const origin = new URL(baseURL ?? 'http://127.0.0.1:18999').host
@@ -65,39 +59,29 @@ export const test = base.extend<Fixtures>({
             }
             return route.continue()
         })
-        const scans: Promise<void>[] = []
-        // The viewer polls, so the network is never idle: scan once the page
-        // has drawn. framenavigated also fires on the app's own navigations.
-        page.on('framenavigated', (frame) => {
-            if (frame !== page.mainFrame()) return
-            scans.push(
-                page
-                    .waitForLoadState('load')
-                    .then(() => page.waitForTimeout(800))
-                    .then(() => expectResearcherWords(page, allowWords))
-                    .catch((e: Error) => {
-                        if (!/closed|Target page/.test(e.message)) throw e
-                    }),
-            )
-        })
+        const words = await watchResearcherWords(page, allowWords)
 
         await use(page)
 
-        await Promise.all(scans)
-        expect(outside, 'the browser asked for something outside this server').toEqual([])
         const r = await request.get('/__e2e__/egress')
         const { refused } = (await r.json()) as { refused: { address: string; port: number; stack: string }[] }
-        expect(
-            refused.map((x) => `${x.address}:${x.port}\n${x.stack}`),
-            'the server tried to reach outside the machine',
-        ).toEqual([])
-        if (testInfo.status !== testInfo.expectedStatus) {
+        const problems: [string, string[]][] = [
+            [
+                "the viewer showed a word researchers don't use (job, batch, dataset, preset)",
+                words.map((w) => `${w.url} (${w.where}): "${w.text}"`),
+            ],
+            ['the browser asked for something outside this server', outside],
+            ['the server tried to reach outside the machine', refused.map((x) => `${x.address}:${x.port}\n${x.stack}`)],
+        ]
+        const failed = testInfo.status !== testInfo.expectedStatus || problems.some(([, found]) => found.length)
+        if (failed) {
             try {
                 await testInfo.attach('server.log', { body: readFileSync(server.log), contentType: 'text/plain' })
             } catch {
                 // No log yet: the server failed before writing one.
             }
         }
+        for (const [message, found] of problems) expect(found, message).toEqual([])
     },
 })
 

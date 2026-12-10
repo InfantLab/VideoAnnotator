@@ -30,9 +30,11 @@ test('run again with another interval: both runs are kept, told apart, and open'
         await page.getByRole('link', { name: 'Open' }).first().click()
         await page.getByRole('tab', { name: 'Runs' }).click()
         const runs = page.getByRole('tabpanel', { name: 'Runs' }).getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Run again…' }) })
-        await expect(runs).toHaveCount(2)
+        // Other journeys ran the same clip: only this one's two runs matter here.
         const run = (name: string) => runs.filter({ has: page.getByRole('link', { name, exact: true }) })
+        await expect(run('J6 every 5 s')).toHaveCount(1)
         const again = run('J6 every 2 s')
+        await expect(again).toHaveCount(1)
         await again.getByText('Settings').click()
         await expect(again.getByRole('group')).toContainText(/Ask AI .*\b2\b/)
         // The first run used the defaults: nothing to say.

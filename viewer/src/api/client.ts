@@ -548,10 +548,7 @@ class APIClient {
 
   async getPipelineSchema(pipelineId: string): Promise<PipelineSchemaResponse> {
     const serverInfo = await this.getServerInfo();
-    const candidateEndpoints = [
-      `/api/v1/pipelines/${pipelineId}/schema`,
-      `/api/v1/pipelines/schema/${pipelineId}`
-    ];
+    const candidateEndpoints = [`/api/v1/pipelines/${pipelineId}/schema`];
 
     for (const endpoint of candidateEndpoints) {
       try {

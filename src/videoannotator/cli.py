@@ -369,6 +369,16 @@ _KEY_OPTION = typer.Option(
     help="API key (or set VIDEOANNOTATOR_API_KEY); not needed with auth off",
 )
 
+_AS_JSON = typer.Option(
+    False, "--json", help="Print the server's answer as JSON, for scripts"
+)
+
+
+def _print_json(data: Any) -> None:
+    import json
+
+    typer.echo(json.dumps(data, indent=2, default=str))
+
 
 def _auth_headers(api_key: str | None) -> dict[str, str]:
     return {"Authorization": f"Bearer {api_key}"} if api_key else {}
@@ -387,13 +397,15 @@ def submit_job(
     config: Path | None = typer.Option(None, help="Path to configuration file"),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """Submit a video processing job to the API server."""
     import json
 
     import requests
 
-    typer.echo(f"[SUBMIT] Submitting job for video: {video}")
+    if not as_json:
+        typer.echo(f"[SUBMIT] Submitting job for video: {video}")
 
     if not video.exists():
         typer.echo(f"[ERROR] Video file not found: {video}", err=True)
@@ -436,7 +448,9 @@ def submit_job(
                 timeout=30,
             )
 
-        if response.status_code == 201:
+        if response.status_code == 201 and as_json:
+            _print_json(response.json())
+        elif response.status_code == 201:
             job_data = response.json()
             typer.echo("[OK] Job submitted successfully!")
             typer.echo(f"Job ID: {job_data['id']}")
@@ -537,18 +551,22 @@ def job_status(
     job_id: str = typer.Argument(..., help="Job ID to check status for"),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """Check the status of a processing job."""
     import requests
 
-    typer.echo(f"[STATUS] Checking status for job: {job_id}")
+    if not as_json:
+        typer.echo(f"[STATUS] Checking status for job: {job_id}")
 
     try:
         response = requests.get(
             f"{server}/api/v1/jobs/{job_id}", headers=_auth_headers(api_key), timeout=10
         )
 
-        if response.status_code == 200:
+        if response.status_code == 200 and as_json:
+            _print_json(response.json())
+        elif response.status_code == 200:
             job_data = response.json()
             typer.echo(f"[OK] Job Status: {job_data['status']}")
             typer.echo(f"Created: {job_data.get('created_at', 'Unknown')}")
@@ -579,11 +597,13 @@ def job_results(
     download: str | None = typer.Option(
         None, help="Pipeline name to download results for"
     ),
+    as_json: bool = _AS_JSON,
 ):
     """Get detailed results for a completed job."""
     import requests
 
-    typer.echo(f"[RESULTS] Getting results for job: {job_id}")
+    if not as_json:
+        typer.echo(f"[RESULTS] Getting results for job: {job_id}")
 
     try:
         response = requests.get(
@@ -592,7 +612,9 @@ def job_results(
             timeout=10,
         )
 
-        if response.status_code == 200:
+        if response.status_code == 200 and as_json:
+            _print_json(response.json())
+        elif response.status_code == 200:
             results = response.json()
             typer.echo(f"[OK] Job Status: {results['status']}")
             typer.echo(f"Output Directory: {results.get('output_dir', 'N/A')}")
@@ -639,11 +661,13 @@ def list_jobs(
     ),
     page: int = typer.Option(1, help="Page number"),
     per_page: int = typer.Option(10, help="Jobs per page"),
+    as_json: bool = _AS_JSON,
 ):
     """List processing jobs."""
     import requests
 
-    typer.echo("[LIST] Getting job list...")
+    if not as_json:
+        typer.echo("[LIST] Getting job list...")
 
     try:
         params: dict[str, int | str] = {"page": page, "per_page": per_page}
@@ -657,7 +681,9 @@ def list_jobs(
             timeout=10,
         )
 
-        if response.status_code == 200:
+        if response.status_code == 200 and as_json:
+            _print_json(response.json())
+        elif response.status_code == 200:
             data = response.json()
             jobs = data["jobs"]
             total: int = data["total"]
@@ -700,6 +726,7 @@ def rerun_job(
     ),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """Run a finished job again as a new job linked to it; the original is kept."""
     import yaml
@@ -718,6 +745,9 @@ def rerun_job(
     job = _api_request(
         "POST", f"{server}/api/v1/jobs/{job_id}/rerun", api_key, json=body
     )
+    if as_json:
+        _print_json(job)
+        return
     typer.echo(f"[OK] Job {job['id']} runs {job_id} again ({job['status']})")
     typer.echo(f"[INFO] Track it with: videoannotator job status {job['id']}")
 
@@ -759,9 +789,16 @@ def _api_request(method: str, url: str, api_key: str | None, **kwargs: Any) -> A
 
 
 @dataset_app.command("list")
-def dataset_list(server: str = _SERVER_OPTION, api_key: str | None = _KEY_OPTION):
+def dataset_list(
+    server: str = _SERVER_OPTION,
+    api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
+):
     """List the server's saved datasets."""
     body = _api_request("GET", f"{server}/api/v1/datasets/", api_key)
+    if as_json:
+        _print_json(body)
+        return
     if not body["datasets"]:
         typer.echo("No saved datasets.")
     for d in body["datasets"]:
@@ -868,10 +905,14 @@ def prompts_list(
     model: str | None = typer.Option(None, help="Only prompts run with this model"),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """List prompts, starred first, then most recently used."""
     params = {k: v for k, v in {"q": search, "model": model}.items() if v}
     body = _api_request("GET", f"{server}/api/v1/prompts/", api_key, params=params)
+    if as_json:
+        _print_json(body)
+        return
     if not body["prompts"]:
         typer.echo("No prompts yet: they are added when a VLM job or preview runs.")
     for p in body["prompts"]:
@@ -888,9 +929,13 @@ def prompts_show(
     sha: str = typer.Argument(..., help="Hash, or its first characters"),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """Show a prompt's full text, models and jobs."""
     p = _api_request("GET", f"{server}/api/v1/prompts/{sha}", api_key)
+    if as_json:
+        _print_json(p)
+        return
     typer.echo(f"{p['name'] or '(unnamed)'}  sha256 {p['sha256']}")
     typer.echo(f"Models: {', '.join(p['models'])}")
     typer.echo(f"Jobs: {', '.join(p['job_ids']) or 'none'}")
@@ -932,6 +977,7 @@ def vlm_preview(
     burst: bool = typer.Option(False, help="Send a burst of frames around --at"),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """Ask a model about one moment of a video. The prompt is kept in the library."""
     data: dict[str, Any] = {
@@ -945,6 +991,9 @@ def vlm_preview(
     result = _api_request(
         "POST", f"{server}/api/v1/vlm/preview", api_key, data=data, timeout=300
     )
+    if as_json:
+        _print_json(result)
+        return
     typer.echo(f"Label: {result['label']}")
     typer.echo(f"Frames: {[f['frame_number'] for f in result.get('frames', [])]}")
     typer.echo(f"Time: {result['total_time']}s")
@@ -953,9 +1002,16 @@ def vlm_preview(
 
 
 @vlm_app.command("models")
-def vlm_models(server: str = _SERVER_OPTION, api_key: str | None = _KEY_OPTION):
+def vlm_models(
+    server: str = _SERVER_OPTION,
+    api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
+):
     """List the models the server's Ollama has."""
     body = _api_request("GET", f"{server}/api/v1/vlm/models", api_key)
+    if as_json:
+        _print_json(body)
+        return
     typer.echo(f"Ollama at {body['base_url']}:")
     for name in body["models"]:
         typer.echo(f"  {name}")
@@ -1611,6 +1667,7 @@ def install_status(
         envvar="VIDEOANNOTATOR_API_KEY",
         help="Admin API key (or set VIDEOANNOTATOR_API_KEY)",
     ),
+    as_json: bool = _AS_JSON,
 ):
     """Check the status of an extras-group install job started by 'pipelines install'."""
     import requests
@@ -1636,6 +1693,9 @@ def install_status(
         raise typer.Exit(code=1)
 
     job = resp.json()
+    if as_json:
+        _print_json(job)
+        return
     typer.echo(f"[OK] {job['extra_name']}: {job['status']}")
     if job.get("command_output"):
         typer.echo(job["command_output"])
@@ -1872,6 +1932,7 @@ def model_servers_add(
         None, "--key-env", help="An environment variable holding its key"
     ),
     no_key: bool = typer.Option(False, "--no-key", help="It needs no key."),
+    as_json: bool = typer.Option(False, "--json", help="Print JSON."),
 ):
     """Add a model server. A key is never a flag: name an environment variable
     with --key-env, or type it at the hidden prompt when run in a terminal."""
@@ -1897,6 +1958,9 @@ def model_servers_add(
             )
         except model_servers.ModelServerError as e:
             _model_server_failed(e)
+    if as_json:
+        _print_json(server)
+        return
     typer.echo(f"Added {server['name']} ({server['kind']}) at {server['base_url']}.")
 
 

@@ -16,6 +16,8 @@ export default defineConfig({
     reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
     use: {
         baseURL: url,
+        // A missing button fails its step in 15 s, not at the test's minute.
+        actionTimeout: 15_000,
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
         video: 'retain-on-failure',

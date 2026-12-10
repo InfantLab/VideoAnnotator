@@ -35,7 +35,7 @@ test('try a question on 10 moments and get one answer for each', async ({ page, 
     })
 
     // SC-002: the first answer within a minute of asking, reported with each run.
-    testInfo.annotations.push({ type: 'first answer (s)', description: firstAnswer.toFixed(1) })
+    testInfo.annotations.push({ type: 'first-answer-seconds', description: firstAnswer.toFixed(1) })
     console.log(`J2: first answer after ${firstAnswer.toFixed(1)} s`)
     expect(firstAnswer, 'seconds to the first answer').toBeLessThan(60)
 })

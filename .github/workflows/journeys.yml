@@ -1,0 +1,84 @@
+name: Release gate
+
+# The journeys (spec 032): the tutorial's path in a real browser against a real
+# server with fake models (tests/e2e/serve.py), and the release checks
+# (tests/release). Light enough for every push to the working branch.
+on:
+  push:
+    branches: ["1.7-dev"]
+  pull_request:
+    branches: [master, "1.7-dev"]
+  workflow_dispatch:
+
+concurrency:
+  group: journeys-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  journeys:
+    runs-on: ubuntu-latest
+    # FR-007: under 10 minutes; the rest is setup.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.2.0
+        with:
+          enable-cache: true
+
+      # Core and Ask AI only: the fakes stand in for the models.
+      - name: Install the server
+        run: uv sync --dev --extra llm
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.x"
+
+      - name: Install the viewer's tools
+        working-directory: viewer
+        run: |
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium
+
+      - name: Journeys
+        working-directory: viewer
+        run: bun run e2e
+
+      - name: Keep what failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: journeys
+          path: |
+            viewer/test-results
+            viewer/playwright-report
+          retention-days: 14
+
+  release-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.2.0
+        with:
+          enable-cache: true
+
+      - name: Install the server
+        run: uv sync --dev --extra llm
+
+      - name: Release checks
+        run: uv run pytest -q tests/release tests/integration/test_e2e_server.py tests/unit/test_e2e_egress.py

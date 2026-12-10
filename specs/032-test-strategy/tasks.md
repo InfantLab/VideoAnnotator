@@ -43,14 +43,14 @@ push each tested piece.
 **Goal**: six journeys from the tutorial, in a real browser against a real server.
 **Independent test**: rename the "Run on whole video" button; J3 fails at its step and names it.
 
-- [ ] T011 [P] [US1] Write `viewer/e2e/add-video.spec.ts` (J1, owner 029): open Videos; add `clip.webm` by upload (file chooser on New run or the Videos page's add); see it listed; open it; the video's `currentTime` advances after play. Delete `viewer/e2e/smoke.spec.ts`
-- [ ] T012 [P] [US1] Write `viewer/e2e/ask.spec.ts` (J2, owner 027): Ask AI; pick `clip.webm` from the shared folder; type a question; Try on 10 moments; one answer per sampled moment
-- [ ] T013 [P] [US1] Write `viewer/e2e/run-and-stop.spec.ts` (J3, owner 027): fake with `delay_s` so answers arrive apart; Run on whole video; see the answer count rise in at least two steps; Stop; "Stopped after N of M"; the N answers stay after reload
-- [ ] T014 [P] [US1] Write `viewer/e2e/review.spec.ts` (J4, owner 028): finish a run (fake, no delay); open the video from the run; the Ask AI lane shows a marker at each answer's time; clicking one moves the playhead there
-- [ ] T015 [P] [US1] Write `viewer/e2e/export.spec.ts` (J5, owner 029): finish a run; export the results table from the run; read the download: one row per answer, and provenance columns (model, version) filled
-- [ ] T016 [P] [US1] Write `viewer/e2e/run-again.spec.ts` (J6, owner 029): finish a run; Run again… with the sampling interval changed; Runs lists both, told apart by their settings; each opens
-- [ ] T017 [US1] Independent test: rename "Run on whole video" in `viewer/src/components/ask/RunControls.tsx`, rebuild the bundle, run J3, confirm it fails at the "Run on the whole video" step with a screenshot and the server log attached; restore. Record the result in `specs/032-test-strategy/checks.md`
-- [ ] T018 [US1] Add a `journeys` job to `.github/workflows/ci-cd.yml` (ubuntu-latest, 3.13, Bun): `uv sync --dev`, `bun install --frozen-lockfile`, `bunx playwright install --with-deps chromium`, `bun run e2e`; upload `viewer/test-results` and `playwright-report` as artifacts on failure; `timeout-minutes: 15`. Add `1.7-dev` to the `push` and `pull_request` branches (FR-006)
+- [x] T011 [P] [US1] Write `viewer/e2e/add-video.spec.ts` (J1, owner 029): open Videos; add `clip.webm` by upload (file chooser on New run or the Videos page's add); see it listed; open it; the video's `currentTime` advances after play. Delete `viewer/e2e/smoke.spec.ts`
+- [x] T012 [P] [US1] Write `viewer/e2e/ask.spec.ts` (J2, owner 027): Ask AI; pick `clip.webm` from the shared folder; type a question; Try on 10 moments; one answer per sampled moment
+- [x] T013 [P] [US1] Write `viewer/e2e/run-and-stop.spec.ts` (J3, owner 027): fake with `delay_s` so answers arrive apart; Run on whole video; see the answer count rise in at least two steps; Stop; "Stopped after N of M"; the N answers stay after reload
+- [x] T014 [P] [US1] Write `viewer/e2e/review.spec.ts` (J4, owner 028): finish a run (fake, no delay); open the video from the run; the Ask AI lane shows a marker at each answer's time; clicking one moves the playhead there
+- [x] T015 [P] [US1] Write `viewer/e2e/export.spec.ts` (J5, owner 029): finish a run; export the results table from the run; read the download: one row per answer, and provenance columns (model, version) filled
+- [x] T016 [P] [US1] Write `viewer/e2e/run-again.spec.ts` (J6, owner 029): finish a run; Run again… with the sampling interval changed; Runs lists both, told apart by their settings; each opens
+- [x] T017 [US1] Independent test: rename "Run on whole video" in `viewer/src/components/ask/RunControls.tsx`, rebuild the bundle, run J3, confirm it fails at the "Run on the whole video" step with a screenshot and the server log attached; restore. Record the result in `specs/032-test-strategy/checks.md`
+- [ ] T018 [US1] Add a `journeys` job to `.github/workflows/ci-cd.yml` (ubuntu-latest, 3.13, Bun): `uv sync --dev`, `bun install --frozen-lockfile`, `bunx playwright install --with-deps chromium`, `bun run e2e`; upload `viewer/test-results` and `playwright-report` as artifacts on failure; `timeout-minutes: 15`. Add `1.7-dev` to the `push` and `pull_request` branches (FR-006). *2026-12-10: a separate workflow, `.github/workflows/journeys.yml` ("Release gate"), on pushes to `1.7-dev` and pull requests to `1.7-dev` and `master`, so the full matrix doesn't run on every push; it also runs T025's release checks.*
 
 ---
 
@@ -60,13 +60,13 @@ push each tested piece.
 **Independent test**: add an outside request in a local path, or "job" to a page heading; the
 matching check fails and names it.
 
-- [ ] T019 [US2] In `viewer/e2e/ask.spec.ts` time J2 from choosing the video to the first visible answer; add it to `testInfo.annotations` as `first-answer-seconds`; fail at ≥ 60 s (FR-012)
+- [x] T019 [US2] In `viewer/e2e/ask.spec.ts` time J2 from choosing the video to the first visible answer; add it to `testInfo.annotations` as `first-answer-seconds`; fail at ≥ 60 s (FR-012)
 - [ ] T020 [P] [US2] Write `viewer/e2e/hosted.spec.ts` (owner 033): as admin, Settings → Ask AI → switch remote on (confirm the warning); add `https://hosted.example` as OpenAI-compatible; Ask AI with that server; before confirming, `GET /__e2e__/hosted` shows no chat request; confirm; the try's answer appears and the fake shows one authorized chat request; switch remote off (FR-010)
-- [ ] T021 [P] [US2] Write `tests/release/cli_parity.yaml` per contracts/cli-parity.md: every viewer action on Home, Videos, New run, Runs, Video page, Ask AI, Pipelines, Settings, Help, each with `command` (and `--json`) or `gap` with a reason, and the `routes` it uses
-- [ ] T022 [US2] Write `tests/release/test_cli_parity.py`: entry shape (exactly one of `command`/`gap`, non-empty reason); each `command`'s `--help` via Typer's `CliRunner` exits 0 and lists `--json`; every API path called in `viewer/src/api/client.ts` (regex over its `this.request`/`fetch` paths, normalised `{id}`) appears in some entry's `routes`
-- [ ] T023 [US2] Fix what T022 finds: add `--json` to commands that lack it where the viewer action is real, or record a reviewed gap in `cli_parity.yaml`
-- [ ] T024 [US2] Independent tests: (a) add an `httpx.get("https://example.org")` to the Ask AI try path, run J2, confirm it fails naming `example.org`; (b) put "job" in the Videos heading, run J1, confirm the scan names the page and sentence; restore both. Record in `specs/032-test-strategy/checks.md`
-- [ ] T025 [US2] Run `tests/release` in the CI `test` job (ubuntu/3.13 only is enough) in `.github/workflows/ci-cd.yml`
+- [x] T021 [P] [US2] Write `tests/release/cli_parity.yaml` per contracts/cli-parity.md: every viewer action on Home, Videos, New run, Runs, Video page, Ask AI, Pipelines, Settings, Help, each with `command` (and `--json`) or `gap` with a reason, and the `routes` it uses
+- [x] T022 [US2] Write `tests/release/test_cli_parity.py`: entry shape (exactly one of `command`/`gap`, non-empty reason); each `command`'s `--help` via Typer's `CliRunner` exits 0 and lists `--json`; every API path called in `viewer/src/api/client.ts` (regex over its `this.request`/`fetch` paths, normalised `{id}`) appears in some entry's `routes`
+- [x] T023 [US2] Fix what T022 finds: add `--json` to commands that lack it where the viewer action is real, or record a reviewed gap in `cli_parity.yaml`
+- [x] T024 [US2] Independent tests: (a) add an `httpx.get("https://example.org")` to the Ask AI try path, run J2, confirm it fails naming `example.org`; (b) put "job" in the Videos heading, run J1, confirm the scan names the page and sentence; restore both. Record in `specs/032-test-strategy/checks.md`
+- [x] T025 [US2] Run `tests/release` in the CI `test` job (ubuntu/3.13 only is enough) in `.github/workflows/ci-cd.yml`
 
 **Checkpoint (MVP)**: journeys and release checks green in CI on `1.7-dev` in under 10 minutes.
 
