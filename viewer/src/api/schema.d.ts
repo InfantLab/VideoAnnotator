@@ -755,7 +755,8 @@ export interface paths {
         /**
          * Run a batch again
          * @description Runs every finished job of a batch again (spec 019) as a new batch named
-         *     "<name> (rerun)", each job linked to its original by `rerun_of`. The original
+         *     `name` when given, else "<name> (rerun)", each job linked to its original by
+         *     `rerun_of`. The original
          *     batch is not changed. Optional `selected_pipelines` / `config` replace every
          *     job's ("Edit and run again"); they are checked before any job is created. Jobs
          *     still running, or whose video is gone, are reported in `skipped`.
@@ -4904,6 +4905,11 @@ export interface components {
             config?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Name
+             * @description The new run's name, as given; omitted, the original's with " (rerun)"
+             */
+            name?: string | null;
         };
         /**
          * ResultFileResponse

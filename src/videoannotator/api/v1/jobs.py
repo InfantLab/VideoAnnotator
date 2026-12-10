@@ -1391,6 +1391,11 @@ class RerunRequest(BaseModel):
 
     selected_pipelines: list[str] | None = None
     config: dict[str, Any] | None = None
+    name: str | None = Field(
+        None,
+        description="The new run's name, as given; omitted, the original's "
+        'with " (rerun)"',
+    )
 
 
 class RerunNotPossibleException(APIError):
@@ -1453,10 +1458,11 @@ def create_rerun(
         pipelines,
         config,
         batch_id=batch_id or str(uuid.uuid4()),
-        batch_name=batch_name or original.batch_name,
+        batch_name=request.name or batch_name or original.batch_name,
         dataset_id=original.dataset_id,
         rerun_of=original.job_id,
         video=video,
+        named=bool(request.name),
     )
 
 
@@ -1471,8 +1477,11 @@ def job_from_stored_video(
     dataset_id: str | None,
     rerun_of: str | None = None,
     video: Path | None = None,
+    named: bool = False,
 ) -> BatchJob:
     """A new pending job on the video `original` has stored, with these settings.
+
+    A rerun's run is "<name> (rerun)" unless the user `named` it.
 
     A video stored in the original's folder (an upload) is hard-linked, or
     copied where linking fails, into the new job's folder so deleting either
@@ -1494,7 +1503,7 @@ def job_from_stored_video(
         original_folder.resolve()
     )
     name = run_name(batch_name=batch_name, video=video)
-    if rerun_of and not name.endswith("(rerun)"):
+    if rerun_of and not named and not name.endswith("(rerun)"):
         name = f"{name} (rerun)"
     run = RunFolder.for_batch(
         batch_id,

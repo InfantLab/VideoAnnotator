@@ -205,10 +205,13 @@ export default function NewRun() {
           : 'on the server';
   const projectName = target?.kind === 'project' ? target.name : target?.kind === 'videos' ? target.projectName ?? null : null;
   // The name the run gets if none is typed; sent as it is, so the field's grey text is the truth (UAT #41).
-  const defaultName = runName(
-    runSubject(target, paths, files),
-    selected.map((id) => pipelines.find((p) => p.id === id)?.name || id),
-  );
+  const defaultName =
+    target?.kind === 'rerun' && !files
+      ? `${target.label} (rerun)`
+      : runName(
+          runSubject(target, paths, files),
+          selected.map((id) => pipelines.find((p) => p.id === id)?.name || id),
+        );
   const blocked =
     selected.length === 0
       ? 'Choose at least one thing to find.'
@@ -233,7 +236,7 @@ export default function NewRun() {
         started = result.created.length;
         skipped = result.failed.map((f) => `${f.name}: ${f.reason}`);
       } else if (target?.kind === 'rerun') {
-        const overrides = { selected_pipelines: selected, config: runConfig ?? {} };
+        const overrides = { selected_pipelines: selected, config: runConfig ?? {}, name: name.trim() || defaultName };
         if (target.single) {
           runId = (await apiClient.rerunJob(target.runId, overrides)).id;
           started = 1;

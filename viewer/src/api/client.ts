@@ -756,7 +756,7 @@ class APIClient {
    */
   async rerunJob(
     jobId: string,
-    overrides: { selected_pipelines?: string[]; config?: Record<string, unknown> } = {}
+    overrides: { selected_pipelines?: string[]; config?: Record<string, unknown>; name?: string } = {}
   ): Promise<JobResponse> {
     return this.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/rerun`, {
       method: 'POST',
@@ -772,7 +772,7 @@ class APIClient {
    */
   async rerunBatch(
     batchId: string,
-    overrides: { selected_pipelines?: string[]; config?: Record<string, unknown> } = {},
+    overrides: { selected_pipelines?: string[]; config?: Record<string, unknown>; name?: string } = {},
     options: { check?: boolean; relocateFolder?: string; recursive?: boolean } = {}
   ): Promise<BatchRerunResult> {
     const query = new URLSearchParams();

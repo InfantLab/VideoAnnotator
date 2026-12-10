@@ -187,7 +187,7 @@ describe('with a target, Start is the only confirmation', () => {
     await waitFor(() => expect(api.runVideos).toHaveBeenCalledTimes(1));
   });
 
-  it('a run again: its own settings, and the rerun route', async () => {
+  it('a run again: its own settings, the name you give it, and the rerun route', async () => {
     const api = mockRunApi();
     open({ target: { kind: 'rerun', runId: 'b1', label: 'Pilot', single: false, videoCount: 2 } });
 
@@ -196,8 +196,12 @@ describe('with a target, Start is the only confirmation', () => {
     await waitFor(() => expect(screen.getByTestId('settings-source')).toHaveTextContent('the run “Pilot”'));
     expect(api.getRunSettings).not.toHaveBeenCalled();
     await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.getByRole('textbox', { name: 'Run name' })).toHaveAttribute('placeholder', 'Pilot (rerun)');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Run name' }), 'Pilot, every 2 s');
     fireEvent.click(button);
-    await waitFor(() => expect(api.rerunBatch).toHaveBeenCalledWith('b1', { selected_pipelines: ['speech_recognition'], config: {} }));
+    await waitFor(() =>
+      expect(api.rerunBatch).toHaveBeenCalledWith('b1', { selected_pipelines: ['speech_recognition'], config: {}, name: 'Pilot, every 2 s' }),
+    );
   });
 
   it('an old wizard address still lands: Run again on one video', async () => {
@@ -208,7 +212,9 @@ describe('with a target, Start is the only confirmation', () => {
     expect(button).toHaveTextContent('Start run on 1 video');
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    await waitFor(() => expect(api.rerunJob).toHaveBeenCalledWith('j1', { selected_pipelines: ['scene_detection'], config: {} }));
+    await waitFor(() =>
+      expect(api.rerunJob).toHaveBeenCalledWith('j1', { selected_pipelines: ['scene_detection'], config: {}, name: 'clip.mp4 (rerun)' }),
+    );
   });
 
   it('a workflow chosen at the top', async () => {

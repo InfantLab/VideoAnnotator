@@ -356,7 +356,8 @@ class BatchRerunResponse(BaseModel):
     summary="Run a batch again",
     description="""
 Runs every finished job of a batch again (spec 019) as a new batch named
-"<name> (rerun)", each job linked to its original by `rerun_of`. The original
+`name` when given, else "<name> (rerun)", each job linked to its original by
+`rerun_of`. The original
 batch is not changed. Optional `selected_pipelines` / `config` replace every
 job's ("Edit and run again"); they are checked before any job is created. Jobs
 still running, or whose video is gone, are reported in `skipped`.
@@ -423,7 +424,7 @@ async def rerun_batch(
 
     new_batch_id = str(uuid.uuid4())
     name = next((j.batch_name for j in jobs if j.batch_name), None)
-    new_name = f"{name} (rerun)" if name else "Rerun"
+    new_name = request.name or (f"{name} (rerun)" if name else "Rerun")
     created: list[str] = []
     skipped: list[BatchJobSkipped] = []
     first = None
