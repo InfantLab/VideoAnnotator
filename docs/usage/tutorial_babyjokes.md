@@ -218,6 +218,33 @@ the better model than the plain logistic one.
 - **Check before you trust.** Every number here rests on choices: which person is the baby, what
   counts as a smile, which take to keep. The Video page is where you check them, clip by clip.
 
+### Compare before you trust: one clip, three speech models
+
+Speech recognition shows the same lesson. Here is what three models wrote for the demo family's
+clips (VideoAnnotator runs the first; the other two were run separately, for comparison):
+
+| Clip | Whisper large-v3 | Parakeet CTC 1.1B | Qwen3-ASR 1.7B |
+|---|---|---|---|
+| Peekaboo | Mickey! Peek-a-boo! ×5 | "nickyababble" | Mickey, peekaboo ×5, ah, peekaboo, ah |
+| That's Not a Cat | right | right | right |
+| That's Not a Hat | right | right | right |
+| Nom Nom Nom | "Oh, no, no, no…", looping | (nothing) | Ah! Ah! |
+| Tearing Paper | What is this? ×2 | "is" | What is this? What? Hahaha. |
+
+Where the parent speaks clearly to the camera (Cat, Hat), all three agree. Where the game is
+sing-song or the baby makes the sound, they disagree, and each fails in its own way:
+
+- **Whisper** loops on repeated sounds. VideoAnnotator shortens runs of more than 8 repeats to
+  `[…]` and marks the segment, so you can find them.
+- **Parakeet** drops whatever isn't clear adult speech.
+- **Qwen3-ASR** heard "Hahaha" on the clip where the parent said the baby laughed. It was the only
+  one of the three to hear it, but its timings were wrong.
+
+Open Nom Nom Nom on the Video page, select the Speech track, and listen: the transcript tells you
+where the talk is, not what it was. Disagreement between models, or a `[…]`, marks a stretch to
+listen to before you count anything in it. More detail:
+[speech models on infant-directed speech](../development/speech_models_v1.7.0.md).
+
 ## Cite
 
 If you use the data, cite the dataset: Addyman, C. *BabyJokes*, version 1.1, Zenodo,

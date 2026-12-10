@@ -106,8 +106,8 @@ Built as spec 033 (2026-10-24); the walk-through with real servers is still to d
       Chapter 9 includes "compare before you trust": one clip through three speech models
       (Whisper loops, Parakeet drops it, Qwen3-ASR hears "Ah! Ah!"), and listening where they
       disagree. Written 2026-11-26 ([`tutorial_babyjokes.md`](../usage/tutorial_babyjokes.md),
-      with [`examples/babyjokes/`](../../examples/babyjokes/)); the three-speech-models part of
-      chapter 9 is still to write.
+      with [`examples/babyjokes/`](../../examples/babyjokes/)); chapter 9's three speech models
+      added 2026-12-10. Still to do: a run-through by someone new to it.
 - [x] **Which pipeline for which question**, in the field's terms: caregiver speech, infant
       vocalisations, movement, faces, joint attention, touch. Written 2026-12-10:
       [`which_pipeline.md`](../usage/which_pipeline.md).
