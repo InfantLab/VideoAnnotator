@@ -108,8 +108,9 @@ Built as spec 033 (2026-10-24); the walk-through with real servers is still to d
       disagree. Written 2026-11-26 ([`tutorial_babyjokes.md`](../usage/tutorial_babyjokes.md),
       with [`examples/babyjokes/`](../../examples/babyjokes/)); the three-speech-models part of
       chapter 9 is still to write.
-- [ ] **Which pipeline for which question**, in the field's terms: caregiver speech, infant
-      vocalisations, movement, faces, joint attention, touch.
+- [x] **Which pipeline for which question**, in the field's terms: caregiver speech, infant
+      vocalisations, movement, faces, joint attention, touch. Written 2026-12-10:
+      [`which_pipeline.md`](../usage/which_pipeline.md).
 - [x] **A model card per pipeline**: the model, what it was trained on (few include infants), known
       failure modes, licence (Ultralytics is AGPL-3.0; pyannote models are gated), what to cite.
       Speech: Whisper loops on repetitive child-directed speech and laughter, so shortened
