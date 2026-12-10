@@ -29,6 +29,11 @@ on the whole video, Stop, SC-005) and B6 (exports in R) are still to do. Found: 
 question was the old touch study's (UAT #83); a failed Ask AI in a run linked to the Ask AI page
 instead of the model server (#82).
 
+**Round 2 (Caspar, 2026-12-10, [round 2](../../docs/development/walkthrough_v1.7.0.md)):** B4 (the remote badge in the warning colour, confirm once
+per server), B5 (a run on the whole video, a try during it, Stop, Run on more videos) and B6
+(exports read in R; the hint for free-text questions) pass. SC-005, asking someone what the badge
+means, is left for the pilot. T068 is done apart from SC-005.
+
 What was checked, against a live server (isolated database and storage), the real Ollama and the
 demo clip (`…Peekaboo_h265.mp4`):
 

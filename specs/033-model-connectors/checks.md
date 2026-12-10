@@ -39,7 +39,7 @@ default question, which asks for `TOUCH` or `NO_TOUCH`, so 0 of 3 fit and the ru
 Round 1 with a person (Caspar, 2026-12-10,
 [walk-through](../../docs/development/archive/walkthrough_v1.7.0_round1.md) part C): answer shapes
 on Ollama pass (Suggest from the question and from the model, fields per answer, the wide CSV in R
-and pandas); the misfit step was unclear and is in the follow-up. Ollama back-compat passes (history,
+and pandas); in round 2 a misfit (choices the model won't use) showed "Didn't fit" with the raw reply. Ollama back-compat passes (history,
 a workflow and a project's settings still run).
 
 Still to do: Story 1 with llama.cpp, Story 3 (a hosted key), Story 4 (vLLM), and SC-001/SC-007

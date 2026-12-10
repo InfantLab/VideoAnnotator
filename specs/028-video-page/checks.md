@@ -40,5 +40,10 @@ measured areas here.
   UAT #80), plays at once (the 2 GB video within 3 s, a range request, no zip), `/viewer` without
   a server, Notes, and SC-003 were ticked (the numbers were not written down). Still to do: a missing video, choosing and
   comparing runs (the steps were unclear), "3 of N" and projects in the header, and SC-004.
+  **Round 2 (Caspar, 2026-12-10, [round 2](../../docs/development/walkthrough_v1.7.0.md)):** all of those pass: a missing video keeps its lanes
+  and table, choosing and comparing runs, "3 of N" and projects in the header, SC-003 ("fine"),
+  the 2 GB video in about 3 s, and SC-004 (the synthetic hour, opened in `/viewer` with a blank
+  hour of video, looked smooth; no frame times written down). The Data table's following was
+  reworked twice (UAT #80, #84). T062 is done.
 - **T056, the rest**: `VideoAnnotationViewer` and its controls still serve demo results from the
   local library and `/viewer`'s upload screen; they go with the local library in spec 029.
