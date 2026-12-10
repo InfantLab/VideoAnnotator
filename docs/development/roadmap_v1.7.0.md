@@ -70,6 +70,8 @@ tools, decisions, journeys). Built by, in order:
 - [ ] **UAT and refinement** (from 2026-10-26): Caspar uses the built viewer end to end; what
       he finds is fixed as refinement on `1.7-dev`, not as new specs. Includes the walk-throughs
       still open (027 T068, 028 T062, 033 T055). Log: [`uat_v1.7.0.md`](uat_v1.7.0.md).
+      The walk-throughs and 029 SC-001 as one checklist (2026-12-10):
+      [`walkthrough_v1.7.0.md`](walkthrough_v1.7.0.md).
 - Researchers try the design through pilot feedback after release, not before (spec 023,
   clarified 2026-10-19).
 
@@ -103,7 +105,9 @@ Built as spec 033 (2026-10-24); the walk-through with real servers is still to d
       parents' answers. Chapters to record and the plan: [handover_babyjokes_dataset.md](handover_babyjokes_dataset.md).
       Chapter 9 includes "compare before you trust": one clip through three speech models
       (Whisper loops, Parakeet drops it, Qwen3-ASR hears "Ah! Ah!"), and listening where they
-      disagree.
+      disagree. Written 2026-11-26 ([`tutorial_babyjokes.md`](../usage/tutorial_babyjokes.md),
+      with [`examples/babyjokes/`](../../examples/babyjokes/)); the three-speech-models part of
+      chapter 9 is still to write.
 - [ ] **Which pipeline for which question**, in the field's terms: caregiver speech, infant
       vocalisations, movement, faces, joint attention, touch.
 - [ ] **A model card per pipeline**: the model, what it was trained on (few include infants), known
