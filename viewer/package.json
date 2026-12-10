@@ -24,6 +24,7 @@
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
     "e2e:install": "playwright install --with-deps",
+    "e2e:server": "cd .. && uv run python tests/e2e/serve.py --port 18999",
     "lhci": "lhci autorun --config=./lighthouserc.json"
   },
   "dependencies": {

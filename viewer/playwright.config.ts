@@ -1,24 +1,41 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// The journeys (spec 032) drive the viewer as the server serves it, against a real server
+// with fake models: tests/e2e/serve.py. Point E2E_URL at one you started yourself to skip it.
+const port = 18999
+const url = process.env.E2E_URL ?? `http://127.0.0.1:${port}`
+
 export default defineConfig({
     testDir: './e2e',
-    timeout: 30_000,
-    retries: 0,
+    timeout: 60_000,
+    expect: { timeout: 15_000 },
+    retries: process.env.CI ? 1 : 0,
+    // One server, one database: journeys keep apart by their own videos, not by workers.
+    workers: 1,
+    outputDir: 'test-results',
+    reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
     use: {
-        baseURL: 'http://localhost:4173',
+        baseURL: url,
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
         video: 'retain-on-failure',
     },
-    projects: [
-        { name: 'Chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'Firefox', use: { ...devices['Desktop Firefox'] } },
-        { name: 'WebKit', use: { ...devices['Desktop Safari'] } },
-    ],
-    webServer: {
-        command: 'bun run preview -- --port=4173 --strictPort',
-        url: 'http://localhost:4173',
-        reuseExistingServer: !process.env.CI,
-        timeout: 120_000,
-    },
+    projects: process.env.E2E_ALL_BROWSERS
+        ? [
+              { name: 'Chromium', use: { ...devices['Desktop Chrome'] } },
+              { name: 'Firefox', use: { ...devices['Desktop Firefox'] } },
+              { name: 'WebKit', use: { ...devices['Desktop Safari'] } },
+          ]
+        : [{ name: 'Chromium', use: { ...devices['Desktop Chrome'] } }],
+    webServer: process.env.E2E_URL
+        ? undefined
+        : {
+              command: `uv run python tests/e2e/serve.py --port ${port}`,
+              cwd: '..',
+              url: `${url}/health`,
+              reuseExistingServer: !process.env.CI,
+              timeout: 120_000,
+              stdout: 'pipe',
+              stderr: 'pipe',
+          },
 })

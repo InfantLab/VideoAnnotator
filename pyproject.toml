@@ -356,6 +356,7 @@ dev = [
     "pytest-asyncio>=1.1.0",
     "pytest-cov>=4.0.0",
     "ruff>=0.14.0",
+    "schemathesis>=4",
     "types-PyYAML>=6.0.0",
     "types-requests>=2.31.0",
     # Validates exported ELAN files against the EAF 3.0 schema (spec 025).
