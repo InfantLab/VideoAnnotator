@@ -2,7 +2,8 @@ name: Release gate
 
 # The journeys (spec 032): the tutorial's path in a real browser against a real
 # server with fake models (tests/e2e/serve.py), and the release checks
-# (tests/release). Light enough for every push to the working branch.
+# (tests/release), and API fuzzing (tests/fuzz). Light enough for every push
+# to the working branch.
 on:
   push:
     branches: ["1.7-dev"]
@@ -101,3 +102,27 @@ jobs:
       # FR-015/016: the viewer's code and its tests' stand-ins against those types.
       - name: Viewer type check
         run: cd viewer && bun run typecheck
+
+  # FR-017-019: no request the server's schema allows gets a 5xx.
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.2.0
+        with:
+          enable-cache: true
+
+      - name: Install the server
+        run: uv sync --dev --extra llm
+
+      # A failure prints a curl line that reproduces it.
+      - name: API fuzzing
+        run: uv run pytest -q -m fuzz tests/fuzz -p no:logging --show-capture=no

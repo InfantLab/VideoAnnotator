@@ -52,6 +52,18 @@ def _upload_video() -> str:
 
 
 class TestListVlmModels:
+    @pytest.mark.parametrize(
+        "base_url", ["null", "api.main:app", "\x1f", "http://\x80"]
+    )
+    def test_an_address_that_isnt_one_is_422(self, base_url):
+        """Found by the API fuzzing (spec 032): these were 500s (and `null`
+        was looked up as a host name)."""
+        with patch(f"{_OLLAMA_CLIENT}.list_models") as list_models:
+            resp = client.get("/api/v1/vlm/models", params={"base_url": base_url})
+        assert resp.status_code == 422, resp.text
+        assert resp.json()["error"]["code"] == "INVALID_BASE_URL"
+        list_models.assert_not_called()
+
     def test_reachable_server_returns_models(self):
         """US2 acceptance scenario 1."""
         with patch(f"{_OLLAMA_CLIENT}.list_models", return_value=["qwen3.5:9b"]):

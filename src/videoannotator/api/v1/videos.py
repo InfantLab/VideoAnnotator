@@ -91,7 +91,7 @@ def readable_video(raw_path: str) -> Path:
         raise _path_required()
     try:
         resolved = Path(raw_path.strip()).expanduser().resolve()
-    except (OSError, RuntimeError) as e:
+    except (OSError, RuntimeError, ValueError) as e:
         raise APIError(
             status_code=404,
             code="VIDEO_NOT_FOUND",
@@ -273,7 +273,7 @@ def _video_for_page(raw_path: str) -> tuple[Path, list[Any]]:
         raise _path_required()
     try:
         resolved = Path(raw_path.strip()).expanduser().resolve()
-    except (OSError, RuntimeError) as e:
+    except (OSError, RuntimeError, ValueError) as e:
         raise _not_allowed(Path(raw_path.strip())) from e
     runs = runs_for(get_storage_backend(), resolved)
     if not runs and not _in_readable_folder(resolved):
@@ -588,7 +588,7 @@ async def stream_video(
     )
     try:
         resolved = Path(path).expanduser().resolve()
-    except (OSError, RuntimeError) as e:
+    except (OSError, RuntimeError, ValueError) as e:
         raise invalid from e
     if not token_valid(resolved, token):
         raise invalid

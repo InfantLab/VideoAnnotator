@@ -115,3 +115,42 @@ Renamed `VlmModelsResponse.base_url` to `server_url` in `api/v1/vlm.py`:
   '{ server_url: string; ...'` and the same at 1042: the two lines of `getVlmModels` that read it.
 
 Restored; the regenerated schema matched the committed one byte for byte.
+
+## Step 4: the server never crashes on what it's sent (US4, 2026-12-16)
+
+`uv run pytest -m fuzz tests/fuzz`: Schemathesis over `app.openapi()`, in-process, 150 examples
+per operation, derandomized. **120 operations passed in 2 min 46 s** (100 examples: 2 min
+15 s; 200: 3 min 37 s, also all passing). Excluded, each with its reason in `EXCLUDED`: extras
+install, restart, open a results folder, and the two event streams. The test runs as an admin
+on a temporary database with background processing off (submitted jobs only queue), the
+egress guard installed, and nothing listening at the default Ollama address. In CI: the
+Release gate's `fuzz` job.
+
+What counts as a failure: any 5xx, except a 502 or 503 that carries an error code (the server
+saying, on purpose, that a model server or the health of a part is down).
+
+Found and fixed, each with a regression test that fails without the fix:
+
+| Request | Was | Now | Test |
+|---|---|---|---|
+| `POST /jobs/` with `config` a JSON number, list or string | 500 (`'float' object is not iterable`) | 400, "must be a JSON object" | `test_api_server.py` |
+| `GET /jobs/{id}/video`, `POST /jobs/{id}/rerun`, `GET /debug/jobs/{id}` for an unknown id | 500 (storage raises `FileNotFoundError`, as its contract says; the routes expected `None`) | 404 `JOB_NOT_FOUND` (`load_job_or_404`) | `test_api_server.py` |
+| `GET /vlm/models?base_url=null` (or `api.main:app`, a control character) | 500 (`httpx.InvalidURL`), after **looking `null` up in DNS** | 422 `INVALID_BASE_URL`; `check_base_url` now also asks httpx | `test_vlm_endpoints.py` |
+| `GET /ask/endpoint`, `POST /ask/endpoints/confirm` with such an address | 500 (port or IPv6 parsing) | 422 `INVALID_BASE_URL` | `test_ask_remote_switch.py` |
+| A path with a NUL character: stream token, playable copy, notes, run, Ask AI draft | 500 (`embedded null character`) | 4xx | `test_videos_api.py` |
+| A project with such a path saved in it | every Videos request a 500 | refused when saved (422); one already stored reads as a missing video | `test_datasets_project_fields.py` |
+| `GET /health?detailed=true` before the first job | 503 "unhealthy": the jobs folder isn't made until the first job | ok, measured on the disk it will be on | `test_health.py` |
+
+Noted, not changed: `POST /vlm/preview` against a stopped Ollama takes about 30 s to say so,
+because previews use a run's retries and backoff (3 tries). The fuzz test skips the waits.
+
+### Independent test (T034)
+
+`POST /api/v1/videos/notes` made to raise `RuntimeError` when `text` is empty. The fuzz test
+failed in 14 s and printed:
+
+```
+curl -X POST -H 'Authorization: [Filtered]' -H 'Content-Type: application/json' -d '{"path": "", "start_sec": 0, "end_sec": null, "text": ""}' http://testserver/api/v1/videos/notes
+```
+
+Restored. API, release and index tests: 635 passed.

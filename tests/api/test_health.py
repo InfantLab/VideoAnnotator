@@ -109,6 +109,18 @@ class TestDetailedHealthCheck:
             assert "free_gb" in storage
             assert "percent_used" in storage
 
+    def test_storage_is_ok_before_the_first_job(self, client, tmp_path, monkeypatch):
+        """Found by the API fuzzing (spec 032): a fresh install, with no jobs
+        folder yet, reported the server unhealthy."""
+        monkeypatch.setenv("STORAGE_ROOT", str(tmp_path / "not-made-yet" / "jobs"))
+
+        storage = client.get("/api/v1/health?detailed=true").json()["details"][
+            "storage"
+        ]
+
+        assert storage["status"] in ("ok", "warning"), storage
+        assert "free_gb" in storage
+
     def test_detailed_health_gpu_info(self, client):
         """Test detailed mode includes GPU information."""
         response = client.get("/api/v1/health?detailed=true")

@@ -60,7 +60,7 @@ def _folder(dataset: Any) -> Path | None:
         return None
     try:
         return Path(dataset.server_folder).expanduser().resolve()
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, ValueError):
         return None
 
 

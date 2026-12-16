@@ -105,3 +105,23 @@ def test_missing_video_in_a_shared_folder_is_not_found(ingest_root):
     r = _token(str(ingest_root / "gone.avi"))
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "VIDEO_NOT_FOUND"
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/api/v1/videos/stream-token", {"path": "\x00"}),
+        ("/api/v1/videos/playable-copy", {"path": "\x00"}),
+        ("/api/v1/videos/notes", {"path": "\x00", "start_sec": 1, "text": "x"}),
+        (
+            "/api/v1/videos/run",
+            {"paths": ["\x00"], "selected_pipelines": ["scene_detection"]},
+        ),
+        ("/api/v1/ask/drafts", {"model": "m", "prompt": "p", "video_path": "\x00"}),
+    ],
+)
+def test_a_path_with_a_null_character_is_refused_not_a_crash(api, path, body):
+    """Found by the API fuzzing (spec 032): these were 500s."""
+    response = api.client.post(path, json=body)
+
+    assert 400 <= response.status_code < 500, response.text

@@ -187,3 +187,32 @@ def test_with_sign_in_required_an_identity_is_still_needed(api, monkeypatch):
         400,
         "OWNER_IDENTITY_REQUIRED",
     )
+
+
+def test_a_video_path_with_a_null_character_is_refused(api):
+    """Found by the API fuzzing (spec 032)."""
+    entry = {"filename": "a.mp4", "size_bytes": 1, "path": "/data/a\x00.mp4"}
+
+    response = api.client.post(
+        "/api/v1/datasets/", json={"name": "Bad", "video_manifest": [entry]}
+    )
+
+    assert response.status_code == 422, response.text
+
+
+def test_a_stored_path_with_a_null_character_reads_as_missing(api):
+    """Found by the API fuzzing (spec 032): one such project, saved before
+    paths were checked, made every Videos request a 500."""
+    from videoannotator.database import database as db_module
+    from videoannotator.database.models import SavedDataset
+
+    project = api.project("Old")
+    with db_module.SessionLocal() as db:
+        row = db.get(SavedDataset, project["id"])
+        row.video_manifest = [
+            {"filename": "a.mp4", "size_bytes": 1, "path": "/d/a\x00"}
+        ]
+        db.commit()
+    projects.clear_cache()
+
+    assert api.client.get("/api/v1/videos").status_code == 200

@@ -107,6 +107,13 @@ def list_vlm_models(
                 message="No such model server.",
             )
         base_url, kind, server_id = listed["base_url"], listed["kind"], listed["id"]
+    elif base_url:
+        try:
+            base_url = model_servers.check_base_url(base_url)
+        except model_servers.ModelServerError as e:
+            raise APIError(
+                status_code=e.status, code=e.code, message=str(e), hint=e.hint
+            ) from e
     base_url = base_url or default_ollama_base_url()
 
     if kind == "ollama":

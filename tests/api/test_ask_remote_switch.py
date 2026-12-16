@@ -242,3 +242,16 @@ def test_only_an_admin_switches_it():
         "/api/v1/model-servers/settings", json={"remote_model_servers": True}
     )
     assert r.status_code == 403
+
+
+@pytest.mark.parametrize("base_url", ["api.main:app", "[", "http://\x80"])
+def test_an_address_that_isnt_one_is_422(base_url):
+    """Found by the API fuzzing (spec 032): these were 500s."""
+    client = TestClient(app)
+
+    endpoint = client.get("/api/v1/ask/endpoint", params={"base_url": base_url})
+    confirm = client.post("/api/v1/ask/endpoints/confirm", json={"base_url": base_url})
+
+    for response in (endpoint, confirm):
+        assert response.status_code == 422, response.text
+        assert response.json()["error"]["code"] == "INVALID_BASE_URL"

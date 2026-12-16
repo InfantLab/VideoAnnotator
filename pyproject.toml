@@ -302,6 +302,7 @@ markers = [
     "real_vlm_server: Tests against a real OpenAI-compatible model server (VA_TEST_OPENAI_BASE_URL)",
     "meta: marks tests as meta-tests for testing test infrastructure",
     "asyncio: marks tests as requiring asyncio support",
+    "fuzz: Schemathesis over the API (spec 032 US4); run with -m fuzz",
 ]
 asyncio_mode = "auto"
 

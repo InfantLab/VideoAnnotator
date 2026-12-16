@@ -56,9 +56,11 @@ class VideoManifestEntry(BaseModel):
     def _resolve(cls, value: str | None) -> str | None:
         if not value or not value.strip():
             return None
+        if "\x00" in value:
+            raise ValueError("a path can't contain a NUL character")
         try:
             return str(FilePath(value.strip()).expanduser().resolve())
-        except (OSError, RuntimeError):
+        except (OSError, RuntimeError, ValueError):
             return value.strip()
 
 

@@ -266,7 +266,16 @@ def video_info(path: str) -> dict[str, Any]:
         ) from e
 
 
+def check_base_url(base_url: str) -> None:
+    """422 for an address that isn't one, before anything reads it."""
+    try:
+        model_servers.check_base_url(base_url)
+    except ModelServerError as e:
+        raise api_error(e) from e
+
+
 def endpoint_state(db: Session, base_url: str) -> dict[str, Any]:
+    check_base_url(base_url)
     return endpoint_policy.endpoint_state(db, base_url)
 
 
@@ -290,6 +299,7 @@ def require_sendable(db: Session, base_url: str) -> dict[str, Any]:
 
 def resolve_base_url(backend: str, base_url: str | None) -> str:
     if base_url:
+        check_base_url(base_url)
         return base_url
     if backend == "ollama":
         return default_ollama_base_url()
@@ -954,6 +964,7 @@ def confirm_endpoint(
     db: Session = Depends(get_db),
     user: dict[str, Any] | None = Depends(validate_api_key),
 ) -> Response:
+    check_base_url(body.base_url)
     key = normalise_base_url(body.base_url)
     if db.get(EndpointConfirmation, key) is None:
         db.add(

@@ -51,6 +51,7 @@ from .exceptions import (
     JobNotRetryableException,
     PipelineRemovedException,
     PipelineUnavailableException,
+    load_job_or_404,
 )
 
 router = APIRouter()
@@ -532,6 +533,11 @@ async def submit_job(
                     message="Invalid JSON configuration",
                     hint="Check JSON syntax for missing brackets, quotes, or commas",
                 ) from e
+            if not isinstance(parsed_config, dict):
+                raise InvalidRequestException(
+                    message="The configuration must be a JSON object",
+                    hint='Settings by pipeline, e.g. {"face_analysis": {}}',
+                )
 
         # Parse selected pipelines if provided
         parsed_pipelines = None
@@ -1553,12 +1559,7 @@ async def rerun_job_endpoint(
     user: dict[str, Any] | None = Depends(validate_api_key),
 ) -> JobResponse:
     """Run a finished job again as a new, linked job."""
-    original = storage.load_job_metadata(job_id)
-    if original is None:
-        raise JobNotFoundException(
-            job_id=job_id,
-            hint="Check job ID or use GET /api/v1/jobs to list all jobs",
-        )
+    original = load_job_or_404(storage, job_id)
     job = create_rerun(original, storage, request)
     record_run_settings(db, user, job)
     video_filename, video_size_bytes, video_duration_seconds = extract_video_metadata(
@@ -1748,12 +1749,7 @@ async def get_job_video(
     storage: StorageBackend = Depends(get_storage),
     user: dict[str, Any] | None = Depends(validate_api_key),
 ) -> Any:
-    job = storage.load_job_metadata(job_id)
-    if job is None:
-        raise JobNotFoundException(
-            job_id=job_id,
-            hint="Check job ID or use GET /api/v1/jobs to list all jobs",
-        )
+    job = load_job_or_404(storage, job_id)
     video = Path(job.video_path) if job.video_path else None
     if video is None or not video.is_file():
         raise APIError(

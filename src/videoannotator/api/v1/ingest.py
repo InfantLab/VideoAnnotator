@@ -166,7 +166,7 @@ def resolve_within_roots(raw_path: str) -> Path:
 
     try:
         resolved = Path(raw_path.strip()).expanduser().resolve()
-    except (OSError, RuntimeError) as e:
+    except (OSError, RuntimeError, ValueError) as e:
         raise APIError(
             status_code=422,
             code="INGEST_PATH_INVALID",

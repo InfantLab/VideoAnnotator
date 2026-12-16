@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
+import httpx
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -130,7 +131,13 @@ def server_for_url(db: Session, base_url: str) -> dict[str, Any] | None:
 
 def check_base_url(base_url: str) -> str:
     parts = urlsplit(base_url.strip())
-    if parts.scheme not in ("http", "https") or not parts.hostname:
+    try:
+        # What the client will open: it refuses some hosts urlsplit takes.
+        httpx.URL(base_url.strip())
+        usable = parts.scheme in ("http", "https") and bool(parts.hostname)
+    except (httpx.InvalidURL, ValueError):
+        usable = False
+    if not usable:
         raise ModelServerError(
             422,
             "INVALID_BASE_URL",

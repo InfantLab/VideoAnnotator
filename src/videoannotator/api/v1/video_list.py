@@ -330,7 +330,7 @@ def subfolders_with_videos(folder: str) -> list[Subfolder]:
 def _resolved_folder(raw: str) -> str:
     try:
         return str(Path(raw.strip()).expanduser().resolve())
-    except (OSError, RuntimeError) as e:
+    except (OSError, RuntimeError, ValueError) as e:
         raise _not_allowed(Path(raw)) from e
 
 
@@ -628,7 +628,7 @@ def _stored_upload(index: VideoIndex, resolved: Path) -> Any | None:
 def _unusable(raw: str, storage: Any) -> tuple[Path | None, str | None]:
     try:
         resolved = Path(raw.strip()).expanduser().resolve()
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, ValueError):
         return None, f"No video at '{raw}': it may have been moved or deleted."
     allowed = (
         _in_readable_folder(resolved)

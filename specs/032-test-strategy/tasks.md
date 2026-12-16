@@ -88,10 +88,10 @@ matching check fails and names it.
 
 **Independent test**: make one endpoint raise on an empty field; the fuzz test finds it and prints a reproducing request.
 
-- [ ] T031 [US4] Write `tests/fuzz/test_api_schema.py`: Schemathesis from `app.openapi()` in-process (ASGI), check `not_a_server_error`, `derandomize=True`, `max_examples` tuned to finish in about 4 minutes; temporary database and storage like `tests/api` fixtures; the background job manager not started; an `EXCLUDED` dict of routes that start real work (extras install, restart, model pulls, outside model servers) with a reason each (FR-017, FR-018); mark `fuzz`, registered in `pyproject.toml` and excluded from the default run
-- [ ] T032 [US4] Fix each 5xx it finds in the server (a 4xx with the error envelope instead), each with a regression test in the matching `tests/api/` file
-- [ ] T033 [US4] Add `uv run pytest -m fuzz tests/fuzz` to CI beside the journeys (FR-019) in `.github/workflows/ci-cd.yml`
-- [ ] T034 [US4] Independent test: make one endpoint raise on an empty field, confirm the fuzz test fails with a `curl` reproduction; restore. Record in `checks.md`
+- [x] T031 [US4] Write `tests/fuzz/test_api_schema.py`: Schemathesis from `app.openapi()` in-process (ASGI), check `not_a_server_error`, `derandomize=True`, `max_examples` tuned to finish in about 4 minutes; temporary database and storage like `tests/api` fixtures; the background job manager not started; an `EXCLUDED` dict of routes that start real work (extras install, restart, model pulls, outside model servers) with a reason each (FR-017, FR-018); mark `fuzz`, registered in `pyproject.toml` and excluded from the default run
+- [x] T032 [US4] Fix each 5xx it finds in the server (a 4xx with the error envelope instead), each with a regression test in the matching `tests/api/` file
+- [x] T033 [US4] (A `fuzz` job in the Release gate, `.github/workflows/journeys.yml`: `ci-cd.yml` doesn't run on `1.7-dev`.) Add `uv run pytest -m fuzz tests/fuzz` to CI beside the journeys (FR-019) in `.github/workflows/ci-cd.yml`
+- [x] T034 [US4] Independent test: make one endpoint raise on an empty field, confirm the fuzz test fails with a `curl` reproduction; restore. Record in `checks.md`
 
 ---
 

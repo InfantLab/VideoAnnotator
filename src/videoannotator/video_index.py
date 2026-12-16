@@ -119,14 +119,14 @@ class _Stat:
 def _resolve(raw: str) -> str:
     try:
         return str(Path(raw).expanduser().resolve())
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, ValueError):
         return raw
 
 
 def _stat(path: str) -> _Stat:
     try:
         st = os.stat(path)
-    except OSError:
+    except (OSError, ValueError):  # ValueError: a NUL in a stored path
         return _Stat(False, None, None)
     return _Stat(True, st.st_size, (st.st_dev, st.st_ino) if st.st_ino else None)
 
