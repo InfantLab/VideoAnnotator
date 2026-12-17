@@ -186,3 +186,15 @@ at 0 s, a model error, a skipped sample): 37 survive, none of them those. What's
 - Working out `status` from the label when an annotation has none: the pipeline has written
   `status` since 2026-10-19 (d2530b9), so only VLM results from before then reach it. A candidate
   for the harmless list (step 7).
+
+**(3) The coverage floor (T038).** CI's command on 3.13: **80.78%** line + branch (2561 passed).
+The audit said 76.2% at the end of its pass. CI's last green run (2026-12-10) gave 80.46–80.49% on
+all six OS/Python pairs. `--cov-fail-under` goes from 45 to **80**, with a comment that it may only
+go up. The run found five VLM pipeline tests (`test_vlm_pipeline_progressive.py`,
+`test_vlm_pipeline_shapes.py`) failing since the end-of-video fix (958a1fb, UAT #90): they
+expected the moment at a video's end to be skipped. ci-cd doesn't run on 1.7-dev pushes, so
+nothing caught them. They now expect that moment's last frame. The skipped-frame test fakes a frame
+that won't decode instead.
+
+**(4) The route onward (T039)** is in `docs/development/test_audit_v1.7.0.md` ("Measured again"):
+the job path, then `cli.py`, then the pipelines through fake models.

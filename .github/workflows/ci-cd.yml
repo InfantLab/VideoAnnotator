@@ -88,8 +88,11 @@ jobs:
           # audio pipelines in docs/installation/INSTALLATION.md's macOS libomp
           # note. No-op on Linux/Windows.
           KMP_DUPLICATE_LIB_OK: "TRUE"
+        # The floor is the measured figure (80.46-80.78% on every OS, 2026-12-17;
+        # spec 032 FR-023). It may only go up: raise it when coverage rises,
+        # never lower it to let a change through.
         run: |
-          uv run pytest -q -m "not real_models and not performance" --cov=src/videoannotator --cov-report=xml --cov-report=term-missing --cov-fail-under=45
+          uv run pytest -q -m "not real_models and not performance" --cov=src/videoannotator --cov-report=xml --cov-report=term-missing --cov-fail-under=80
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7

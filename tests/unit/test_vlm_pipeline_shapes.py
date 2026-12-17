@@ -96,7 +96,8 @@ def test_ollama_gets_the_schema_as_format_and_answers_are_checked(video, tmp_pat
     )
     schema = FakeOllama.calls[0]["schema"]
     assert schema == answer_shape.to_json_schema(answer_shape.validate_shape(SHAPE))
-    first, second, third = data["annotations"]
+    # Moments 0, 1, 2 and 3 s of a 3 s clip: the fourth gets the default reply.
+    first, second, third, _ = data["annotations"]
     assert (first["label"], first["fields"], first["fit"]) == (
         "yes",
         {"touch": "yes", "initiator": "mother"},
@@ -127,7 +128,7 @@ def test_misfits_count_as_answered(video, tmp_path):
         base_url="http://127.0.0.1:11434",
         abort_after_consecutive_failures=2,
     )
-    assert len(data["annotations"]) == 3
+    assert len(data["annotations"]) == 4
 
 
 def test_openai_compatible_sends_response_format(video, tmp_path, fakes):

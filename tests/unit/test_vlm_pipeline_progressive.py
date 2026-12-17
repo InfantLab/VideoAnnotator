@@ -90,7 +90,7 @@ def test_the_file_has_answers_while_the_run_goes(video, tmp_path):
         runner.join(10)
     final = _results(out)
     assert final["vlm_progress"]["finished"] is True
-    assert len(final["annotations"]) == 10
+    assert len(final["annotations"]) == 11
 
 
 def test_stop_returns_normally_keeping_the_answers(video, tmp_path):
@@ -117,8 +117,14 @@ def test_stopped_before_any_answer_is_not_a_failure(video, tmp_path):
     assert p.run_summary()["stopped_early"] is True
 
 
-def test_an_unreadable_frame_is_listed_not_answered(video, tmp_path):
-    # The grid's last point is t = 10.0 s: frame 100 of a 100-frame video.
+def test_an_unreadable_frame_is_listed_not_answered(video, tmp_path, monkeypatch):
+    # A file whose frame count overstates what decodes: t = 10 s won't read.
+    seek = vlm_pipeline.frames.seek_frame_jpeg
+    monkeypatch.setattr(
+        vlm_pipeline.frames,
+        "seek_frame_jpeg",
+        lambda cap, fps, t: None if t == 10.0 else seek(cap, fps, t),
+    )
     p = _pipeline(frame_interval_sec=1.0)
     annotations = p.process(video, output_dir=str(tmp_path))
     data = _results(tmp_path)
@@ -155,5 +161,5 @@ def test_old_config_means_what_it_did(video):
     assert annotations[2]["context_frame_offsets"] == [-2, -1, 0, 1, 2]
     assert annotations[2]["context_frame_numbers"] == [0, 20, 40, 60, 80]
     assert annotations[0]["context_frame_offsets"] == [0, 1, 2]
-    # t = 10 s is the video's end: frame 100 doesn't exist, so it isn't sent.
-    assert annotations[5]["context_frame_numbers"] == [60, 80]
+    # t = 10 s is the video's end: it reads the last frame, 99.
+    assert annotations[5]["context_frame_numbers"] == [60, 80, 99]

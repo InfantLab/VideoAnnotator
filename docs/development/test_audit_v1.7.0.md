@@ -126,6 +126,44 @@ Provenance and the exporters are in good shape. The job path and the CLI are whe
 change would reach users. Raise CI's gate to the measured figure now, and to 80% when the job path
 reaches it.
 
+### Measured again, 2026-12-17 (spec 032, FR-023 and FR-024)
+
+CI's command (`pytest -m "not real_models and not performance" --cov`, line + branch) gives
+**80.78%** on 3.13 here, and 80.46–80.49% on every OS and Python in CI's last green run
+(2026-12-10). The work since the audit took the suite past the constitution's 80%. CI's gate is now
+`--cov-fail-under=80` (`.github/workflows/ci-cd.yml`). It may only go up.
+
+The total hides the same gaps as before. Those gaps set the order for what comes next, by where an
+untested change would reach users:
+
+| Order | Module | Covered | Missed lines |
+|---|---|---:|---:|
+| 1. Job path | `api/background_tasks.py` | 57% | 99 |
+| | `worker/job_processor.py` | 68% | 50 |
+| | `storage/sqlite_backend.py` | 67% | 112 |
+| | `storage/file_backend.py` | 61% | 70 |
+| | `batch/batch_orchestrator.py` | 66% | 72 |
+| | `database/migrations.py` | 55% | 93 |
+| 2. CLI | `cli.py` | 48% | 699 |
+| 3. Pipelines | `scene_detection/scene_pipeline.py` | 35% | 118 |
+| | `face_analysis/openface3_pipeline.py` | 59% | 137 |
+| | `face_analysis/face_pipeline.py` | 67% | 75 |
+| | `person_tracking/person_pipeline.py` | 70% | 58 |
+| | `audio_processing/ffmpeg_utils.py` | 6% | 102 |
+
+1. **The job path to 80% each.** Most of what's missed is error handling: a job's failure written
+   back, a worker that dies mid-job, a migration from an older database. Test these against the
+   real SQLite database in a temporary folder, not mocks of it.
+2. **`cli.py` to 70%.** The CLI's parity with the viewer is checked (`tests/release/`). What's
+   missed is the older commands (`job`, `batch`, `config`, `setup-db`). Typer's `CliRunner` covers
+   them cheaply. Drop any command that nobody would miss instead of testing it.
+3. **The pipelines, through fake models.** The real-model baseline
+   (`tests/integration/test_output_baseline.py`) checks what the pipelines output, but CI doesn't
+   run it. What's missed there is mostly the model-loading and per-frame code behind the
+   `real_models` marker. Fakes at the model's call boundary would reach it.
+
+Each step raises the gate to the new measured floor.
+
 ## Appendix: per-file inventory (before this pass)
 
 Time is the sum of each file's test durations in the baseline run. "Flagged" counts the scan's
