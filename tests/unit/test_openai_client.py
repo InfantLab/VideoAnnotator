@@ -256,3 +256,17 @@ class TestVideo:
     def test_the_probe_says_no_for_servers_without_video(self, flavour):
         server = FakeOpenAIServer(flavour, reject_video=True)
         assert _client(server).probe_video(server.model) == (False, False)
+
+
+def test_nothing_answering_is_unreachable_but_an_error_reply_is_not():
+    def refused(request):
+        raise httpx.ConnectError("refused", request=request)
+
+    client = OpenAICompatibleVLMClient(BASE, 30, transport=httpx.MockTransport(refused))
+    assert _chat(client).unreachable is True
+
+    broken = OpenAICompatibleVLMClient(
+        BASE, 30, transport=httpx.MockTransport(lambda r: httpx.Response(500, text="x"))
+    )
+    result = _chat(broken)
+    assert result.error and result.unreachable is False

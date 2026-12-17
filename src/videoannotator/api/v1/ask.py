@@ -76,6 +76,9 @@ router = APIRouter()
 
 VLM_REQUIRES_EXTRAS = ["llm"]
 DEFAULT_TRY_COUNT = 10
+# Someone is waiting on a try or a preview: one attempt, no backoff. A run's
+# retries (3, from 10 s apart) would keep them 30 s per moment on a stopped server.
+INTERACTIVE_RETRIES: dict[str, int] = {"max_retries": 1, "retry_backoff_sec": 0}
 _SLACK = 1e-3
 
 BackendName = Literal["ollama", "openai_compatible"]
@@ -528,8 +531,10 @@ def _answer_try(
                                     think=think,
                                     keep_alive=defaults["keep_alive"],
                                     options=defaults["options"],
-                                    max_retries=defaults["max_retries"],
-                                    retry_backoff_sec=defaults["retry_backoff_sec"],
+                                    max_retries=INTERACTIVE_RETRIES["max_retries"],
+                                    retry_backoff_sec=INTERACTIVE_RETRIES[
+                                        "retry_backoff_sec"
+                                    ],
                                     **call,
                                 )
                         except KeyRefusedError:
@@ -551,6 +556,11 @@ def _answer_try(
                                 note_structured_output(
                                     backend, base_url, result.structured_output
                                 )
+                        if result.unreachable:
+                            # The rest would fail the same way.
+                            ask_history.add_answer(db, entry_id, answer)
+                            status = "failed"
+                            break
                     ask_history.add_answer(db, entry_id, answer)
             finally:
                 cap.release()

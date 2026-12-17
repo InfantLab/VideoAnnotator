@@ -285,6 +285,7 @@ class OpenAICompatibleVLMClient:
         body = self._body(model, prompt, images, options, schema, video, video_fps)
         url = f"{self.base_url}/chat/completions"
         last_error = "unknown error"
+        unreachable = False
         dt = 0.0
         for attempt in range(1, max(1, max_retries) + 1):
             t0 = time.time()
@@ -299,7 +300,9 @@ class OpenAICompatibleVLMClient:
                 last_error = self._scrub(
                     f"can't reach the model server ({type(exc).__name__})"
                 )
+                unreachable = isinstance(exc, httpx.ConnectError)
             else:
+                unreachable = False
                 dt = time.time() - t0
                 status = response.status_code
                 if status in (401, 403):
@@ -318,7 +321,7 @@ class OpenAICompatibleVLMClient:
                     return _failed(last_error, dt)
             if attempt < max_retries:
                 time.sleep(retry_backoff_sec * (2 ** (attempt - 1)))
-        return _failed(last_error, dt)
+        return _failed(last_error, dt, unreachable=unreachable)
 
     def _parse(self, response: httpx.Response, dt: float) -> VLMCallResult:
         try:
@@ -357,7 +360,7 @@ def _grey_jpeg() -> bytes:
     return buf.tobytes()
 
 
-def _failed(error: str, dt: float) -> VLMCallResult:
+def _failed(error: str, dt: float, unreachable: bool = False) -> VLMCallResult:
     return VLMCallResult(
         raw_text="",
         thinking="",
@@ -367,4 +370,5 @@ def _failed(error: str, dt: float) -> VLMCallResult:
         resp_tokens=0,
         tokens_per_sec=None,
         error=error,
+        unreachable=unreachable,
     )

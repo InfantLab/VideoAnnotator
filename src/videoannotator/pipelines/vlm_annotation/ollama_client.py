@@ -52,6 +52,8 @@ class VLMCallResult:
     system_fingerprint: str | None = None
     # Shaped calls: "enforced" when the server took the schema, else "prompt_only".
     structured_output: str | None = None
+    # Nothing answered at the address: a server that isn't running.
+    unreachable: bool = False
 
 
 class OllamaVLMClient:
@@ -175,6 +177,7 @@ class OllamaVLMClient:
                     resp_tokens=0,
                     tokens_per_sec=0.0,
                     error=str(exc),
+                    unreachable=isinstance(exc, ConnectionError),
                 )
             else:
                 dt = time.time() - t0

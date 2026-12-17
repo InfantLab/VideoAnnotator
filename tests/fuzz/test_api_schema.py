@@ -95,7 +95,7 @@ def fuzz_server(tmp_path_factory):
         # Nothing listens here: model routes get a quick "unreachable".
         mp.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:9")
         mp.setattr(ingest_module, "INGEST_ROOTS", str(shared))
-        # Model calls retry with backoff (about 30 s against a stopped server).
+        # A run's model calls retry with backoff; no request here should wait on it.
         mp.setattr(ollama_client.time, "sleep", lambda _s: None)
         reset_storage_backend()
         app.dependency_overrides[validate_api_key] = lambda: ADMIN

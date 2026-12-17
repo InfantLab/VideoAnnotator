@@ -141,8 +141,14 @@ Found and fixed, each with a regression test that fails without the fix:
 | A project with such a path saved in it | every Videos request a 500 | refused when saved (422); one already stored reads as a missing video | `test_datasets_project_fields.py` |
 | `GET /health?detailed=true` before the first job | 503 "unhealthy": the jobs folder isn't made until the first job | ok, measured on the disk it will be on | `test_health.py` |
 
-Noted, not changed: `POST /vlm/preview` against a stopped Ollama takes about 30 s to say so,
-because previews use a run's retries and backoff (3 tries). The fuzz test skips the waits.
+`POST /vlm/preview` against a stopped Ollama took about 30 s to say so, and an Ask AI try
+about 30 s per moment, because both used a run's retries and backoff (3 tries, from 10 s apart).
+Fixed 2026-12-17: previews and tries make one attempt (`INTERACTIVE_RETRIES`); runs keep their
+retries, which help when a model server restarts mid-run. A try whose model server stops
+answering partway ends there (`VLMCallResult.unreachable`, from a refused connection), rather
+than failing each remaining moment. Tests: `test_preview_against_a_stopped_server_fails_at_once`,
+`test_a_try_makes_one_attempt_per_moment`, `test_a_try_stops_when_the_model_server_goes_away`,
+`test_nothing_answering_is_unreachable_but_an_error_reply_is_not`.
 
 ### Independent test (T034)
 

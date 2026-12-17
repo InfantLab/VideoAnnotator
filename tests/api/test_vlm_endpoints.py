@@ -115,6 +115,24 @@ class TestVlmPreview:
         assert body["reasoning"] == "the hand is touching"
         assert body["total_time"] == 1.2
 
+    def test_preview_against_a_stopped_server_fails_at_once(self):
+        """One attempt, no backoff: a run's retries kept a preview waiting
+        about 30 s to say Ollama wasn't running. Nothing listens on port 9."""
+        import time
+
+        start = time.monotonic()
+        resp = client.post(
+            "/api/v1/vlm/preview",
+            files={"image": ("frame.jpg", io.BytesIO(b"fake jpeg"), "image/jpeg")},
+            data={
+                "prompt": "Is there touch?",
+                "model": "qwen3.5:9b",
+                "base_url": "http://127.0.0.1:9",
+            },
+        )
+        assert resp.status_code == 502, resp.text
+        assert time.monotonic() - start < 5
+
     def test_preview_creates_no_job_or_annotation_record(self):
         """US1 acceptance scenario 1 / SC-001: zero side effects."""
         fake_result = VLMCallResult(

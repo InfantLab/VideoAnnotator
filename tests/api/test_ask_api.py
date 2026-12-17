@@ -36,7 +36,9 @@ class FakeModelServer:
     reachable = True
     answer = "TOUCH"
     error: str | None = None
+    unreachable = False
     calls: ClassVar[list[dict[str, Any]]] = []
+    retries: ClassVar[list[int | None]] = []
     hold: threading.Event | None = None
 
     def __init__(self, base_url: str, timeout: int):
@@ -49,8 +51,13 @@ class FakeModelServer:
 
     def chat(self, *, model, prompt, images, **kwargs):
         FakeModelServer.calls.append({"model": model, "images": len(images)})
+        FakeModelServer.retries.append(kwargs.get("max_retries"))
         if FakeModelServer.hold is not None:
             FakeModelServer.hold.wait(10)
+        if FakeModelServer.unreachable:
+            return VLMCallResult(
+                "", "", 0.0, 0.0, 0, 0, 0.0, "Failed to connect", unreachable=True
+            )
         if FakeModelServer.error:
             return VLMCallResult("", "", 0.5, 0.0, 0, 0, 0.0, FakeModelServer.error)
         return VLMCallResult(FakeModelServer.answer, "", 1.25, 0.1, 10, 1, 1.0)
@@ -70,7 +77,9 @@ def fake_model(monkeypatch):
     FakeModelServer.reachable = True
     FakeModelServer.answer = "TOUCH"
     FakeModelServer.error = None
+    FakeModelServer.unreachable = False
     FakeModelServer.calls = []
+    FakeModelServer.retries = []
     FakeModelServer.hold = None
     monkeypatch.setattr(ask, "OllamaVLMClient", FakeModelServer)
     yield FakeModelServer
@@ -144,6 +153,23 @@ class TestTries:
         assert answer["status"] == "error"
         assert answer["label"] is None
         assert answer["error"] == "model crashed"
+
+    def test_a_try_makes_one_attempt_per_moment(self, video, fake_model):
+        """Someone is waiting: no retries with backoff (a run keeps them)."""
+        done = _until_done(_try(video, count=3).json()["id"])
+        assert fake_model.retries == [1] * len(done["answers"])
+        assert len(done["answers"]) > 1
+
+    def test_a_try_stops_when_the_model_server_goes_away(self, video, fake_model):
+        """The other moments would fail the same way, one by one."""
+        fake_model.unreachable = True
+        done = _until_done(_try(video, count=5).json()["id"])
+        assert done["status"] == "failed"
+        [answer] = done["answers"]
+        assert answer["status"] == "error"
+        assert answer["error"] == "Failed to connect"
+        assert answer["t"] == done["moments"][0]
+        assert len(fake_model.calls) == 1
 
     def test_an_unreadable_frame_is_skipped(self, video, monkeypatch):
         monkeypatch.setattr(ask.vlm_frames, "read_sample", lambda *a, **k: [])

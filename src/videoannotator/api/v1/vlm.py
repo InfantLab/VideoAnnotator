@@ -316,6 +316,8 @@ def _answer_preview(
     shape: list[shapes.Field] | None = None,
     api_key: str | None = None,
 ) -> VlmPreviewResponse:
+    from .ask import INTERACTIVE_RETRIES
+
     images: list[bytes]
     frame_numbers: list[int | None]
     fps = 0.0
@@ -346,8 +348,8 @@ def _answer_preview(
             think=think,
             keep_alive=default_config["keep_alive"],
             options=default_config["options"],
-            max_retries=default_config["max_retries"],
-            retry_backoff_sec=default_config["retry_backoff_sec"],
+            max_retries=INTERACTIVE_RETRIES["max_retries"],
+            retry_backoff_sec=INTERACTIVE_RETRIES["retry_backoff_sec"],
             **extra,
         )
     except KeyRefusedError as e:
