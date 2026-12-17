@@ -34,6 +34,9 @@ def _prepare(data: Path) -> dict[str, Path]:
     # The server reads a .env found from the working directory up; the
     # repository's own .env names the developer's database and storage.
     os.chdir(data)
+    # A real Hugging Face token makes the readiness check call huggingface.co.
+    for name in ("HUGGINGFACE_TOKEN", "HF_AUTH_TOKEN", "HF_TOKEN"):
+        os.environ.pop(name, None)
     os.environ.update(
         {
             "AUTH_REQUIRED": "false",

@@ -15,7 +15,9 @@ from typer.main import get_command
 from videoannotator.cli import app as cli_app
 
 ROOT = Path(__file__).resolve().parents[2]
-ENTRIES = yaml.safe_load((Path(__file__).parent / "cli_parity.yaml").read_text())
+ENTRIES = yaml.safe_load(
+    (Path(__file__).parent / "cli_parity.yaml").read_text(encoding="utf-8")
+)
 CLIENT = ROOT / "viewer" / "src" / "api" / "client.ts"
 
 
@@ -27,7 +29,7 @@ def _path(route: str) -> str:
 
 def _client_paths() -> set[str]:
     """Every API path the viewer's client calls, `${...}` as {}."""
-    source = CLIENT.read_text()
+    source = CLIENT.read_text(encoding="utf-8")
 
     def norm(path: str) -> str:
         path = re.sub(r"\$\{[^}]*\?[^}]*\}", "", path)  # ${x ? '?a=b' : ''}
