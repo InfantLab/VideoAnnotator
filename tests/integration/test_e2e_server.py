@@ -94,4 +94,7 @@ def test_the_journey_server(server):
 
     proc.send_signal(signal.SIGTERM)
     proc.wait(30)
-    assert not data.exists()
+    # On Windows SIGTERM is TerminateProcess: nothing runs to clean up. The
+    # journeys run on Linux.
+    if sys.platform != "win32":
+        assert not data.exists()
