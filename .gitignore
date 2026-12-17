@@ -263,3 +263,4 @@ temp/
 
 # Local Claude Code settings
 .claude/settings.json
+mutants/

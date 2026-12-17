@@ -160,3 +160,29 @@ curl -X POST -H 'Authorization: [Filtered]' -H 'Content-Type: application/json' 
 ```
 
 Restored. API, release and index tests: 635 passed.
+
+## Step 5: the two survivors, and the coverage floor (US5, 2026-12-17)
+
+mutmut 3.10 (a dev dependency now; `[tool.mutmut]` in `pyproject.toml`).
+
+**(1) A model's weights recorded without their sha256.** `mutmut run` on `provenance.py` with
+`tests/unit/test_provenance.py`, `tests/unit/batch/test_job_provenance.py` and
+`tests/unit/pipelines/test_vlm_provenance.py`: 315 mutants, 163 caught, 67 survived, 83 in code
+those tests never reach (`hub_ref`, `clip_ref`). All 19 mutants of `weights_ref` (lines 60–64)
+survived, among them `ModelRef(name, source, None, "sha256")`, the weights recorded with no hash,
+and `revision_kind` changed or dropped: nothing checked what `weights_ref` returns.
+`test_a_models_weights_are_recorded_with_their_sha256` and
+`test_weights_that_cant_be_found_are_recorded_as_unknown`: **all 19 caught** on a second run.
+
+**(2) Ask AI's answer table.** `mutmut run` on `api/v1/ask.py`, mutating `_answer_from_annotation`
+and `run_answers`, with `tests/api/test_ask_api.py` and `tests/integration/test_ask_run_stop.py`:
+77 survivors, among them every run answer marked an error (`... or True`), every label blanked
+(`label=None`), the error's reason dropped, and the frame numbers, reasoning and timing passed
+through unchecked. `test_a_runs_answers_keep_skipped_samples_and_model_errors_apart` (an answer
+at 0 s, a model error, a skipped sample): 37 survive, none of them those. What's left:
+
+- `fields`, `fit`, `fit_problem` and `clip_*` passed through: checked by the shapes and clips tests
+  (`test_ask_shapes_api.py`, `test_ask_clips_api.py`), outside this selection.
+- Working out `status` from the label when an annotation has none: the pipeline has written
+  `status` since 2026-10-19 (d2530b9), so only VLM results from before then reach it. A candidate
+  for the harmless list (step 7).

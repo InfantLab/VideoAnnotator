@@ -74,6 +74,37 @@ def test_weights_hash_is_cached(tmp_path, monkeypatch):
     assert weights_ref("w", "file", tmp_path / "missing.pt").revision_note
 
 
+def test_a_models_weights_are_recorded_with_their_sha256(tmp_path):
+    """Which weights exactly (spec 017): a run records the file's hash, so a
+    result can be traced to the weights that made it (spec 032 FR-022)."""
+    import hashlib
+
+    weights = tmp_path / "yolo11n.pt"
+    weights.write_bytes(b"the weights")
+
+    ref = weights_ref("yolo11n", "ultralytics", weights)
+
+    assert ref.to_dict() == {
+        "name": "yolo11n",
+        "source": "ultralytics",
+        "revision": hashlib.sha256(b"the weights").hexdigest(),
+        "revision_kind": "sha256",
+    }
+
+
+def test_weights_that_cant_be_found_are_recorded_as_unknown(tmp_path):
+    for missing in (None, tmp_path / "missing.pt"):
+        ref = weights_ref("yolo11n", "ultralytics", missing)
+
+        assert ref.to_dict() == {
+            "name": "yolo11n",
+            "source": "ultralytics",
+            "revision": None,
+            "revision_kind": "unknown",
+            "revision_note": "weights file not found",
+        }
+
+
 def test_json_round_trip_and_restamp(tmp_path):
     path = tmp_path / "clip_person_tracking.json"
     path.write_text(json.dumps({"images": [], "annotations": [{"id": 1}]}))

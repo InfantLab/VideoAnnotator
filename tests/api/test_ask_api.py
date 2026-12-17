@@ -711,3 +711,75 @@ def test_a_stopped_run_reads_as_running_until_its_last_answer_is_written(video):
     progress.update(finished=True, stopped_early=True)
     path.write_text(json.dumps({"annotations": [], "vlm_progress": progress}))
     assert client.get(url).json()["status"] == "stopped"
+
+
+def test_a_runs_answers_keep_skipped_samples_and_model_errors_apart(video):
+    """The answer table (spec 032 FR-022): a skipped sample isn't an answer,
+    and a model error is an error with its reason, never a label."""
+    import json
+
+    from videoannotator.api.database import get_storage_backend
+    from videoannotator.batch.result_files import job_folder
+
+    run = _run(video).json()
+    job = get_storage_backend().load_job_metadata(run["job_id"])
+    folder = job_folder(job)
+    folder.mkdir(parents=True, exist_ok=True)
+    burst = {
+        "frame_number": 10,
+        "context_frame_numbers": [9, 10, 11],
+        "frame_times": [0.9, 1.0, 1.1],
+        "reasoning": "a hand on the arm",
+        "raw_response": "TOUCH",
+        "total_time": 1.5,
+    }
+    single = {"frame_number": 20, "frame_times": [2.0]}
+    (folder / "p01_t1_vlm_annotation.json").write_text(
+        json.dumps(
+            {
+                "annotations": [
+                    burst
+                    | {"timestamp_sec": 0.0, "status": "answered", "label": "TOUCH"},
+                    single
+                    | {
+                        "timestamp_sec": 2.0,
+                        "status": "error",
+                        "label": "ERROR: model crashed",
+                    },
+                ],
+                "vlm_progress": {"planned": 3, "done": 3, "finished": True},
+                "vlm_skipped": [{"t": 3.0, "reason": "No readable frame"}],
+            }
+        )
+    )
+
+    body = client.get(f"/api/v1/ask/runs/{run['job_id']}/answers").json()
+
+    answered, failed = body["answers"]
+    assert (
+        answered["t"],
+        answered["status"],
+        answered["label"],
+        answered["error"],
+    ) == (
+        0.0,
+        "answered",
+        "TOUCH",
+        None,
+    )
+    assert (failed["t"], failed["status"], failed["label"], failed["error"]) == (
+        2.0,
+        "error",
+        None,
+        "model crashed",
+    )
+    assert answered["frame_numbers"] == [9, 10, 11]
+    assert answered["frame_times"] == [0.9, 1.0, 1.1]
+    assert (answered["reasoning"], answered["raw_response"]) == (
+        "a hand on the arm",
+        "TOUCH",
+    )
+    assert answered["total_time"] == 1.5
+    assert failed["frame_numbers"] == [20]
+    assert body["skipped"] == [{"t": 3.0, "reason": "No readable frame"}]
+    assert (body["planned"], body["done"]) == (3, 3)
