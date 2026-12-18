@@ -108,7 +108,8 @@ Built as spec 033 (2026-10-24); the walk-through with real servers is still to d
       (Whisper loops, Parakeet drops it, Qwen3-ASR hears "Ah! Ah!"), and listening where they
       disagree. Written 2026-11-26 ([`tutorial_babyjokes.md`](../usage/tutorial_babyjokes.md),
       with [`examples/babyjokes/`](../../examples/babyjokes/)); chapter 9's three speech models
-      added 2026-12-10. Still to do: a run-through by someone new to it.
+      added 2026-12-10. Rewritten 2026-12-18 around what VideoAnnotator does (12 chapters: demo, projects,
+      pipelines, runs, Ask AI, run again, exports, analysis, CLI). Still to do: a run-through by someone new to it.
 - [x] **Which pipeline for which question**, in the field's terms: caregiver speech, infant
       vocalisations, movement, faces, joint attention, touch. Written 2026-12-10:
       [`which_pipeline.md`](../usage/which_pipeline.md).
