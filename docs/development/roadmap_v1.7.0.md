@@ -16,7 +16,7 @@ without help, and a researcher new to AI video analysis can ask questions of a v
 systematic answers without help.
 **Target Release**: week of 2026-11-23. The pilot follows the public release (Caspar,
 2026-11-23): its feedback sets v1.7.x, it is not a gate on v1.7.0.
-**Current Status**: In development on `1.7-dev` (from 2026-10-18). Phase 1: viewer design done
+**Current Status**: **Released 2026-12-18** (tag `v1.7.0`). Developed on `1.7-dev` from 2026-10-18. Phase 1: viewer design done
 (spec 023); specs 027–029 built 2026-10-19 to 2026-10-21, each with a walk-through or check by a
 person still to do (see Phase 1); movement metrics moved to a v1.7.x point release (2026-12-10). Phase 2 (connectors) built
 2026-10-24 (spec 033), checked against fake servers built from the servers' docs; walk-through with
@@ -235,7 +235,9 @@ seam, API fuzzing, mutation reports, and the coverage gate.
 
 ### Launch
 
-- [ ] Tag `v1.7.0`, GitHub release, Zenodo DOI, `CITATION.cff` updated.
+- [x] Tag `v1.7.0`, GitHub release, Zenodo DOI, `CITATION.cff` updated. Released 2026-12-18 (PR #14 →
+      `58f88e5`; Zenodo 10.5281/zenodo.25384839; image `ghcr.io/infantlab/videoannotator:1.7.0`).
+      PyPI refused the name `videoannotator` as too similar to `video-annotator`: still to settle.
 - [ ] Announce: mailing lists, webinar, conference tutorial.
 
 ---
