@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-TABLE_FORMAT_VERSION = 1
+TABLE_FORMAT_VERSION = 2
 NOT_RECORDED = "not recorded"
 
 COLUMNS = (
@@ -40,6 +40,8 @@ COLUMNS = (
     "model",
     "videoannotator_version",
     "file",
+    # Version 2 (spec 028): who wrote a researcher's note; empty on pipeline rows.
+    "author",
 )
 
 
@@ -92,6 +94,7 @@ class Row:
     model: str
     videoannotator_version: str
     file: str
+    author: str = ""
 
     def values(self) -> tuple[Any, ...]:
         return tuple(getattr(self, c) for c in COLUMNS)
@@ -168,6 +171,12 @@ def _box(annotation: dict[str, Any]) -> tuple[float, float, float, float] | None
     return None
 
 
+def _linked_person(a: dict[str, Any]) -> str:
+    """The person track a face was linked to; "unknown" means none."""
+    person = a.get("person_id")
+    return str(person) if person and person != "unknown" else ""
+
+
 def read_person(path: Path) -> FileContents:
     annotations, images = _load_coco(path)
     events = []
@@ -229,11 +238,13 @@ def read_deepface(path: Path) -> FileContents:
                     confidence=_number(a.get("gender_confidence")),
                 )
             )
-        # face_id is the face's index within its frame, not a track over time.
+        # face_id is the face's index within its frame, not a track over time;
+        # the person it's linked to is.
         events.append(
             Event(
                 start=_time(a, image, "timestamp"),
                 frame=_frame(a, image),
+                track=_linked_person(a),
                 box=_box(a),
                 measures=measures,
             )
@@ -256,7 +267,7 @@ def read_openface3(path: Path) -> FileContents:
             for name, unit in units.items():
                 if isinstance(unit, dict):
                     measures.append(
-                        Measure("action_unit", name, _number(unit.get("intensity")))
+                        Measure("action_unit", name, _number(unit.get("score")))
                     )
             for name, unit in units.items():
                 if isinstance(unit, dict) and unit.get("presence") is not None:
@@ -270,7 +281,7 @@ def read_openface3(path: Path) -> FileContents:
 
         for measure, components in (
             ("head_pose", ("pitch", "yaw", "roll")),
-            ("gaze", ("direction_x", "direction_y", "direction_z")),
+            ("gaze", ("yaw", "pitch", "direction_x", "direction_y", "direction_z")),
         ):
             part = features.get(measure)
             if isinstance(part, dict):
@@ -297,7 +308,7 @@ def read_openface3(path: Path) -> FileContents:
                 if _number(emotion.get(key)) is not None:
                     measures.append(Measure(key, value=_number(emotion[key])))
 
-        track = features.get("track_id")
+        track = _linked_person(a) or features.get("track_id")
         events.append(
             Event(
                 start=start if start is not None else _time(a, image, "timestamp"),
@@ -335,6 +346,23 @@ def read_scene(path: Path) -> FileContents:
     return FileContents(events)
 
 
+def _vlm_field_measures(a: dict[str, Any]) -> list[Measure]:
+    """A shaped answer's fields, one measure each (spec 033 R10): numbers in
+    `value`, everything else in `label`; then whether it fit the shape."""
+    if a.get("fit") is None:
+        return []
+    out = []
+    for name, value in (a.get("fields") or {}).items():
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            out.append(Measure(f"vlm.{name}", value=value))
+        else:
+            out.append(Measure(f"vlm.{name}", label=_text(value)))
+    out.append(Measure("vlm_fit", label="yes" if a["fit"] else "no"))
+    if not a["fit"] and a.get("fit_problem"):
+        out.append(Measure("vlm_fit_problem", label=_text(a["fit_problem"])))
+    return out
+
+
 def read_vlm(path: Path) -> FileContents:
     annotations, images = _load_coco(path)
     events = []
@@ -346,6 +374,7 @@ def read_vlm(path: Path) -> FileContents:
         reasoning = _text(a.get("reasoning"))
         if reasoning is not None and reasoning != label:
             measures.append(Measure("vlm_reasoning", label=reasoning))
+        measures += _vlm_field_measures(a)
         events.append(
             Event(
                 start=_time(a, image, "timestamp_sec", "timestamp"),

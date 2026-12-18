@@ -369,6 +369,16 @@ _KEY_OPTION = typer.Option(
     help="API key (or set VIDEOANNOTATOR_API_KEY); not needed with auth off",
 )
 
+_AS_JSON = typer.Option(
+    False, "--json", help="Print the server's answer as JSON, for scripts"
+)
+
+
+def _print_json(data: Any) -> None:
+    import json
+
+    typer.echo(json.dumps(data, indent=2, default=str))
+
 
 def _auth_headers(api_key: str | None) -> dict[str, str]:
     return {"Authorization": f"Bearer {api_key}"} if api_key else {}
@@ -387,13 +397,15 @@ def submit_job(
     config: Path | None = typer.Option(None, help="Path to configuration file"),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """Submit a video processing job to the API server."""
     import json
 
     import requests
 
-    typer.echo(f"[SUBMIT] Submitting job for video: {video}")
+    if not as_json:
+        typer.echo(f"[SUBMIT] Submitting job for video: {video}")
 
     if not video.exists():
         typer.echo(f"[ERROR] Video file not found: {video}", err=True)
@@ -410,8 +422,22 @@ def submit_job(
 
             if config and config.exists():
                 with open(config) as f:
-                    config_data = json.load(f)
-                    data["config"] = json.dumps(config_data)
+                    if config.suffix.lower() in (".yaml", ".yml"):
+                        import yaml
+
+                        config_data = yaml.safe_load(f) or {}
+                    else:
+                        config_data = json.load(f)
+                from .pipelines.vlm_annotation.vlm_pipeline import (
+                    KEY_IN_CONFIG_MESSAGE,
+                    _secret_keys,
+                )
+
+                # Spec 033 FR-017: a key never leaves this machine in a config.
+                if _secret_keys(config_data):
+                    typer.echo(KEY_IN_CONFIG_MESSAGE, err=True)
+                    raise typer.Exit(code=1)
+                data["config"] = json.dumps(config_data)
 
             # Submit job
             response = requests.post(
@@ -422,7 +448,9 @@ def submit_job(
                 timeout=30,
             )
 
-        if response.status_code == 201:
+        if response.status_code == 201 and as_json:
+            _print_json(response.json())
+        elif response.status_code == 201:
             job_data = response.json()
             typer.echo("[OK] Job submitted successfully!")
             typer.echo(f"Job ID: {job_data['id']}")
@@ -455,6 +483,8 @@ def submit_job(
             typer.echo(f"Response: {response.text}")
             raise typer.Exit(code=1)
 
+    except typer.Exit:
+        raise
     except requests.RequestException as e:
         typer.echo(f"[ERROR] Failed to connect to API server: {e}", err=True)
         typer.echo("[INFO] Make sure server is running: videoannotator server")
@@ -521,18 +551,22 @@ def job_status(
     job_id: str = typer.Argument(..., help="Job ID to check status for"),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """Check the status of a processing job."""
     import requests
 
-    typer.echo(f"[STATUS] Checking status for job: {job_id}")
+    if not as_json:
+        typer.echo(f"[STATUS] Checking status for job: {job_id}")
 
     try:
         response = requests.get(
             f"{server}/api/v1/jobs/{job_id}", headers=_auth_headers(api_key), timeout=10
         )
 
-        if response.status_code == 200:
+        if response.status_code == 200 and as_json:
+            _print_json(response.json())
+        elif response.status_code == 200:
             job_data = response.json()
             typer.echo(f"[OK] Job Status: {job_data['status']}")
             typer.echo(f"Created: {job_data.get('created_at', 'Unknown')}")
@@ -563,11 +597,13 @@ def job_results(
     download: str | None = typer.Option(
         None, help="Pipeline name to download results for"
     ),
+    as_json: bool = _AS_JSON,
 ):
     """Get detailed results for a completed job."""
     import requests
 
-    typer.echo(f"[RESULTS] Getting results for job: {job_id}")
+    if not as_json:
+        typer.echo(f"[RESULTS] Getting results for job: {job_id}")
 
     try:
         response = requests.get(
@@ -576,7 +612,9 @@ def job_results(
             timeout=10,
         )
 
-        if response.status_code == 200:
+        if response.status_code == 200 and as_json:
+            _print_json(response.json())
+        elif response.status_code == 200:
             results = response.json()
             typer.echo(f"[OK] Job Status: {results['status']}")
             typer.echo(f"Output Directory: {results.get('output_dir', 'N/A')}")
@@ -623,11 +661,13 @@ def list_jobs(
     ),
     page: int = typer.Option(1, help="Page number"),
     per_page: int = typer.Option(10, help="Jobs per page"),
+    as_json: bool = _AS_JSON,
 ):
     """List processing jobs."""
     import requests
 
-    typer.echo("[LIST] Getting job list...")
+    if not as_json:
+        typer.echo("[LIST] Getting job list...")
 
     try:
         params: dict[str, int | str] = {"page": page, "per_page": per_page}
@@ -641,7 +681,9 @@ def list_jobs(
             timeout=10,
         )
 
-        if response.status_code == 200:
+        if response.status_code == 200 and as_json:
+            _print_json(response.json())
+        elif response.status_code == 200:
             data = response.json()
             jobs = data["jobs"]
             total: int = data["total"]
@@ -684,6 +726,7 @@ def rerun_job(
     ),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """Run a finished job again as a new job linked to it; the original is kept."""
     import yaml
@@ -702,6 +745,9 @@ def rerun_job(
     job = _api_request(
         "POST", f"{server}/api/v1/jobs/{job_id}/rerun", api_key, json=body
     )
+    if as_json:
+        _print_json(job)
+        return
     typer.echo(f"[OK] Job {job['id']} runs {job_id} again ({job['status']})")
     typer.echo(f"[INFO] Track it with: videoannotator job status {job['id']}")
 
@@ -743,9 +789,16 @@ def _api_request(method: str, url: str, api_key: str | None, **kwargs: Any) -> A
 
 
 @dataset_app.command("list")
-def dataset_list(server: str = _SERVER_OPTION, api_key: str | None = _KEY_OPTION):
+def dataset_list(
+    server: str = _SERVER_OPTION,
+    api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
+):
     """List the server's saved datasets."""
     body = _api_request("GET", f"{server}/api/v1/datasets/", api_key)
+    if as_json:
+        _print_json(body)
+        return
     if not body["datasets"]:
         typer.echo("No saved datasets.")
     for d in body["datasets"]:
@@ -852,10 +905,14 @@ def prompts_list(
     model: str | None = typer.Option(None, help="Only prompts run with this model"),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """List prompts, starred first, then most recently used."""
     params = {k: v for k, v in {"q": search, "model": model}.items() if v}
     body = _api_request("GET", f"{server}/api/v1/prompts/", api_key, params=params)
+    if as_json:
+        _print_json(body)
+        return
     if not body["prompts"]:
         typer.echo("No prompts yet: they are added when a VLM job or preview runs.")
     for p in body["prompts"]:
@@ -872,9 +929,13 @@ def prompts_show(
     sha: str = typer.Argument(..., help="Hash, or its first characters"),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """Show a prompt's full text, models and jobs."""
     p = _api_request("GET", f"{server}/api/v1/prompts/{sha}", api_key)
+    if as_json:
+        _print_json(p)
+        return
     typer.echo(f"{p['name'] or '(unnamed)'}  sha256 {p['sha256']}")
     typer.echo(f"Models: {', '.join(p['models'])}")
     typer.echo(f"Jobs: {', '.join(p['job_ids']) or 'none'}")
@@ -916,6 +977,7 @@ def vlm_preview(
     burst: bool = typer.Option(False, help="Send a burst of frames around --at"),
     server: str = _SERVER_OPTION,
     api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
 ):
     """Ask a model about one moment of a video. The prompt is kept in the library."""
     data: dict[str, Any] = {
@@ -929,6 +991,9 @@ def vlm_preview(
     result = _api_request(
         "POST", f"{server}/api/v1/vlm/preview", api_key, data=data, timeout=300
     )
+    if as_json:
+        _print_json(result)
+        return
     typer.echo(f"Label: {result['label']}")
     typer.echo(f"Frames: {[f['frame_number'] for f in result.get('frames', [])]}")
     typer.echo(f"Time: {result['total_time']}s")
@@ -937,9 +1002,16 @@ def vlm_preview(
 
 
 @vlm_app.command("models")
-def vlm_models(server: str = _SERVER_OPTION, api_key: str | None = _KEY_OPTION):
+def vlm_models(
+    server: str = _SERVER_OPTION,
+    api_key: str | None = _KEY_OPTION,
+    as_json: bool = _AS_JSON,
+):
     """List the models the server's Ollama has."""
     body = _api_request("GET", f"{server}/api/v1/vlm/models", api_key)
+    if as_json:
+        _print_json(body)
+        return
     typer.echo(f"Ollama at {body['base_url']}:")
     for name in body["models"]:
         typer.echo(f"  {name}")
@@ -1024,6 +1096,36 @@ def _write_failed(path: Path, error: OSError) -> typer.Exit:
     return typer.Exit(code=1)
 
 
+def _export_notes_for() -> Any:
+    """Each video's researcher notes for an export (spec 028), from this
+    machine's database; an export of a copied folder may have none, and says so."""
+    from . import video_notes
+    from .database_location import database_path, database_url
+    from .exporters.table import NotesUnavailable, notes_path
+
+    def unavailable(_video: Any) -> list[Any]:
+        raise NotesUnavailable()
+
+    if database_url().startswith("sqlite") and not database_path().is_file():
+        return unavailable
+    try:
+        from sqlalchemy.exc import SQLAlchemyError
+
+        from .database.database import SessionLocal
+
+        db = SessionLocal()
+    except Exception:
+        return unavailable
+
+    def notes_for(video: Any) -> list[Any]:
+        try:
+            return video_notes.for_media_path(db, notes_path(video))
+        except SQLAlchemyError as e:
+            raise NotesUnavailable() from e
+
+    return notes_for
+
+
 @export_app.command("table")
 def export_table(
     folder: Path = _FOLDER_ARGUMENT,
@@ -1059,15 +1161,16 @@ def export_table(
         if format == "parquet":
             typer.echo("[ERROR] Parquet can't be written to stdout", err=True)
             raise typer.Exit(code=2)
-        summary = write_csv(results, sys.stdout)
+        summary = write_csv(results, sys.stdout, _export_notes_for())
         _report(summary, "stdout", as_json)
         return
     try:
+        notes_for = _export_notes_for()
         if format == "parquet":
-            summary = write_parquet(results, path)
+            summary = write_parquet(results, path, notes_for)
         else:
             with open(path, "w", encoding="utf-8", newline="") as out:
-                summary = write_csv(results, out)
+                summary = write_csv(results, out, notes_for)
     except OSError as e:
         raise _write_failed(path, e) from e
     _report(summary, str(path), as_json)
@@ -1096,7 +1199,7 @@ def export_elan(
         return (base / video.run if video.run else base) / file_name(video)
 
     try:
-        summary = write_videos(results, target)
+        summary = write_videos(results, target, _export_notes_for())
     except OSError as e:
         raise _write_failed(Path(e.filename or folder), e) from e
     if as_json:
@@ -1392,6 +1495,15 @@ def describe_pipeline(
     if meta.citations:
         typer.echo(f"  Cite       {', '.join(c.key for c in meta.citations)}")
         typer.echo("             (--json includes the BibTeX)")
+    card = meta.model_card
+    if card is not None:
+        typer.echo("")
+        typer.echo("Model card")
+        typer.echo(f"  Model      {card.model}")
+        typer.echo(f"  Trained on {card.trained_on}")
+        typer.echo(f"  Licence    {card.licence}")
+        for failure in card.known_failures:
+            typer.echo(f"  Fails      {failure}")
 
 
 def _require_api_key(api_key: str | None) -> str:
@@ -1555,6 +1667,7 @@ def install_status(
         envvar="VIDEOANNOTATOR_API_KEY",
         help="Admin API key (or set VIDEOANNOTATOR_API_KEY)",
     ),
+    as_json: bool = _AS_JSON,
 ):
     """Check the status of an extras-group install job started by 'pipelines install'."""
     import requests
@@ -1580,6 +1693,9 @@ def install_status(
         raise typer.Exit(code=1)
 
     job = resp.json()
+    if as_json:
+        _print_json(job)
+        return
     typer.echo(f"[OK] {job['extra_name']}: {job['status']}")
     if job.get("command_output"):
         typer.echo(job["command_output"])
@@ -1723,6 +1839,205 @@ def backup(
 
 settings_app = typer.Typer(help="Server settings kept on this machine.")
 app.add_typer(settings_app, name="settings")
+
+model_servers_app = typer.Typer(
+    help="Model servers Ask AI and VLM runs can use (Ollama, OpenAI-compatible)."
+)
+app.add_typer(model_servers_app, name="model-servers")
+
+# `model-servers check` exit codes, one per outcome (spec 033 contracts/api.md).
+CHECK_EXIT_CODES = {
+    "models": 0,
+    "unreachable": 2,
+    "wrong_kind": 3,
+    "no_models": 4,
+    "key_refused": 5,
+}
+
+
+def _model_servers_session():
+    from .database.database import SessionLocal, create_tables
+
+    create_tables()
+    return SessionLocal()
+
+
+def _model_server_failed(error: Exception) -> None:
+    typer.echo(str(error), err=True)
+    hint = getattr(error, "hint", None)
+    if hint:
+        typer.echo(hint, err=True)
+    raise typer.Exit(code=1)
+
+
+@model_servers_app.command("list")
+def model_servers_list(
+    as_json: bool = typer.Option(False, "--json", help="Print JSON."),
+):
+    """The servers this server knows, the default Ollama one first. Never a key."""
+    import json as json_module
+
+    from . import endpoint_policy, model_servers
+
+    with _model_servers_session() as db:
+        servers = []
+        for server in model_servers.list_servers(db):
+            state = endpoint_policy.endpoint_state(db, server["base_url"])
+            source = model_servers.key_source(server)
+            servers.append(
+                {
+                    **{k: server[k] for k in ("id", "name", "kind", "base_url")},
+                    "has_key": source is not None,
+                    "key_source": source,
+                    "api_key_env": server["api_key_env"],
+                    "endpoint_class": state["class"],
+                    "sendable": state["sendable"],
+                }
+            )
+        allowed, fixed = endpoint_policy.remote_allowed(db)
+    if as_json:
+        typer.echo(
+            json_module.dumps(
+                {
+                    "servers": servers,
+                    "remote": {"allowed": allowed, "fixed_by_environment": fixed},
+                },
+                indent=2,
+            )
+        )
+        return
+    for server in servers:
+        key = (
+            f"key from ${server['api_key_env']}"
+            if server["key_source"] == "env"
+            else "key set"
+            if server["has_key"]
+            else "no key"
+        )
+        typer.echo(
+            f"{server['name']}  {server['kind']}  {server['base_url']}  "
+            f"{server['endpoint_class']}  {key}"
+        )
+    typer.echo(f"Remote model servers: {'on' if allowed else 'off'}.")
+
+
+@model_servers_app.command("add")
+def model_servers_add(
+    name: str = typer.Argument(..., help="What to call it, e.g. lab-gpu"),
+    url: str = typer.Argument(..., help="Its address, e.g. http://10.0.4.12:8000/v1"),
+    kind: str = typer.Option(
+        "openai_compatible", "--kind", help="ollama or openai_compatible"
+    ),
+    key_env: str | None = typer.Option(
+        None, "--key-env", help="An environment variable holding its key"
+    ),
+    no_key: bool = typer.Option(False, "--no-key", help="It needs no key."),
+    as_json: bool = typer.Option(False, "--json", help="Print JSON."),
+):
+    """Add a model server. A key is never a flag: name an environment variable
+    with --key-env, or type it at the hidden prompt when run in a terminal."""
+    import sys
+
+    from . import model_servers
+
+    key = None
+    if not key_env and not no_key and sys.stdin.isatty():
+        key = (
+            typer.prompt(
+                "Key (press Enter for none; it isn't shown)",
+                default="",
+                hide_input=True,
+                show_default=False,
+            ).strip()
+            or None
+        )
+    with _model_servers_session() as db:
+        try:
+            server = model_servers.add(
+                db, name, kind, url, api_key=key, api_key_env=key_env
+            )
+        except model_servers.ModelServerError as e:
+            _model_server_failed(e)
+    if as_json:
+        _print_json(server)
+        return
+    typer.echo(f"Added {server['name']} ({server['kind']}) at {server['base_url']}.")
+
+
+@model_servers_app.command("check")
+def model_servers_check(
+    url: str = typer.Argument(..., help="The server's address"),
+    kind: str = typer.Option(
+        "openai_compatible", "--kind", help="ollama or openai_compatible"
+    ),
+    model: str | None = typer.Option(
+        None, "--model", help="Also ask whether this model takes video"
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print JSON."),
+):
+    """Reachable? The right kind? Any models? Does it take the key?
+
+    Exit codes: 0 reachable with models, 2 unreachable, 3 wrong kind, 4 no
+    models, 5 key refused.
+    """
+    import json as json_module
+
+    from . import endpoint_policy, model_servers
+    from .pipelines.vlm_annotation.clients import check_server
+
+    with _model_servers_session() as db:
+        try:
+            base_url = model_servers.check_base_url(url)
+        except model_servers.ModelServerError as e:
+            _model_server_failed(e)
+        key = model_servers.key_for(db, base_url)
+        state = endpoint_policy.endpoint_state(db, base_url)
+        result = check_server(kind, base_url, key, model if state["sendable"] else None)
+        if result["video"] is not None and model:
+            model_servers.record_capabilities(
+                db, base_url, video=(model, result["video"])
+            )
+    result["endpoint"] = {
+        k: state[k] for k in ("host", "class", "confirmed", "sendable")
+    }
+    if as_json:
+        typer.echo(json_module.dumps(result, indent=2))
+    else:
+        typer.echo(result["message"])
+        if result["hint"]:
+            typer.echo(result["hint"])
+        for listed in result["models"]:
+            typer.echo(f"  {listed}")
+        if result["video"] is not None:
+            typer.echo(
+                f"{model} {'takes' if result['video'] else 'does not take'} video."
+            )
+    raise typer.Exit(code=CHECK_EXIT_CODES[result["outcome"]])
+
+
+@model_servers_app.command("remove")
+def model_servers_remove(
+    name: str = typer.Argument(..., help="The server's name (or id)"),
+):
+    """Remove a model server and its stored key. Results that used it stay."""
+    from . import model_servers
+
+    with _model_servers_session() as db:
+        matches = [
+            s
+            for s in model_servers.list_servers(db)
+            if name in (s["name"], s["id"]) and s["removable"]
+        ]
+        if len(matches) != 1:
+            typer.echo(
+                f"No model server called {name!r}."
+                if not matches
+                else f"More than one server is called {name!r}: remove it by id.",
+                err=True,
+            )
+            raise typer.Exit(code=1)
+        model_servers.remove(db, matches[0]["id"])
+    typer.echo(f"Removed {matches[0]['name']}.")
 
 
 @settings_app.command("huggingface-token")
@@ -2087,12 +2402,6 @@ def storage_cleanup(
                 if len(result.errors) > 5:
                     typer.echo(f"  ... and {len(result.errors) - 5} more")
 
-        # Exit code based on result
-        if result.errors:
-            raise typer.Exit(1)
-        else:
-            raise typer.Exit(0)
-
     except Exception as e:
         if json_output:
             typer.echo(
@@ -2101,7 +2410,9 @@ def storage_cleanup(
             )
         else:
             typer.echo(f"[ERROR] Cleanup failed: {e}", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(1) from e
+
+    raise typer.Exit(1 if result.errors else 0)
 
 
 @app.command("validate-emotion")

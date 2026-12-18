@@ -77,6 +77,23 @@ def test_edited_settings_replace_the_originals():
     assert rerun["selected_pipelines"] == ["scene_detection"]
 
 
+def test_a_rerun_takes_the_name_it_is_given():
+    named = client.post(
+        f"/api/v1/jobs/{_finished_job(batch_id='b-n').job_id}/rerun",
+        json={"name": "Every 2 s"},
+    ).json()
+    assert named["batch_name"] == "Every 2 s"
+
+    unnamed = client.post(
+        f"/api/v1/jobs/{_finished_job(batch_id='b-u').job_id}/rerun"
+    ).json()
+    assert unnamed["batch_name"] == "Session 1"
+
+    batch = client.post("/api/v1/batches/b-n/rerun", json={"name": "Again"}).json()
+    new = get_storage_backend().load_job_metadata(batch["created"][0])
+    assert new.batch_name == "Again"
+
+
 def test_uploaded_video_survives_deleting_the_original():
     original = _finished_job()
     rerun = client.post(f"/api/v1/jobs/{original.job_id}/rerun").json()

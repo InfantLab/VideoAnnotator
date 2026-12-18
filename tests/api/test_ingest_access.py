@@ -1,5 +1,6 @@
 """`GET /api/v1/ingest/access`: what this caller may do with local videos (spec 022)."""
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -88,6 +89,9 @@ def test_no_video_folder_under_docker_says_how_to_set_one(ingest_root, monkeypat
     assert "VIDEOS_DIR" in body["reason"]
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="a container's own paths are POSIX paths"
+)
 def test_docker_shows_host_paths_and_cannot_open_folders(videos, monkeypatch):
     monkeypatch.setattr(ingest_module, "in_container", lambda: True)
     monkeypatch.setattr(ingest_module, "folder_opener", lambda: None)

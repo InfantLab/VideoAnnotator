@@ -1,242 +1,92 @@
-# VideoAnnotator Test Suite
+# VideoAnnotator's tests
 
-🎯 **Rationalized & Modern** | ✅ **94% Success Rate** | 📚 **Living Documentation**
+How to run each layer of the suite, where a new test goes, and which checks must pass before a
+merge. Why each check exists is in [the testing overview](../docs/testing/testing_overview.md).
 
-## Quick Start
+Run everything from the repository root, in the dev container or after `uv sync --dev --all-extras`.
+For the viewer's layers, also run `cd viewer && bun install` once.
 
-```bash
-# Run all tests (67/71 passing)
-uv run python -m pytest tests/ -v
+## The layers
 
-# Run specific pipeline
-uv run python -m pytest tests/test_face_pipeline_modern.py -v
+| Layer | Command | Time | Must pass before a merge |
+|---|---|---|---|
+| Server: unit, API, integration | `uv run pytest -m "not real_models and not performance"` | ~5 min | yes (CI/CD, coverage ≥ 80%) |
+| One area while you work | `uv run pytest tests/api/test_ask_api.py` | seconds | |
+| Viewer unit tests | `cd viewer && bun run test:run` | ~1 min | yes |
+| Viewer lint and types | `cd viewer && bun run lint && bun run typecheck` | ~30 s | yes |
+| Viewer types match the server | `bash scripts/gen_viewer_api_types.sh && git diff --exit-code viewer/src/api/schema.d.ts` | ~15 s | yes |
+| Journeys (the viewer in a browser) | `cd viewer && bunx playwright install chromium && bun run e2e` | ~2 min | yes |
+| Release checks (CLI parity, the e2e server) | `uv run pytest tests/release tests/integration/test_e2e_server.py tests/unit/test_e2e_egress.py` | < 1 min | yes |
+| API fuzzing | `uv run pytest -m fuzz tests/fuzz` | ~3 min | yes |
+| Launcher scripts | `bats tests/launcher/*.bats` (bats isn't in the dev container) | ~1 min | yes, on PRs into `master` |
+| Mutation report | `uv run python tests/mutation/report.py --group provenance` | 10 min or more per group | no; Mondays in CI |
+| Real models | `uv run pytest -m real_models` | minutes, downloads models | no; run before a release |
 
-# Run with coverage analysis
-uv run python -m pytest tests/ --cov=src --cov-report=html
-```
+`pre-commit run --all-files` runs ruff, ruff format, mypy and the file checks. Every commit runs it.
 
-## 🏆 **Test Suite Results**
+Set `VA_FUZZ_EXAMPLES` to change how many requests the fuzzer tries per operation. The default is
+150. Use 20 for a quick look.
 
-After comprehensive rationalization, we achieved:
+## Where a test goes
 
-| Metric              | Before    | After               | Improvement                |
-| ------------------- | --------- | ------------------- | -------------------------- |
-| **Test Files**      | 20+ files | **6 focused files** | **70% reduction**          |
-| **Success Rate**    | ~60%      | **94% (67/71)**     | **+34 percentage points**  |
-| **Duplication**     | High      | **Zero**            | **100% elimination**       |
-| **Modern Patterns** | Mixed     | **100%**            | **Complete modernization** |
+| Folder | What it tests |
+|---|---|
+| `tests/unit/` | One module alone. Most new tests belong here. |
+| `tests/api/` | The HTTP routes, through FastAPI's `TestClient`. |
+| `tests/integration/` | Several parts together: a run from submission to results, storage on a real SQLite file. |
+| `tests/pipelines/` | A pipeline's own logic, with its model faked. |
+| `tests/contract/` | Promises to outside readers: output formats, what the viewer reads, error messages. |
+| `tests/release/` | Every viewer action has a CLI command (`cli_parity.yaml`). |
+| `tests/fuzz/` | Every operation in the API's schema, with generated requests. No 5xx allowed. |
+| `tests/e2e/` | The server the journeys run against: fake models, no network (`serve.py`). |
+| `tests/fixtures/` | Shared fakes: synthetic videos, a fake OpenAI-compatible model server. |
+| `tests/launcher/` | The install and launch scripts (bats, and Pester for Windows). |
+| `tests/manual/` | Checklists for what still needs a person. |
+| `viewer/src/test/` | The viewer's components and pages (Vitest). |
+| `viewer/e2e/` | The journeys (Playwright): a researcher's path through the viewer. |
 
-### Current Test Status
+## Rules every test follows
 
-| Pipeline                    | Test File                              | Passing | Success Rate | Quality          |
-| --------------------------- | -------------------------------------- | ------- | ------------ | ---------------- |
-| **Audio Pipeline**          | `test_audio_pipeline.py`               | 21/24   | **87.5%**    | ✅ Gold Standard |
-| **Individual Components**   | `test_audio_individual_components.py`  | 20/24   | **83.3%**    | ✅ Excellent     |
-| **Face Analysis**           | `test_face_pipeline_modern.py`         | 6/6     | **100%**     | ✅ Perfect       |
-| **Person Tracking**         | `test_person_pipeline_modern.py`       | 5/5     | **100%**     | ✅ Perfect       |
-| **Scene Detection**         | `test_scene_pipeline_modern.py`        | 5/5     | **100%**     | ✅ Perfect       |
-| **Meta Tests**              | `test_all_pipelines.py`                | 10/12   | **83.3%**    | ✅ Good          |
-| **🆕 WhisperBase Pipeline** | `test_whisper_base_pipeline_stage1.py` | 8/8     | **100%**     | ✅ New           |
-| **🆕 LAION Face Pipeline**  | `test_laion_face_pipeline.py`          | 12/12   | **100%**     | ✅ New           |
-| **🆕 LAION Voice Pipeline** | `test_laion_voice_pipeline.py`         | 15/15   | **100%**     | ✅ New           |
+- **Never the real database.** `tests/conftest.py` points the server at a temporary database before
+  anything imports it. Don't set `DATABASE_URL` or `VIDEOANNOTATOR_DB_PATH` yourself.
+- **No network.** A model server is a fake: `tests/fixtures/fake_openai_server.py` (patch
+  `openai_client.DEFAULT_TRANSPORT`) or `tests/e2e/fake_ollama.py`. The journeys and the fuzzer
+  fail on any request that leaves the machine.
+- **Fake at our boundary, not inside it.** Replace the model's client or the HTTP transport, and
+  let our code around it run.
+- **Check the value.** `assert result == 4.0`, not `assert isinstance(result, float)`. The weekly
+  mutation report finds checks that would pass whatever the code did.
+- **Real models are marked.** A test that downloads or runs a real model gets
+  `@pytest.mark.real_models`. CI never runs these.
 
-**🎯 Overall: 102/106 tests passing (96% success rate)** ⬆️ **+2% improvement**
+## When something fails
 
-## 🏗️ **Modern Test Architecture**
+- A journey: the screenshot, trace and server log are in `viewer/test-results/`.
+  `cd viewer && bunx playwright show-report` opens them.
+- One journey by hand, watching it:
 
-### Streamlined Structure
+  ```bash
+  uv run python tests/e2e/serve.py --port 18999 --data /tmp/e2e    # terminal 1
+  cd viewer && E2E_URL=http://127.0.0.1:18999 bunx playwright test e2e/ask.spec.ts --headed
+  ```
 
-```
-tests/
-├── README.md                           # This comprehensive guide
-├── conftest.py                        # Shared fixtures and configuration
-├── __init__.py                        # Python package initialization
-├── test_all_pipelines.py             # Meta test runner and validation
-├── test_audio_pipeline.py            # 🏆 Modular audio processing (Gold Standard)
-├── test_audio_individual_components.py # Individual audio components
-├── test_face_pipeline_modern.py      # ✅ Face analysis with COCO format
-├── test_person_pipeline_modern.py    # ✅ Person tracking with YOLO11
-├── test_scene_pipeline_modern.py     # ✅ Scene detection with PySceneDetect
-├── test_whisper_base_pipeline_stage1.py # 🆕 Whisper foundation pipeline
-├── test_laion_face_pipeline.py       # 🆕 LAION face emotion analysis
-└── test_laion_voice_pipeline.py      # 🆕 LAION voice emotion analysis
-```
+- The fuzzer: the failure prints a `curl` line that repeats the request.
+- Viewer types out of date: run `bash scripts/gen_viewer_api_types.sh` and commit
+  `viewer/src/api/schema.d.ts`.
 
-### Test Pattern (Applied to All Pipelines)
+## Mutation testing
 
-```python
-@pytest.mark.unit
-class Test{Pipeline}Pipeline:
-    """Core functionality tests."""
-    # Configuration, initialization, lifecycle, schema validation
-
-@pytest.mark.integration
-class Test{Pipeline}Integration:
-    """Integration tests."""
-    # Full pipeline processing with real files (when TEST_INTEGRATION=1)
-
-@pytest.mark.performance
-class Test{Pipeline}Performance:
-    """Performance tests."""
-    # Memory usage, processing speed, efficiency benchmarks
-
-class Test{Pipeline}Advanced:
-    """Future feature placeholders."""
-    # Placeholder tests for upcoming features
-```
-
-## � **Running Tests**
-
-### Quick Commands
+mutmut changes the code one small step at a time and runs the tests. A change the tests don't
+notice is a "survivor". The report runs one group (`provenance`, `exporters` or `jobpath`) and
+lists its survivors:
 
 ```bash
-# Full test suite (94% success rate)
-python -m pytest tests/ -v
-
-# Fast unit tests only
-python -m pytest tests/ -m unit -v
-
-# Performance benchmarks
-python -m pytest tests/ -m performance -v
-
-# Integration tests (optional dependencies)
-TEST_INTEGRATION=1 python -m pytest tests/ -m integration -v
+uv run python tests/mutation/report.py --group provenance   # 10 min or more
+uv run python tests/mutation/report.py --group provenance --no-run   # the last run again
+uv run mutmut show <mutant>                                  # one change in full
 ```
 
-### Individual Pipeline Testing
-
-```bash
-# Test specific pipelines
-python -m pytest tests/test_face_pipeline_modern.py -v      # 100% success
-python -m pytest tests/test_person_pipeline_modern.py -v   # 100% success
-python -m pytest tests/test_scene_pipeline_modern.py -v    # 100% success
-python -m pytest tests/test_audio_pipeline.py -v           # 87.5% success (Gold Standard)
-```
-
-### Coverage Analysis
-
-```bash
-# Generate detailed coverage report
-python -m pytest tests/ --cov=src --cov-report=html
-
-# View results
-open htmlcov/index.html  # Shows 34% coverage (excellent for integration tests)
-```
-
-## 🎯 **Testing Philosophy & Standards**
-
-### ✅ **What Makes Our Tests Excellent**
-
-1. **Test Current Reality**: Focus on what pipelines actually do today
-2. **Smart Mocking**: Mock heavy dependencies to test pipeline logic efficiently
-3. **Graceful Error Handling**: Tests handle missing dependencies without failing
-4. **Living Documentation**: Tests document current functionality and serve as examples
-5. **High Success Rates**: Maintain 90%+ success rates through realistic testing
-
-### 🎨 **"Work Smarter, Not Harder" Approach**
-
-Our rationalization success came from:
-
-- ✅ **Eliminating 70% of files** while improving quality
-- ✅ **Focusing on current functionality** vs legacy compatibility
-- ✅ **Streamlined patterns** that are easy to maintain and extend
-- ✅ **Realistic expectations** that match actual pipeline capabilities
-
-## 🔧 **Adding New Tests**
-
-### Best Practices
-
-1. **Extend Existing Files**: Add to appropriate test classes rather than creating new files
-2. **Follow Standard Pattern**: Use our proven test structure for consistency
-3. **Test Reality**: Test what the code actually does, not assumptions
-4. **Mock Appropriately**: Mock external dependencies to isolate pipeline logic
-5. **Maintain Quality**: Aim for 90%+ success rates
-
-### Example: Adding a New Feature Test
-
-```python
-# Add to existing TestFaceAnalysisPipeline class in test_face_pipeline_modern.py
-def test_new_emotion_detection_feature(self):
-    """Test new emotion detection feature."""
-    pipeline = FaceAnalysisPipeline()
-
-    # Test the new feature with realistic mocking
-    with patch(
-        "src.pipelines.face_analysis.face_pipeline.cv2.dnn.readNetFromTensorflow"
-    ):
-        result = pipeline.detect_emotions(mock_frame)
-        assert result is not None
-        assert "emotion" in result
-```
-
-## 🔍 **Debugging & Troubleshooting**
-
-### Common Issues & Solutions
-
-| Issue                       | Cause                         | Solution                               |
-| --------------------------- | ----------------------------- | -------------------------------------- |
-| **Import errors**           | Missing optional dependencies | Install deps or check mocking          |
-| **Schema validation fails** | Pipeline output changed       | Update schema tests to match reality   |
-| **Mock not working**        | External library API changed  | Update mocks to match current APIs     |
-| **Integration tests fail**  | Missing test data/models      | Set TEST_INTEGRATION=0 or install deps |
-
-### Debug Commands
-
-```bash
-# Run single test with full output
-python -m pytest tests/test_audio_pipeline.py::TestAudioPipeline::test_configuration -v -s
-
-# Run with debugger
-python -m pytest tests/test_audio_pipeline.py --pdb
-
-# Capture print statements
-python -m pytest tests/test_audio_pipeline.py -v -s --capture=no
-```
-
-## � **Success Metrics**
-
-### Achievements from Rationalization
-
-| Metric              | Before        | After         | Change          |
-| ------------------- | ------------- | ------------- | --------------- |
-| **Files**           | 20+ scattered | 6 focused     | **-70%**        |
-| **Success Rate**    | ~60%          | **94%**       | **+34pp**       |
-| **Duplication**     | High          | **Zero**      | **-100%**       |
-| **Coverage**        | Unknown       | **34%**       | **Measured**    |
-| **Maintainability** | Poor          | **Excellent** | **Transformed** |
-
-### Quality Indicators
-
-- ✅ **Zero test duplication** across all files
-- ✅ **Consistent patterns** make maintenance easy
-- ✅ **High success rates** indicate robust testing
-- ✅ **Living documentation** provides real usage examples
-- ✅ **Future-ready** structure supports continued development
-
----
-
-## 📚 **Additional Resources**
-
-- **[Testing Standards](../docs/TESTING_STANDARDS.md)** - Comprehensive testing guidelines
-- **[Output Formats](../docs/OUTPUT_FORMATS.md)** - Expected pipeline outputs for testing
-- **[Pipeline Specs](../docs/Pipeline%20Specs.md)** - Technical pipeline implementation details
-
-**💡 Remember**: Our tests are living documentation - they show how VideoAnnotator actually works today!
-
-- **Testing Standards**: See `TESTING_STRUCTURE_UPDATE.md` for detailed patterns
-- **Cleanup Process**: See `RATIONALIZATION_PLAN.md` for rationalization decisions
-- **Main Documentation**: See project root `docs/` for pipeline specifications
-
-## 🤝 Contributing
-
-When contributing tests:
-
-1. Run existing tests to ensure they still pass
-2. Follow the established patterns and naming conventions
-3. Ensure new tests achieve high success rates (90%+)
-4. Update documentation if adding new test categories or patterns
-5. Use appropriate pytest markers (`@pytest.mark.unit`, etc.)
-
----
-
-**🏆 Maintained with the philosophy: "High-quality tests are living documentation of working software."**
+For each survivor, add a test that would notice the change. If no researcher could tell the
+difference (`"UTF-8"` for `"utf-8"`, JSON indentation), record it in
+`tests/mutation/harmless.toml` with the reason. The files and tests mutmut uses are in
+`[tool.mutmut]` in `pyproject.toml`. Its working copy goes in `mutants/`, which git ignores.

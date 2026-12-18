@@ -5,6 +5,7 @@ annotations, eliminating all custom schema dependencies.
 """
 
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,12 @@ from videoannotator.utils.person_identity import PersonIdentityManager
 from videoannotator.utils.size_based_person_analysis import run_size_based_analysis
 
 # Optional imports
+# Importing Ultralytics checks it is online with DNS lookups of Cloudflare and
+# Google, then uses the answer for its update check and analytics. Held off
+# for the import only: a weight download checks again when it happens
+# (constitution principle I).
+_yolo_offline = os.environ.get("YOLO_OFFLINE")
+os.environ["YOLO_OFFLINE"] = "true"
 try:
     from ultralytics import YOLO
     from ultralytics.utils.events import events as _ultralytics_events
@@ -34,12 +41,17 @@ try:
     # Ultralytics sends a Google Analytics event on every predict while its
     # global `sync` setting is on (the default). Switched off for this process
     # only, so the user's own Ultralytics settings file is left alone
-    # (constitution principle I). YOLO_OFFLINE would also stop weight downloads.
+    # (constitution principle I).
     _ultralytics_events.enabled = False
 
     YOLO_AVAILABLE = True
 except ImportError:
     YOLO_AVAILABLE = False
+finally:
+    if _yolo_offline is None:
+        del os.environ["YOLO_OFFLINE"]
+    else:
+        os.environ["YOLO_OFFLINE"] = _yolo_offline
 
 
 class PersonTrackingPipeline(BasePipeline):
@@ -63,9 +75,12 @@ class PersonTrackingPipeline(BasePipeline):
             "tracker": "bytetrack",  # or "botsort"
             "pose_format": "coco_17",  # COCO 17 keypoints
             "min_keypoint_confidence": 0.3,
+            # Labelling people parent/infant from box size suits one kind of
+            # study only, so it's opt-in; the two passes below follow this.
+            "guess_roles_by_size": False,
             # Size-based analysis (integrated simple analyzer)
             "size_analysis": {
-                "enabled": True,
+                "enabled": False,
                 "height_threshold": 0.4,
                 "confidence": 0.7,
                 "adult_label": "parent",
@@ -76,7 +91,7 @@ class PersonTrackingPipeline(BasePipeline):
                 "enabled": True,
                 "id_format": "semantic",  # "semantic" or "integer"
                 "automatic_labeling": {
-                    "enabled": True,
+                    "enabled": False,
                     "confidence_threshold": 0.7,
                     "size_based": {
                         "enabled": True,
@@ -199,7 +214,9 @@ class PersonTrackingPipeline(BasePipeline):
             auto_labeling_config = self.config.get("person_identity", {}).get(
                 "automatic_labeling", {}
             )
-            if auto_labeling_config.get("enabled", True):
+            if auto_labeling_config.get("enabled", False) or self.config.get(
+                "guess_roles_by_size", False
+            ):
                 self.logger.info("Applying automatic person labeling...")
 
                 # Get person tracks for labeling
@@ -246,7 +263,10 @@ class PersonTrackingPipeline(BasePipeline):
 
         # Size-based analysis pass (independent of identity manager labels)
         size_cfg = self.config.get("size_analysis", {})
-        if size_cfg.get("enabled", True) and annotations:
+        if annotations and (
+            size_cfg.get("enabled", False)
+            or self.config.get("guess_roles_by_size", False)
+        ):
             try:
                 # Run analyzer on all annotations that have person_id
                 size_labels = run_size_based_analysis(

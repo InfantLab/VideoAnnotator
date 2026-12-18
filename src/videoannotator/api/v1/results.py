@@ -52,7 +52,7 @@ async def open_results_folder(
     root = results_root()
     try:
         target = Path(body.path).expanduser().resolve()
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, ValueError):
         target = None
     if target is None or not (target == root or target.is_relative_to(root)):
         raise APIError(

@@ -78,9 +78,10 @@ def _check_storage_status() -> dict[str, Any]:
         Dictionary with storage information
     """
     try:
-        # Get disk usage for storage directory
+        # The folder is made with the first job: until then, the disk it will be on.
         storage_root = get_storage_root()
-        disk = psutil.disk_usage(str(storage_root))
+        measured = next(p for p in (storage_root, *storage_root.parents) if p.exists())
+        disk = psutil.disk_usage(str(measured))
 
         total_gb = disk.total / 1024**3
         used_gb = disk.used / 1024**3

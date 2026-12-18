@@ -13,9 +13,11 @@ import numpy as np
 import torch
 
 from videoannotator.config_env import load_env_file
+from videoannotator.utils import model_cache
 from videoannotator.version import __version__
 
 from .native_files import write_webvtt
+from .repeats import shorten_repeats
 from .whisper_base_pipeline import WhisperBasePipeline, faster_whisper_available
 
 load_env_file()
@@ -36,6 +38,19 @@ def _suppress_tokens(value: Any) -> list[int] | None:
     if isinstance(value, list | tuple):
         return [int(v) for v in value]
     return [int(v) for v in str(value).split(",") if v.strip()]
+
+
+def _temperatures(start: Any, fallback: Any) -> float | tuple[float, ...]:
+    """faster-whisper retries a segment at each further temperature only when
+    it gets a sequence; a single float turns its loop and confidence checks off
+    (UAT #66)."""
+    start = float(start)
+    if not fallback or start >= 1.0:
+        return start
+    steps = [start]
+    while steps[-1] + 0.2 <= 1.0 + 1e-9:
+        steps.append(round(steps[-1] + 0.2, 4))
+    return tuple(steps)
 
 
 class SpeechPipeline(WhisperBasePipeline):
@@ -134,7 +149,10 @@ class SpeechPipeline(WhisperBasePipeline):
             "task": self.config.get("task", "transcribe"),
             "beam_size": self.config.get("beam_size", 5),
             "best_of": self.config.get("best_of", 5),
-            "temperature": self.config.get("temperature", 0.0),
+            "temperature": _temperatures(
+                self.config.get("temperature", 0.0),
+                self.config.get("temperature_fallback", False),
+            ),
             "patience": self.config.get("patience", 1.0),
             "length_penalty": self.config.get("length_penalty", 1.0),
             "word_timestamps": self.config.get("word_timestamps", True),
@@ -188,11 +206,13 @@ class SpeechPipeline(WhisperBasePipeline):
 
         try:
             self.logger.info("Performing speech recognition")
-            segments, info = self.whisper_model.transcribe(
-                waveform.astype(np.float32), **self._transcribe_options()
-            )
-            # A generator: decoding happens here, so errors are raised here.
-            return self._process_transcription_result(list(segments), info, video_id)
+            with model_cache.turn(self._shared):
+                segments, info = self.whisper_model.transcribe(
+                    waveform.astype(np.float32), **self._transcribe_options()
+                )
+                # A generator: decoding happens here, so errors are raised here.
+                decoded = list(segments)
+            return self._process_transcription_result(decoded, info, video_id)
         except Exception as e:
             raise RuntimeError(f"Speech recognition failed: {e}") from e
 
@@ -210,17 +230,7 @@ class SpeechPipeline(WhisperBasePipeline):
         Returns:
             Processed transcription result
         """
-        word_timestamps = [
-            {
-                "word": word.word.strip(),
-                "start": float(word.start),
-                "end": float(word.end),
-                "confidence": float(word.probability),
-            }
-            for segment in segments
-            for word in segment.words or []
-        ]
-        segment_dicts = [
+        decoded = [
             {
                 "id": segment.id,
                 "start": float(segment.start),
@@ -231,15 +241,33 @@ class SpeechPipeline(WhisperBasePipeline):
                 "avg_logprob": float(segment.avg_logprob),
                 "compression_ratio": float(segment.compression_ratio),
                 "no_speech_prob": float(segment.no_speech_prob),
+                "words": [
+                    {
+                        "raw": word.word,
+                        "word": word.word.strip(),
+                        "start": float(word.start),
+                        "end": float(word.end),
+                        "confidence": float(word.probability),
+                    }
+                    for word in segment.words or []
+                ],
             }
             for segment in segments
+        ]
+        segment_dicts = shorten_repeats(
+            decoded, int(self.config.get("shorten_repeats", 8) or 0)
+        )
+        word_timestamps = [
+            {k: v for k, v in word.items() if k != "raw"}
+            for segment in segment_dicts
+            for word in segment.pop("words")
         ]
         end = segment_dicts[-1]["end"] if segment_dicts else 0.0
 
         speech_result = {
             "video_id": video_id,
             "timestamp": 0.0,  # Start time
-            "transcript": "".join(s.text for s in segments).strip(),
+            "transcript": " ".join(s["text"] for s in segment_dicts).strip(),
             "language": getattr(info, "language", None) or "unknown",
             "confidence": 0.0,  # Whisper doesn't provide overall confidence
             "words": word_timestamps,

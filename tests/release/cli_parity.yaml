@@ -1,0 +1,320 @@
+# CLI parity (spec 032 FR-013, contracts/cli-parity.md): every viewer action, with
+# the command that does the same and prints JSON, or the reason it has none.
+# tests/release/test_cli_parity.py checks each command exists and takes --json,
+# and that every API route the viewer calls is listed under some action.
+# Routes: "METHOD /path"; any {name} stands for one path segment.
+
+# --- Videos and runs -------------------------------------------------------------
+
+- action: List the videos and the results each has
+  page: Videos
+  command: videoannotator job list
+  routes:
+    - "GET /api/v1/videos"
+    - "GET /api/v1/videos/runs"
+    - "GET /api/v1/videos/all-runs"
+    - "GET /api/v1/videos/activity"
+
+- action: Start a run on videos from your computer
+  page: New run
+  command: videoannotator job submit
+  routes:
+    - "POST /api/v1/jobs"
+    - "POST /api/v1/videos"
+
+- action: Start a run on videos already on the server, a folder or a project
+  page: New run
+  gap: the CLI submits a video file; a server folder is run with `videoannotator process` on that machine, a project from the viewer or POST /api/v1/videos/run
+  routes:
+    - "POST /api/v1/videos/run"
+    - "POST /api/v1/datasets/{id}/run"
+
+- action: Browse and share the server's folders
+  page: New run
+  gap: folders are the server machine's own; on it, they are listed with the shell
+  routes:
+    - "GET /api/v1/ingest/access"
+    - "GET /api/v1/ingest/browse"
+    - "GET /api/v1/ingest/scan"
+    - "POST /api/v1/ingest"
+    - "POST /api/v1/ingest/shares/stop"
+
+- action: Remember the settings of the last run, and your defaults
+  page: New run
+  gap: the CLI passes settings in a config file each time (--config)
+  routes:
+    - "GET /api/v1/videos/run-settings"
+    - "GET /api/v1/videos/run-settings/defaults"
+    - "PUT /api/v1/videos/run-settings/defaults"
+
+- action: Check a run's settings before starting it
+  page: New run
+  gap: the server checks them when the run is submitted, and the CLI prints what it refuses
+  routes:
+    - "POST /api/v1/config/validate"
+    - "POST /api/v1/pipelines/{name}/validate"
+
+- action: See a run's progress and status
+  page: Runs
+  command: videoannotator job status
+  routes:
+    - "GET /api/v1/jobs"
+    - "GET /api/v1/jobs/{id}"
+    - "GET /api/v1/batches"
+    - "GET /api/v1/batches/{id}"
+    - "GET /api/v1/events/stream"
+
+- action: Stop a run
+  page: Runs
+  gap: stopping is a viewer and API action (POST /api/v1/jobs/{id}/cancel); a script can call it directly
+  routes:
+    - "POST /api/v1/jobs/{id}/cancel"
+    - "POST /api/v1/batches/{id}/cancel"
+
+- action: Run again, with the same or changed settings
+  page: Runs
+  command: videoannotator job rerun
+  routes:
+    - "POST /api/v1/jobs/{id}/rerun"
+    - "POST /api/v1/batches/{id}/rerun"
+    - "POST /api/v1/jobs/{id}/retry"
+    - "POST /api/v1/batches/{id}/retry"
+
+- action: Delete a run
+  page: Runs
+  command: videoannotator storage-cleanup
+  routes:
+    - "DELETE /api/v1/jobs/{id}"
+    - "DELETE /api/v1/batches/{id}"
+
+- action: See a run's results and where they are
+  page: Runs
+  command: videoannotator job results
+  routes:
+    - "GET /api/v1/jobs/{id}/results"
+    - "GET /api/v1/jobs/{id}/results/files/{name}"
+    - "GET /api/v1/system/locations"
+
+- action: Open the results folder in the file manager
+  page: Runs
+  gap: opens a window on the server's desktop; the CLI prints the folder (job results --json)
+  routes:
+    - "POST /api/v1/results/open"
+
+- action: Download a run's results
+  page: Runs
+  gap: writes a zip file rather than printing; `videoannotator job download-annotations` saves it
+  routes:
+    - "GET /api/v1/jobs/{id}/artifacts"
+    - "GET /api/v1/batches/{id}/results.zip"
+
+# --- Exports ----------------------------------------------------------------------
+
+- action: Export the results table
+  page: Videos
+  command: videoannotator export table
+  routes:
+    - "POST /api/v1/videos/export/table"
+    - "POST /api/v1/videos/export/{kind}"
+    - "GET /api/v1/{scope}/{id}"
+    - "GET /api/v1/jobs/{id}/export/table"
+    - "GET /api/v1/jobs/{id}/export/wide"
+    - "GET /api/v1/batches/{id}/export/table"
+    - "GET /api/v1/datasets/{id}/export/table"
+
+- action: Export for ELAN
+  page: Videos
+  command: videoannotator export elan
+  routes:
+    - "POST /api/v1/videos/export/elan"
+    - "GET /api/v1/jobs/{id}/export/elan"
+    - "GET /api/v1/batches/{id}/export/elan"
+
+- action: Write the methods paragraph
+  page: Videos
+  command: videoannotator export methods
+  routes:
+    - "POST /api/v1/videos/export/methods"
+    - "GET /api/v1/batches/{id}/methods"
+
+# --- Projects ---------------------------------------------------------------------
+
+- action: List projects
+  page: Videos
+  command: videoannotator dataset list
+  routes:
+    - "GET /api/v1/datasets"
+
+- action: Make, rename or delete a project, and choose its videos
+  page: Videos
+  gap: projects are made in the viewer; the CLI imports, exports, shows and deletes them (dataset import/export/show/delete)
+  routes:
+    - "POST /api/v1/datasets"
+    - "GET /api/v1/datasets/{id}"
+    - "PUT /api/v1/datasets/{id}"
+    - "DELETE /api/v1/datasets/{id}"
+    - "POST /api/v1/datasets/{id}/videos"
+    - "DELETE /api/v1/datasets/{id}/videos"
+    - "GET /api/v1/datasets/{id}/stored-videos"
+
+- action: Save a run's settings as a workflow, and use one
+  page: New run
+  gap: a workflow is a saved config; the CLI takes the same config as a file (--config)
+  routes:
+    - "GET /api/v1/presets"
+    - "POST /api/v1/presets"
+    - "GET /api/v1/presets/{id}"
+    - "PUT /api/v1/presets/{id}"
+    - "DELETE /api/v1/presets/{id}"
+
+# --- Video page -------------------------------------------------------------------
+
+- action: Watch a video with its results
+  page: Video page
+  gap: watching is the viewer's; the results themselves come from `job results --json` and `export table --json`
+  routes:
+    - "GET /api/v1/jobs/{id}/video"
+    - "POST /api/v1/videos/stream-token"
+    - "POST /api/v1/videos/values"
+
+- action: Make a copy of a video the browser can play
+  page: Video page
+  gap: only the browser needs it; ffmpeg makes the same copy
+  routes:
+    - "GET /api/v1/videos/playable-copy"
+    - "POST /api/v1/videos/playable-copy"
+
+- action: Write notes on a video
+  page: Video page
+  gap: notes are written while watching; they are in the results table (`export table --json`)
+  routes:
+    - "GET /api/v1/videos/notes"
+    - "POST /api/v1/videos/notes"
+    - "PATCH /api/v1/videos/notes/{id}"
+    - "DELETE /api/v1/videos/notes/{id}"
+
+# --- Ask AI -----------------------------------------------------------------------
+
+- action: Try a question on a frame or a few moments
+  page: Ask AI
+  command: videoannotator vlm preview
+  routes:
+    - "POST /api/v1/ask/tries"
+    - "GET /api/v1/ask/frames"
+
+- action: Run a question on the whole video, or on more videos
+  page: Ask AI
+  command: videoannotator job submit
+  routes:
+    - "POST /api/v1/ask/runs"
+    - "GET /api/v1/ask/runs/{id}/answers"
+
+- action: See the questions asked before, and their answers
+  page: Ask AI
+  command: videoannotator prompts list
+  routes:
+    - "GET /api/v1/ask/entries"
+    - "GET /api/v1/ask/entries/{id}"
+    - "PATCH /api/v1/ask/entries/{id}"
+    - "DELETE /api/v1/ask/entries/{id}"
+    - "GET /api/v1/prompts"
+    - "GET /api/v1/prompts/{sha}"
+    - "PUT /api/v1/prompts/{sha}"
+    - "DELETE /api/v1/prompts/{sha}"
+
+- action: Export a question's answers as a table
+  page: Ask AI
+  command: videoannotator export table
+  routes:
+    - "GET /api/v1/ask/entries/{id}/export/table"
+    - "GET /api/v1/ask/entries/{id}/export/wide"
+
+- action: Keep an unfinished question
+  page: Ask AI
+  gap: a draft is the viewer's own memory of what was being typed
+  routes:
+    - "POST /api/v1/ask/drafts"
+    - "GET /api/v1/ask/settings"
+    - "PUT /api/v1/ask/settings"
+
+- action: Suggest fields for the answer
+  page: Ask AI
+  gap: asks the model to propose a shape while writing the question; in a script the shape is written in the config
+  routes:
+    - "POST /api/v1/ask/suggest-shape"
+
+- action: Choose the model and its server
+  page: Ask AI
+  command: videoannotator vlm models
+  routes:
+    - "GET /api/v1/vlm/models"
+    - "GET /api/v1/ask/endpoint"
+    - "POST /api/v1/ask/endpoints/confirm"
+
+# --- Pipelines and Settings -------------------------------------------------------
+
+- action: See which pipelines there are and whether each is ready
+  page: Pipelines
+  command: videoannotator pipelines list
+  routes:
+    - "GET /api/v1/pipelines"
+    - "GET /api/v1/pipelines/{name}/schema"
+
+- action: Install or restore a group of pipelines
+  page: Pipelines
+  command: videoannotator pipelines install-status
+  routes:
+    - "GET /api/v1/pipelines/extras"
+    - "POST /api/v1/pipelines/extras/{name}/install"
+    - "GET /api/v1/pipelines/extras/install-jobs/{id}"
+
+- action: Add, check and remove model servers
+  page: Settings
+  command: videoannotator model-servers list
+  routes:
+    - "GET /api/v1/model-servers"
+    - "POST /api/v1/model-servers"
+    - "PATCH /api/v1/model-servers/{id}"
+    - "DELETE /api/v1/model-servers/{id}"
+    - "POST /api/v1/model-servers/check"
+    - "GET /api/v1/model-servers/settings"
+    - "PUT /api/v1/model-servers/settings"
+
+- action: Add a model server
+  page: Settings
+  command: videoannotator model-servers add
+  routes:
+    - "POST /api/v1/model-servers"
+
+- action: Check a model server answers
+  page: Settings
+  command: videoannotator model-servers check
+  routes:
+    - "POST /api/v1/model-servers/check"
+
+- action: Give the server a Hugging Face token
+  page: Settings
+  gap: the token is a secret; `videoannotator settings huggingface-token` reads it at a hidden prompt and prints nothing back
+  routes:
+    - "GET /api/v1/system/huggingface-token"
+    - "PUT /api/v1/system/huggingface-token"
+    - "DELETE /api/v1/system/huggingface-token"
+
+- action: Restart the server
+  page: Settings
+  gap: on the server's own machine the server is stopped and started where it runs
+  routes:
+    - "POST /api/v1/system/restart"
+
+- action: See who you are signed in as
+  page: Settings
+  gap: an API key belongs to the person using the CLI, made with `videoannotator generate-token`
+  routes:
+    - "GET /api/v1/auth/me"
+
+- action: Check the server is up and healthy
+  page: Home
+  command: videoannotator diagnose
+  routes:
+    - "GET /health"
+    - "GET /api/v1/system/health"

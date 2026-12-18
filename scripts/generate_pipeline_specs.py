@@ -78,6 +78,19 @@ def guide_section(m) -> list[str]:
         lines += [m.quality_note, ""]
     if m.citations:
         lines += ["Cite: " + ", ".join(f"`{c.key}`" for c in m.citations) + ".", ""]
+    card = m.model_card
+    if card is not None:
+        lines += [
+            "**Model card**",
+            "",
+            f"- **Model**: {card.model}",
+            f"- **Trained on**: {card.trained_on}",
+            f"- **Licence**: {card.licence}",
+        ]
+        if card.known_failures:
+            lines.append("- **Known to go wrong**:")
+            lines += [f"  - {f}" for f in card.known_failures]
+        lines.append("")
     return lines
 
 

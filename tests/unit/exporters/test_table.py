@@ -91,7 +91,9 @@ def test_numbers_round_trip_exactly(run_folder):
     assert row["end"] == ""  # a moment, not an interval
     assert row["track"] == first["person_id"]
     assert row["model"] == "models/yolo/yolo26n-pose.pt"
-    assert row["videoannotator_version"] == "1.6.0rc1"
+    assert (
+        row["videoannotator_version"] == native["provenance"]["videoannotator_version"]
+    )
     assert row["file"] == "demo_clip_person_tracking.json"
 
 
@@ -198,7 +200,7 @@ def test_parquet_has_the_same_rows_typed(run_folder, tmp_path):
     first = table.slice(0, 1).to_pylist()[0]
     assert first["start"] == float(csv_rows[0]["start"])
     meta = pq.read_metadata(path).metadata
-    assert meta[b"videoannotator.table_format_version"] == b"1"
+    assert meta[b"videoannotator.table_format_version"] == b"2"
     stored = json.loads(meta[b"videoannotator.export_summary"])
     assert stored["rows"] == summary.rows and stored["sources"]
 
@@ -214,3 +216,16 @@ def test_parquet_without_pyarrow_says_how_to_install(run_folder, tmp_path, monke
     monkeypatch.setattr(builtins, "__import__", no_pyarrow)
     with pytest.raises(ParquetNotInstalled, match=r"videoannotator\[parquet\]"):
         write_parquet(from_folder(run_folder), tmp_path / "t.parquet")
+
+
+def test_a_video_from_two_runs_counts_once(run_folder):
+    """Latest results can take a video's pipelines from two runs (UAT 2026-11-26:
+    390 clips were summarised as 780 videos)."""
+    from dataclasses import replace
+
+    results = from_folder(run_folder)
+    again = [replace(v, run="Another run") for v in results.videos]
+    summary = write_csv(
+        replace(results, videos=results.videos + again), io.StringIO(newline="")
+    )
+    assert summary.videos == len({v.video for v in results.videos}) == 1

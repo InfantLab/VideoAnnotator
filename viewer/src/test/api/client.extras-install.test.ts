@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { APIClient } from '@/api/client';
 import { apiErrorEnvelope } from '@/api/handleError';
+import type { components } from '@/api/schema';
 
 const TEST_BASE_URL = 'http://127.0.0.1:18011';
 const TEST_TOKEN = 'va_test12345678';
@@ -33,16 +34,20 @@ describe('APIClient pipeline extras install', () => {
         ok: true,
         status: 200,
         headers: new Headers({ 'content-type': 'application/json' }),
-        json: async () => ({
+        json: async (): Promise<components['schemas']['PipelineListResponse']> => ({
           pipelines: [
-            { slug: 'stub', name: 'Stub Pipeline', available: true, install_hint: null },
+            { name: 'stub', display_name: 'Stub Pipeline', description: '', outputs: [], config_schema: {}, available: true, install_hint: null },
             {
-              slug: 'face',
-              name: 'Face Analysis',
+              name: 'face',
+              display_name: 'Face Analysis',
+              description: '',
+              outputs: [],
+              config_schema: {},
               available: false,
               install_hint: 'pip install videoannotator[face]'
             }
           ],
+          total: 2,
           restart_required: true
         })
       });

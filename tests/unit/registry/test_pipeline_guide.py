@@ -188,6 +188,40 @@ def test_homepage_and_benchmarks_stated(path):
         )
 
 
+@pytest.mark.parametrize("path", BUILTINS, ids=lambda p: p.stem)
+def test_model_card_stated(path):
+    """Roadmap v1.7.0 Phase 3: every pipeline offered says what its model is,
+    what it learnt from, its licence and where it goes wrong."""
+    raw = _raw(path)
+    if raw.get("deprecated"):
+        return
+    card = raw.get("model_card") or {}
+    for key in ("model", "trained_on", "licence"):
+        assert str(card.get(key, "")).strip(), (path.stem, key)
+    assert card.get("known_failures"), path.stem
+
+
+def test_model_card_parsed_and_incomplete_one_dropped(tmp_path, caplog):
+    text = (FIXTURES / "no_guide" / "no_guide.yaml").read_text()
+    card = (
+        "model_card:\n  model: Method X\n  trained_on: Photos\n  licence: MIT\n"
+        "  known_failures: [Misses small things]\n"
+    )
+    (tmp_path / "no_guide.yaml").write_text(text + card)
+    registry = PipelineRegistry(metadata_dir=tmp_path)
+    registry.load(force=True)
+    meta = registry.get("no_guide")
+    assert meta.model_card is not None
+    assert (meta.model_card.model, meta.model_card.licence) == ("Method X", "MIT")
+    assert meta.model_card.known_failures == ["Misses small things"]
+
+    (tmp_path / "no_guide.yaml").write_text(text + "model_card:\n  model: Method X\n")
+    with caplog.at_level(logging.WARNING, logger="videoannotator.pipelines"):
+        registry.load(force=True)
+    assert registry.get("no_guide").model_card is None
+    assert "model_card needs" in caplog.text
+
+
 def test_api_cli_agree():
     """SC-004: the API and `pipelines describe --json` give the same guide."""
     import json

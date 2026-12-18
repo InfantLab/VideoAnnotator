@@ -26,7 +26,11 @@ from videoannotator.exporters.native_formats import (
 )
 from videoannotator.pipelines.base_pipeline import BasePipeline, FrameFailures
 from videoannotator.provenance import weights_ref
-from videoannotator.utils.person_identity import PersonIdentityManager
+from videoannotator.utils.person_identity import (
+    link_faces_to_persons,
+    load_person_annotations,
+    persons_at,
+)
 from videoannotator.utils.torch_settings import restored_torch_settings
 from videoannotator.version import __version__
 
@@ -52,6 +56,29 @@ def patch_scipy_compatibility():
 
 
 OPENFACE3_AVAILABLE = False  # Will be updated to True after successful lazy import
+
+# The multitask model's outputs, in its order (OpenFace 3.0's demo2.py). It
+# estimates no head pose. Until UAT #78 these were guessed and misread.
+AU_NAMES = (
+    "AU01_Inner_Brow_Raiser",
+    "AU02_Outer_Brow_Raiser",
+    "AU04_Brow_Lowerer",
+    "AU06_Cheek_Raiser",
+    "AU09_Nose_Wrinkler",
+    "AU12_Lip_Corner_Puller",
+    "AU25_Lips_Part",
+    "AU26_Jaw_Drop",
+)
+EMOTION_LABELS = (
+    "neutral",
+    "happiness",
+    "sadness",
+    "surprise",
+    "fear",
+    "disgust",
+    "anger",
+    "contempt",
+)
 _OPENFACE3_UNAVAILABLE_REASON = "OpenFace 3.0 not installed"
 
 # These are assigned during lazy import; declare for type checkers.
@@ -179,8 +206,7 @@ class OpenFace3Pipeline(BasePipeline):
 
     Provides comprehensive facial behavior analysis including:
     - 2D and 3D facial landmarks (68-point model)
-    - Facial Action Units (AU) intensity and presence
-    - Head pose estimation (rotation and translation)
+    - Facial Action Units (AU): 8 scores, each its chance of occurring
     - Gaze direction and eye gaze
     - Basic emotion recognition
     """
@@ -192,7 +218,6 @@ class OpenFace3Pipeline(BasePipeline):
             "landmark_model": "98_point",  # Use 98_point - we have the correct model
             "enable_3d_landmarks": True,
             "enable_action_units": True,
-            "enable_head_pose": True,
             "enable_gaze": True,
             "enable_emotions": False,  # Experimental feature
             "batch_size": 1,
@@ -204,7 +229,6 @@ class OpenFace3Pipeline(BasePipeline):
             "person_identity": {
                 "enabled": True,
                 "link_to_persons": True,
-                "iou_threshold": 0.5,
                 "require_person_id": False,  # Graceful fallback
             },
         }
@@ -229,7 +253,6 @@ class OpenFace3Pipeline(BasePipeline):
         self.next_face_id = 0
 
         # Person identity management
-        self.identity_manager: Any = None
 
         # Performance metrics
         self.processing_times: list[float] = []
@@ -304,7 +327,6 @@ class OpenFace3Pipeline(BasePipeline):
             if any(
                 [
                     self.config["enable_action_units"],
-                    self.config["enable_head_pose"],
                     self.config["enable_gaze"],
                     self.config["enable_emotions"],
                 ]
@@ -335,7 +357,6 @@ class OpenFace3Pipeline(BasePipeline):
                     "landmarks": True,
                     "3d_landmarks": self.config["enable_3d_landmarks"],
                     "action_units": self.config["enable_action_units"],
-                    "head_pose": self.config["enable_head_pose"],
                     "gaze": self.config["enable_gaze"],
                     "emotions": self.config["enable_emotions"],
                     "face_tracking": self.config["track_faces"],
@@ -355,123 +376,6 @@ class OpenFace3Pipeline(BasePipeline):
                 "unavailable_reason": str(e),
             }
             return
-
-    def _load_person_tracks(self, video_path: str) -> list[dict[str, Any]] | None:
-        """Load person tracking data for face-person linking."""
-        if not self.config["person_identity"]["link_to_persons"]:
-            return None
-
-        # Initialize person identity manager if needed
-        if self.identity_manager is None:
-            try:
-                self.identity_manager = PersonIdentityManager(
-                    config=self.config.get("person_identity", {})
-                )
-            except Exception as e:
-                self.logger.warning(f"Failed to initialize PersonIdentityManager: {e}")
-                return None
-
-        # Look for person tracking data
-        video_name = Path(video_path).stem
-        person_data_paths = [
-            Path(video_path).parent / f"person_tracking_{video_name}.json",
-            Path("data") / f"person_tracking_{video_name}.json",
-            Path("demo_results") / f"person_tracking_{video_name}.json",
-        ]
-
-        for person_data_path in person_data_paths:
-            if person_data_path.exists():
-                try:
-                    with open(person_data_path) as f:
-                        person_data = json.load(f)
-
-                    # Extract annotations with person tracks
-                    if "annotations" in person_data:
-                        self.logger.info(
-                            f"Loaded person tracks from {person_data_path}"
-                        )
-                        return person_data["annotations"]
-                except Exception as e:
-                    self.logger.warning(
-                        f"Failed to load person data from {person_data_path}: {e}"
-                    )
-
-        self.logger.info("No person tracking data found")
-        return None
-
-    def _get_frame_person_annotations(
-        self, person_tracks: list[dict[str, Any]], image_id: int
-    ) -> list[dict[str, Any]]:
-        """Get person annotations for a specific frame."""
-        if not person_tracks:
-            return []
-
-        frame_persons = []
-        for ann in person_tracks:
-            if ann.get("image_id") == image_id:
-                frame_persons.append(ann)
-
-        return frame_persons
-
-    def _link_face_to_person(
-        self, face_bbox: list[float], person_annotations: list[dict[str, Any]]
-    ) -> dict[str, Any]:
-        """Link a face detection to a person using IoU matching."""
-        if not person_annotations:
-            return {}
-
-        iou_threshold = self.config["person_identity"]["iou_threshold"]
-        best_match = None
-        best_iou = 0.0
-
-        for person_ann in person_annotations:
-            person_bbox = person_ann.get("bbox", [])
-            if len(person_bbox) == 4:
-                iou = self._calculate_iou(face_bbox, person_bbox)
-                if iou > best_iou and iou >= iou_threshold:
-                    best_iou = iou
-                    best_match = person_ann
-
-        if best_match:
-            person_id = best_match.get("person_id", "unknown")
-            person_label = best_match.get("person_label", "unknown")
-            person_label_confidence = best_match.get("person_label_confidence", 0.0)
-            person_labeling_method = best_match.get("person_labeling_method", "unknown")
-
-            return {
-                "person_id": person_id,
-                "person_label": person_label,
-                "person_label_confidence": person_label_confidence,
-                "person_labeling_method": person_labeling_method,
-                "face_person_iou": best_iou,
-            }
-
-        return {}
-
-    def _calculate_iou(self, bbox1: list[float], bbox2: list[float]) -> float:
-        """Calculate Intersection over Union (IoU) between two bounding boxes."""
-        x1, y1, w1, h1 = bbox1
-        x2, y2, w2, h2 = bbox2
-
-        # Convert to corner coordinates
-        x1_max, y1_max = x1 + w1, y1 + h1
-        x2_max, y2_max = x2 + w2, y2 + h2
-
-        # Calculate intersection
-        inter_x1 = max(x1, x2)
-        inter_y1 = max(y1, y2)
-        inter_x2 = min(x1_max, x2_max)
-        inter_y2 = min(y1_max, y2_max)
-
-        if inter_x2 <= inter_x1 or inter_y2 <= inter_y1:
-            return 0.0
-
-        inter_area = (inter_x2 - inter_x1) * (inter_y2 - inter_y1)
-        area1 = w1 * h1
-        area2 = w2 * h2
-        union_area = area1 + area2 - inter_area
-
-        return inter_area / union_area if union_area > 0 else 0.0
 
     def get_schema(self) -> dict[str, Any]:
         """Get the output schema for OpenFace 3.0 face analysis annotations."""
@@ -495,10 +399,6 @@ class OpenFace3Pipeline(BasePipeline):
                 "person_labeling_method": "string",  # How person was labeled
                 "attributes": {
                     "action_units": "object",  # AU intensities and presence
-                    "head_pose": {
-                        "rotation": "array[3]",  # [rx, ry, rz] in radians
-                        "translation": "array[3]",  # [tx, ty, tz] in mm
-                    },
                     "gaze": {
                         "direction": "array[3]",  # 3D gaze direction vector
                         "left_eye": "array[2]",  # 2D gaze point for left eye
@@ -549,10 +449,17 @@ class OpenFace3Pipeline(BasePipeline):
         start_processing_time = time.time()
 
         # Load person tracking data for face-person linking
-        person_tracks = self._load_person_tracks(video_path)
+        person_config = self.config["person_identity"]
+        person_tracks = (
+            load_person_annotations(output_dir, Path(video_path).stem)
+            if output_dir
+            and person_config.get("enabled", True)
+            and person_config.get("link_to_persons", True)
+            else []
+        )
         if person_tracks:
             self.logger.info(f"Loaded {len(person_tracks)} person track annotations")
-        elif self.config["person_identity"]["require_person_id"]:
+        elif person_config["require_person_id"]:
             raise ValueError("Person tracking data required but not found")
 
         # Open video
@@ -622,22 +529,25 @@ class OpenFace3Pipeline(BasePipeline):
                 # Process frame with OpenFace 3.0
                 face_results = self._process_frame(frame, timestamp)
 
-                # Get person annotations for this frame
-                frame_persons = (
-                    self._get_frame_person_annotations(person_tracks, frame_idx + 1)
-                    if person_tracks
-                    else []
+                linked = link_faces_to_persons(
+                    [face["detection"]["bbox"] for face in face_results],
+                    persons_at(person_tracks, timestamp),
                 )
-
-                # Convert to COCO annotations with person linking
-                for face_result in face_results:
-                    # Get face bounding box for person linking
-                    face_bbox = face_result.get("bbox", [])
-
-                    # Link face to person
-                    person_info = self._link_face_to_person(face_bbox, frame_persons)
-
-                    # Create annotation with person information
+                for face_result, person in zip(face_results, linked, strict=True):
+                    person_info = (
+                        {
+                            "person_id": person["person_id"],
+                            "person_label": person.get("person_label", "unknown"),
+                            "person_label_confidence": person.get(
+                                "label_confidence", 0.0
+                            ),
+                            "person_labeling_method": person.get(
+                                "labeling_method", "none"
+                            ),
+                        }
+                        if person
+                        else None
+                    )
                     annotation = self._create_face_annotation(
                         annotation_id=annotation_id,
                         image_id=frame_idx + 1,
@@ -793,7 +703,7 @@ class OpenFace3Pipeline(BasePipeline):
                     # Advanced analysis with MultitaskPredictor
                     if self.multitask_predictor and w > 0 and h > 0:
                         try:
-                            au_output, pose_output, emotion_output = (
+                            emotion_output, gaze_output, au_output = (
                                 self.multitask_predictor.predict(face_roi)
                             )
 
@@ -803,19 +713,13 @@ class OpenFace3Pipeline(BasePipeline):
                                     au_output
                                 )
 
-                            if self.config["enable_head_pose"]:
-                                face_data["head_pose"] = self._parse_head_pose(
-                                    pose_output
-                                )
-
                             if self.config["enable_emotions"]:
                                 face_data["emotion"] = self._parse_emotions(
                                     emotion_output
                                 )
 
-                            # Note: Gaze processing would use pose_output or separate gaze model
                             if self.config["enable_gaze"]:
-                                face_data["gaze"] = self._parse_gaze(pose_output)
+                                face_data["gaze"] = self._parse_gaze(gaze_output)
 
                         except Exception as e:
                             self.logger.warning(
@@ -904,10 +808,6 @@ class OpenFace3Pipeline(BasePipeline):
         if "action_units" in face_data:
             openface_data["action_units"] = face_data["action_units"]
 
-        # Add head pose
-        if "head_pose" in face_data:
-            openface_data["head_pose"] = face_data["head_pose"]
-
         # Add gaze information
         if "gaze" in face_data:
             openface_data["gaze"] = face_data["gaze"]
@@ -984,7 +884,6 @@ class OpenFace3Pipeline(BasePipeline):
                 "facial_landmarks_98",
                 "3d_landmarks",
                 "action_units",
-                "head_pose",
                 "gaze_estimation",
                 "emotion_recognition",
                 "face_tracking",
@@ -1003,114 +902,45 @@ class OpenFace3Pipeline(BasePipeline):
         return info
 
     def _parse_action_units(self, au_output):
-        """Parse Action Units from MultitaskPredictor output."""
-        # au_output shape: (1, 8)
-        # Need to determine which AUs these 8 values represent
-        au_values = au_output.detach().cpu().numpy().flatten()
+        """The model's 8 AU scores, in its order (OpenFace 3.0's demo2.py).
 
-        # Standard FACS Action Units mapping (based on common OpenFace implementations)
-        au_mapping = {
-            0: "AU01_Inner_Brow_Raiser",
-            1: "AU02_Outer_Brow_Raiser",
-            2: "AU04_Brow_Lowerer",
-            3: "AU05_Upper_Lid_Raiser",
-            4: "AU06_Cheek_Raiser",
-            5: "AU07_Lid_Tightener",
-            6: "AU09_Nose_Wrinkler",
-            7: "AU10_Upper_Lip_Raiser",
-        }
-
-        action_units = {}
-        for idx, au_name in au_mapping.items():
-            intensity = float(au_values[idx])
-            # Convert to 0-5 intensity scale and presence detection
-            normalized_intensity = max(
-                0, min(5, (intensity + 4) * 1.25)
-            )  # Normalize range
-            presence = normalized_intensity > 0.5
-
-            action_units[au_name] = {
-                "intensity": normalized_intensity,
-                "presence": presence,
-            }
-
-        return action_units
-
-    def _parse_head_pose(self, pose_output):
-        """Parse head pose from MultitaskPredictor output."""
-        # pose_output shape: (1, 2)
-        pose_values = pose_output.detach().cpu().numpy().flatten()
-
-        # Determine which angles these represent (likely pitch and yaw)
+        Each is the AU's predicted chance of occurring, trained against 0/1
+        labels and thresholded at 0.5 (train_mix_au_dev.py); not an intensity.
+        """
+        scores = np.clip(au_output.detach().cpu().numpy().flatten(), 0.0, 1.0)
         return {
-            "pitch": float(pose_values[0]) * 180 / np.pi,  # Convert to degrees
-            "yaw": float(pose_values[1]) * 180 / np.pi,
-            "roll": 0.0,  # Not available from current output
-            "confidence": 0.8,  # Default confidence
+            name: {"score": float(score), "presence": bool(score > 0.5)}
+            for name, score in zip(AU_NAMES, scores, strict=True)
         }
 
     def _parse_emotions(self, emotion_output):
-        """Parse emotions from MultitaskPredictor output."""
-        # emotion_output shape: (1, 8)
-        emotion_probs = emotion_output.detach().cpu().numpy().flatten()
-
-        # Standard emotion mapping (common in facial expression research)
-        emotion_labels = [
-            "neutral",
-            "happiness",
-            "sadness",
-            "anger",
-            "fear",
-            "surprise",
-            "disgust",
-            "contempt",
-        ]
-
-        # Softmax normalization
-        exp_probs = np.exp(emotion_probs - np.max(emotion_probs))
-        normalized_probs = exp_probs / np.sum(exp_probs)
-
+        """The 8 AffectNet expressions, in the model's order (demo2.py)."""
+        logits = emotion_output.detach().cpu().numpy().flatten()
+        exp = np.exp(logits - np.max(logits))
+        normalized_probs = exp / np.sum(exp)
         probabilities = {
             label: float(prob)
-            for label, prob in zip(emotion_labels, normalized_probs, strict=False)
+            for label, prob in zip(EMOTION_LABELS, normalized_probs, strict=True)
         }
-
-        # Find dominant emotion
-        dominant_idx = np.argmax(normalized_probs)
-        dominant = emotion_labels[dominant_idx]
-
-        # Calculate valence and arousal
-        valence = self._calculate_valence(probabilities)
-        arousal = self._calculate_arousal(probabilities)
-
+        dominant_idx = int(np.argmax(normalized_probs))
         return {
-            "dominant": dominant,
+            "dominant": EMOTION_LABELS[dominant_idx],
             "probabilities": probabilities,
-            "valence": valence,
-            "arousal": arousal,
+            "valence": self._calculate_valence(probabilities),
+            "arousal": self._calculate_arousal(probabilities),
             "confidence": float(normalized_probs[dominant_idx]),
         }
 
-    def _parse_gaze(self, pose_output):
-        """Parse gaze from MultitaskPredictor output using head pose as proxy."""
-        # For now, use head pose as gaze direction proxy
-        # In future versions, this could use a dedicated gaze model
-        pose_values = pose_output.detach().cpu().numpy().flatten()
-
-        # Convert head pose to gaze direction vector
-        pitch = pose_values[0]
-        yaw = pose_values[1]
-
-        # Convert to 3D direction vector
-        direction_x = np.sin(yaw) * np.cos(pitch)
-        direction_y = -np.sin(pitch)
-        direction_z = np.cos(yaw) * np.cos(pitch)
-
+    def _parse_gaze(self, gaze_output):
+        """Gaze (yaw, pitch) in radians, and as a 3D direction the way
+        OpenFace 3.0's demo2.py converts it."""
+        yaw, pitch = (float(v) for v in gaze_output.detach().cpu().numpy().flatten())
         return {
-            "direction_x": float(direction_x),
-            "direction_y": float(direction_y),
-            "direction_z": float(direction_z),
-            "confidence": 0.7,  # Lower confidence since this is head pose proxy
+            "yaw": yaw,
+            "pitch": pitch,
+            "direction_x": float(-np.cos(pitch) * np.sin(yaw)),
+            "direction_y": float(-np.sin(pitch)),
+            "direction_z": float(-np.cos(pitch) * np.cos(yaw)),
         }
 
     def _calculate_valence(self, probabilities):

@@ -1,6 +1,8 @@
 """Provenance records and how they are stamped into output files (spec 017)."""
 
+import hashlib
 import json
+import os
 
 from videoannotator import provenance
 from videoannotator.provenance import (
@@ -41,6 +43,13 @@ def test_record_has_every_field():
     assert "vlm" not in record
 
 
+def test_a_bare_record_has_empty_settings_and_determinism():
+    record = _record()
+    assert record["models"] == []
+    assert record["settings"] == {}
+    assert record["determinism"] == {}
+
+
 def test_secrets_are_redacted_at_any_depth():
     settings = {
         "huggingface_token": "hf_x",
@@ -60,6 +69,22 @@ def test_secrets_are_redacted_at_any_depth():
     }
 
 
+def test_paths_in_settings_are_recorded_as_text(tmp_path):
+    assert redact({"model": tmp_path / "w.pt"}) == {"model": str(tmp_path / "w.pt")}
+
+
+def test_different_files_have_different_hashes(tmp_path):
+    a, b = tmp_path / "a.pt", tmp_path / "b.pt"
+    a.write_bytes(b"one")
+    b.write_bytes(b"two")
+    # Same size and time: only the path tells them apart.
+    os.utime(a, (1_700_000_000, 1_700_000_000))
+    os.utime(b, (1_700_000_000, 1_700_000_000))
+    assert file_sha256(a) != file_sha256(b)
+    a.write_bytes(b"changed, and longer")
+    assert file_sha256(a) == hashlib.sha256(b"changed, and longer").hexdigest()
+
+
 def test_weights_hash_is_cached(tmp_path, monkeypatch):
     weights = tmp_path / "w.pt"
     weights.write_bytes(b"weights")
@@ -74,6 +99,37 @@ def test_weights_hash_is_cached(tmp_path, monkeypatch):
     assert weights_ref("w", "file", tmp_path / "missing.pt").revision_note
 
 
+def test_a_models_weights_are_recorded_with_their_sha256(tmp_path):
+    """Which weights exactly (spec 017): a run records the file's hash, so a
+    result can be traced to the weights that made it (spec 032 FR-022)."""
+    import hashlib
+
+    weights = tmp_path / "yolo11n.pt"
+    weights.write_bytes(b"the weights")
+
+    ref = weights_ref("yolo11n", "ultralytics", weights)
+
+    assert ref.to_dict() == {
+        "name": "yolo11n",
+        "source": "ultralytics",
+        "revision": hashlib.sha256(b"the weights").hexdigest(),
+        "revision_kind": "sha256",
+    }
+
+
+def test_weights_that_cant_be_found_are_recorded_as_unknown(tmp_path):
+    for missing in (None, tmp_path / "missing.pt"):
+        ref = weights_ref("yolo11n", "ultralytics", missing)
+
+        assert ref.to_dict() == {
+            "name": "yolo11n",
+            "source": "ultralytics",
+            "revision": None,
+            "revision_kind": "unknown",
+            "revision_note": "weights file not found",
+        }
+
+
 def test_json_round_trip_and_restamp(tmp_path):
     path = tmp_path / "clip_person_tracking.json"
     path.write_text(json.dumps({"images": [], "annotations": [{"id": 1}]}))
@@ -81,6 +137,8 @@ def test_json_round_trip_and_restamp(tmp_path):
     stamp_file(path, _record(job_id="b"))
     data = json.loads(path.read_text())
     assert data["annotations"] == [{"id": 1}]
+    assert data["provenance"]["job_id"] == "b"
+    assert not companion_path(path).exists()
     assert read_record(path)["job_id"] == "b"
 
 
@@ -112,4 +170,19 @@ def test_rttm_gets_a_companion(tmp_path):
 def test_unstamped_file_has_no_record(tmp_path):
     path = tmp_path / "old.json"
     path.write_text("{}")
+    assert read_record(path) is None
+
+
+def test_a_json_file_that_isnt_an_object_gets_a_companion(tmp_path):
+    path = tmp_path / "clip_scene_detection.JSON"
+    path.write_text("[1, 2]")
+    stamp_file(path, _record(job_id="a"))
+    assert path.read_text() == "[1, 2]"
+    assert json.loads(companion_path(path).read_text())["job_id"] == "a"
+    assert read_record(path)["job_id"] == "a"
+
+
+def test_a_json_file_that_isnt_an_object_has_no_record_of_its_own(tmp_path):
+    path = tmp_path / "list.json"
+    path.write_text("[1, 2]")
     assert read_record(path) is None

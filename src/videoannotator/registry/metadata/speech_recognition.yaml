@@ -1,5 +1,5 @@
 name: speech_recognition
-display_name: Speech Recognition
+display_name: Whisper large-v3-turbo
 title: "Speech: what was said"
 summary: >-
   Transcribes speech into timed text, with the time of each word.
@@ -77,6 +77,30 @@ config_schema:
     type: float
     default: 0.0
     description: Temperature for sampling (0.0 for deterministic)
+  temperature_fallback:
+    group: technical
+    label: "Retry repeated or unsure text"
+    type: boolean
+    default: false
+    description: >-
+      Decode a stretch that comes out looping, or that the model is unsure of, again at a higher
+      temperature, in steps of 0.2 up to 1.0. Off by default: the retries sample at random, so
+      the same video gives a different transcript each run; loops are shortened instead
+      (shorten_repeats).
+    reason: "On by default from 2026-10-30 (UAT #66), off again from 2026-11-25 (UAT #76): on five BabyJokes clips the retries replaced loops with run-to-run differences (one clip came out as \"Oh, man\" four times, \"Oh, no, no, no!\", and 900 characters of \"nom\" in three runs), and sometimes with invented text. At 0.0 the same clip gives the same transcript every time."
+    reason_source: https://github.com/InfantLab/VideoAnnotator/blob/master/docs/development/speech_models_v1.7.0.md
+  shorten_repeats:
+    group: behavioural
+    label: "Shorten repeated text"
+    type: integer
+    min: 0
+    default: 8
+    description: >-
+      Whisper can write one word or phrase dozens of times over ("no, no, no…" for 17 s). A word,
+      or a phrase of up to three words, repeated more than this many times in a row keeps this
+      many, then "[…]"; so do runs of identical lines. 0 keeps the transcript as decoded.
+    reason: "Loops run to dozens or hundreds of repeats; real repetition in baby games is shorter (a parent says \"peekaboo\" six times in one BabyJokes clip), so 8 keeps it. UAT #76."
+    reason_source: https://github.com/InfantLab/VideoAnnotator/blob/master/docs/development/speech_models_v1.7.0.md
   patience:
     group: technical
     label: "Beam search patience"
@@ -177,3 +201,23 @@ citations:
         pages = {28492--28518},
         year = {2023}
       }
+
+# Roadmap v1.7.0 Phase 3: the model card (docs/pipelines_spec.md, `pipelines describe`).
+model_card:
+  model: 'Whisper large-v3-turbo (OpenAI): large-v3 pruned from 32 decoder layers to 4 and fine-tuned,
+    run on faster-whisper (a CTranslate2 conversion).'
+  trained_on: 'Turbo''s own training data isn''t stated (its model card: "No information provided"); Whisper
+    models were trained on more than 5 million hours of labelled audio. Nothing in particular on child-directed
+    speech or infant vocalisations.'
+  licence: MIT (the weights, faster-whisper and the conversion).
+  known_failures:
+  - 'Loops on repetitive child-directed speech and laughter: on BabyJokes, "no" about 240 times over 17
+    s of Nom Nom Nom. More than 8 repeats are shortened to `[…]` and the segment marked `repeats_shortened`:
+    listen to those stretches.'
+  - Writes text that wasn't said, especially on non-speech audio, such as "Thank you." at the end of a
+    clip.
+  - 'The language is detected per video unless set: a 4 s clip of an infant squealing came out as Korean.
+    Set `language` when you know it.'
+  - Infant vocalisations are mostly not transcribed, so a transcript isn't a measure of infant vocal activity.
+  - With `temperature_fallback` on (off by default), the same video gives a different transcript on each
+    run.

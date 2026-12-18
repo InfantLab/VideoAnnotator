@@ -1,5 +1,5 @@
 name: person_tracking
-display_name: Person Tracking & Pose
+display_name: YOLO26 pose
 title: "People: where they are and how they move"
 summary: >-
   Finds each person in each sampled frame, follows them through the video, and marks 17 body points (nose, shoulders, wrists, knees and so on).
@@ -65,6 +65,15 @@ config_schema:
     type: boolean
     default: true
     description: Enable tracking logic
+  guess_roles_by_size:
+    group: behavioural
+    label: "Label people parent or infant by size"
+    type: boolean
+    default: false
+    description: >-
+      Calls each person "parent" or "infant" from how tall their box is in the frame. A guess that
+      fits a parent and baby filmed together, and is often wrong (a baby held up close, an adult
+      far away). Off by default: tracks are numbered, and which one is whom is for your analysis.
 examples:
   - cli: videoannotator job submit demo.mp4 --pipelines person_tracking
     description: Submit person tracking job
@@ -99,3 +108,20 @@ citations:
         year = {2022},
         doi = {10.1007/978-3-031-20047-2_1}
       }
+
+# Roadmap v1.7.0 Phase 3: the model card (docs/pipelines_spec.md, `pipelines describe`).
+model_card:
+  model: YOLO26n-pose (Ultralytics), the smallest YOLO26 pose model, with the ByteTrack tracker to follow
+    each person from frame to frame.
+  trained_on: 'COCO Keypoints: everyday photos from the web with 17 body points marked on each person.
+    Not chosen for infants or for home video.'
+  licence: AGPL-3.0 for the code and the weights, or an Ultralytics Enterprise licence. Research use is
+    fine; building it into closed software, or running it as a service for others, needs that software
+    under AGPL-3.0 or the enterprise licence.
+  known_failures:
+  - 'Infants are missed: on 12 BabyJokes home-webcam clips the baby wasn''t detected at all in 3 (2026-11-26).'
+  - When people overlap or leave the frame, the tracker can give the same person a new number. Count people
+    from what you see on the Video page, not from the numbers.
+  - 'Which person is the parent and which the infant isn''t decided: labelling by size is off by default,
+    because the smaller person isn''t always the baby.'
+  - Body points out of view are still given a position, with low confidence. Filter points by their confidence.

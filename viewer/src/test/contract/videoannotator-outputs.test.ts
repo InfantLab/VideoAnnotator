@@ -60,6 +60,26 @@ async function loadLikeArtifactsZipFrom(dir: string) {
   return mergeAnnotationData(detected);
 }
 
+function fakeVideoMetadata() {
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  // jsdom can't decode video; report metadata as soon as a source is set.
+  const createElement = document.createElement.bind(document);
+  vi.spyOn(document, 'createElement').mockImplementation((tag: string, options?: ElementCreationOptions) => {
+    const element = createElement(tag, options);
+    if (tag === 'video') {
+      Object.defineProperties(element, {
+        duration: { value: 20 },
+        videoWidth: { value: 1280 },
+        videoHeight: { value: 720 },
+        src: { set: () => queueMicrotask(() => (element as HTMLVideoElement).onloadedmetadata?.(new Event('loadedmetadata'))) },
+      });
+    }
+    return element;
+  });
+  URL.createObjectURL = vi.fn(() => 'blob:video');
+  URL.revokeObjectURL = vi.fn();
+}
+
 describe.each([
   ['current', CURRENT],
   ['legacy (no provenance)', LEGACY],
@@ -69,25 +89,7 @@ describe.each([
   const loadLikeArtifactsZip = () => loadLikeArtifactsZipFrom(FIXTURES);
   const isLegacy = FIXTURES === LEGACY;
 
-  beforeEach(() => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    // jsdom can't decode video; report metadata as soon as a source is set.
-    const createElement = document.createElement.bind(document);
-    vi.spyOn(document, 'createElement').mockImplementation((tag: string, options?: ElementCreationOptions) => {
-      const element = createElement(tag, options);
-      if (tag === 'video') {
-        Object.defineProperties(element, {
-          duration: { value: 20 },
-          videoWidth: { value: 1280 },
-          videoHeight: { value: 720 },
-          src: { set: () => queueMicrotask(() => (element as HTMLVideoElement).onloadedmetadata?.(new Event('loadedmetadata'))) },
-        });
-      }
-      return element;
-    });
-    URL.createObjectURL = vi.fn(() => 'blob:video');
-    URL.revokeObjectURL = vi.fn();
-  });
+  beforeEach(fakeVideoMetadata);
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -206,5 +208,62 @@ describe('VideoAnnotator ELAN export → viewer', () => {
     expect([...new Set(annotations.map((a) => a.tier))].sort()).toEqual([...tiers].sort());
     const speech = annotations.filter((a) => a.tier === 'speech_recognition speech');
     expect(speech[0]).toMatchObject({ value: 'Ready, baby girl?', startSec: 0, endSec: 1.34 });
+  });
+});
+
+// Spec 027: a run from Ask AI, stopped after 4 of 7 samples, writes the same
+// annotations with additive fields (frame_times, status, vlm_progress, vlm_skipped).
+describe('a stopped Ask AI run → viewer', () => {
+  const ASK_AI = path.join(CURRENT, 'ask_ai');
+  beforeEach(fakeVideoMetadata);
+  afterEach(() => vi.restoreAllMocks());
+
+  it('reads the same annotations as a run without the new fields', async () => {
+    const stopped = fixtureIn(ASK_AI, 'demo_clip_vlm_annotation_stopped.json');
+    const detected = await detectFileType(stopped);
+    expect(detected.type).toBe('vlm_annotation');
+    const video = { file: new File(['video'], 'demo_clip.mp4', { type: 'video/mp4' }), type: 'video' as const, confidence: 1 };
+    const { data, metadata } = await mergeAnnotationData([detected, video]);
+    expect(metadata.warnings).toEqual([]);
+    expect(data.vlm_annotations).toHaveLength(3);
+
+    const plain = await mergeAnnotationData([await detectFileType(fixtureIn(CURRENT, 'demo_clip_vlm_annotation.json')), video]);
+    expect(data.vlm_annotations?.slice(0, 2)).toEqual(plain.data.vlm_annotations?.slice(0, 2));
+  });
+});
+
+// Spec 033: a shaped question's answers and a clip run add fields the viewer reads past.
+describe('shaped and clip Ask AI runs → viewer', () => {
+  const ASK_AI = path.join(CURRENT, 'ask_ai');
+  beforeEach(fakeVideoMetadata);
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(['demo_clip_vlm_annotation_shaped.json', 'demo_clip_vlm_annotation_clip.json'])('reads %s', async (name) => {
+    const detected = await detectFileType(fixtureIn(ASK_AI, name));
+    expect(detected.type).toBe('vlm_annotation');
+    const video = { file: new File(['video'], 'demo_clip.mp4', { type: 'video/mp4' }), type: 'video' as const, confidence: 1 };
+    const { data, metadata } = await mergeAnnotationData([detected, video]);
+    expect(metadata.warnings).toEqual([]);
+    expect(data.vlm_annotations).toHaveLength(3);
+  });
+});
+
+// Spec 028: every measure VideoAnnotator writes has a lane of its own on the
+// Video page; a generic `other:` lane is only for outputs the viewer doesn't know.
+describe('VideoAnnotator outputs → Video page lanes', () => {
+  it.each([
+    ['current', CURRENT],
+    ['legacy', LEGACY],
+    ['stopped Ask AI run', path.join(CURRENT, 'ask_ai')],
+  ])('builds lanes from the %s fixtures with no generic lane', async (_name, dir) => {
+    const { rowsFromFiles } = await import('@/lib/table/rows');
+    const { buildLanes } = await import('@/lib/lanes');
+    const files = readdirSync(dir)
+      .filter((name) => name.startsWith('demo_clip_'))
+      // Named as a run writes it (the fixture's name marks it as the stopped one).
+      .map((name) => ({ name: name.replace('_stopped', ''), text: readFileSync(path.join(dir, name), 'utf8') }));
+    const lanes = buildLanes(rowsFromFiles(files, 'demo_clip'), []);
+    expect(lanes.length).toBeGreaterThan(0);
+    expect(lanes.filter((l) => l.kind.startsWith('other:')).map((l) => l.kind)).toEqual([]);
   });
 });

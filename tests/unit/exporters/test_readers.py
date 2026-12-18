@@ -68,11 +68,28 @@ def test_deepface_face_emotion_age_gender(folder):
         assert by_measure["gender"][0].label == a["gender"]
     else:
         assert "age" not in by_measure and "gender" not in by_measure
-    # face_id is an index within the frame, not a track.
-    assert event.track == ""
+    # face_id is an index within the frame, not a track; a linked person is.
+    assert event.track == a.get("person_id", "")
 
 
-def test_openface3_action_units_pose_gaze():
+def test_a_face_linked_to_a_person_takes_its_track(tmp_path):
+    native = _coco("demo_clip_face_detections.json")
+    native["annotations"] = native["annotations"][:2]
+    native["annotations"][0]["person_id"] = "person_clip_001"
+    native["annotations"][1]["person_id"] = "unknown"
+    path = tmp_path / "clip_face_detections.json"
+    path.write_text(json.dumps(native))
+    assert [e.track for e in read_deepface(path).events] == ["person_clip_001", ""]
+
+    native = _coco("demo_clip_openface3_analysis.json")
+    native["annotations"] = native["annotations"][:2]
+    native["annotations"][0]["person_id"] = "person_clip_002"
+    path = tmp_path / "clip_openface3_analysis.json"
+    path.write_text(json.dumps(native))
+    assert read_openface3(path).events[0].track == "person_clip_002"
+
+
+def test_openface3_action_units_and_gaze():
     native = _coco("demo_clip_openface3_analysis.json")
     events = read_openface3(FIXTURES / "demo_clip_openface3_analysis.json").events
     assert len(events) == len(native["annotations"])
@@ -81,7 +98,9 @@ def test_openface3_action_units_pose_gaze():
         assert event.start == features["timestamp"]
         assert event.box == tuple(a["bbox"])
         units = {m.label: m.value for m in event.measures if m.measure == "action_unit"}
-        assert units == {k: v["intensity"] for k, v in features["action_units"].items()}
+        assert units == {k: v["score"] for k, v in features["action_units"].items()}
+        assert "AU12_Lip_Corner_Puller" in units
+        assert all(0 <= v <= 1 for v in units.values())
         presence = {
             m.label: m.value
             for m in event.measures
@@ -90,11 +109,12 @@ def test_openface3_action_units_pose_gaze():
         assert presence == {
             k: int(v["presence"]) for k, v in features["action_units"].items()
         }
-        pose = {m.label: m.value for m in event.measures if m.measure == "head_pose"}
-        assert pose == {k: features["head_pose"][k] for k in ("pitch", "yaw", "roll")}
-        gaze = [m for m in event.measures if m.measure == "gaze"]
-        assert {m.label for m in gaze} == {"direction_x", "direction_y", "direction_z"}
-        assert all(m.confidence == features["gaze"]["confidence"] for m in gaze)
+        assert not [m for m in event.measures if m.measure == "head_pose"]
+        gaze = {m.label: m.value for m in event.measures if m.measure == "gaze"}
+        assert gaze == {
+            k: features["gaze"][k]
+            for k in ("yaw", "pitch", "direction_x", "direction_y", "direction_z")
+        }
 
 
 def test_openface3_emotion_when_enabled(tmp_path):
@@ -222,3 +242,14 @@ def test_malformed_files_raise_reader_error(tmp_path, reader, content):
 def test_classify(name, expected):
     kind, stem = classify(Path(name))
     assert (kind.kind if kind else None, stem) == expected
+
+
+def test_vlm_ignores_the_fields_a_run_adds_as_it_goes():
+    """Spec 027: frame_times, status, vlm_progress and vlm_skipped are additive."""
+    path = FIXTURES / "ask_ai" / "demo_clip_vlm_annotation_stopped.json"
+    stopped = read_vlm(path)
+    plain = read_vlm(FIXTURES / "demo_clip_vlm_annotation.json")
+    assert len(stopped.events) == 3
+    assert stopped.events[:2] == plain.events[:2]
+    assert stopped.annotated_model == plain.annotated_model
+    assert stopped.events[2].measures[0].label == "ERROR: model timed out"

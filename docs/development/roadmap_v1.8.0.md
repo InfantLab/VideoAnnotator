@@ -116,6 +116,10 @@ plugin/backend seam from Phase 1 is real, not aspirational.
 
 ### Phase 3: Server-Side Timeseries Post-Processing (pandas)
 
+> **Moved to v1.7.0 (2026-10-19)** for simple metrics (per-person average deltas of pose
+> keypoints), so the new viewer can show them; see `roadmap_v1.7.0.md` Phase 1 and spec 023.
+> What remains here is extending the pattern to other pipelines.
+
 **Problem**: Per-frame annotations (person bounding boxes/keypoints) ship as static per-frame COCO
 records; anything temporal — e.g. how far a tracked person moved between frames — is currently left
 to Video Annotation Viewer to compute client-side, where compute is more constrained than the
@@ -162,6 +166,24 @@ which other pipelines share it. Builds on v1.6.0's single models directory
 
 **Reference**: raised in the v1.5.0 end-to-end run (2026-09-28), after a container rebuild silently
 deleted every cached model. Write a spec before implementing.
+
+---
+
+### Phase 5: Corpus Summary (spec 010, only if the pilot asks)
+
+**Problem**: a project shows each video's results (spec 029, Videos), but not the project as a
+whole: how often each answer came up across its videos, or how well Ask AI agreed with a human
+coder's ELAN files where there are some.
+
+**Solution**, if pilot labs want it inside the viewer rather than from the results table in R:
+- [ ] A label distribution across a project's videos, for one question with short-label or
+      Fields answers, latest run per video.
+- [ ] An agreement rate with ELAN ground truth, saying how many videos it covers; needs a way
+      to pair videos with ELAN files and answers with tiers.
+
+**Reference**: [`specs/010-corpus-analysis-foundations`](../../specs/010-corpus-analysis-foundations/spec.md)
+(deferred from v1.7.0 on 2026-10-28; see its Decision). Rewrite the spec in the viewer's words
+before implementing.
 
 ---
 

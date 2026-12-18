@@ -42,6 +42,8 @@ describe('useConfigValidation', () => {
         it('should debounce validation calls by 500ms', async () => {
             const mockResult: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [],
             };
@@ -78,6 +80,8 @@ describe('useConfigValidation', () => {
         it('should reset debounce timer on each config change', async () => {
             const mockResult: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [],
             };
@@ -117,6 +121,8 @@ describe('useConfigValidation', () => {
         it('should cache results by config hash', async () => {
             const mockResult: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [],
             };
@@ -148,6 +154,8 @@ describe('useConfigValidation', () => {
         it('should not use cache for different configs', async () => {
             const mockResult: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [],
             };
@@ -180,6 +188,8 @@ describe('useConfigValidation', () => {
         it('should treat object property order differences as same config', async () => {
             const mockResult: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [],
             };
@@ -214,13 +224,14 @@ describe('useConfigValidation', () => {
         it('should return validation results', async () => {
             const mockResult: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'scene_detection.threshold',
                         message: 'Threshold must be between 0 and 1',
-                        severity: 'error',
                         hint: 'Try a value like 0.3',
-                        error_code: 'VALUE_OUT_OF_RANGE',
+                        code: 'VALUE_OUT_OF_RANGE', pipeline: 'test',
                     },
                 ],
                 warnings: [],
@@ -268,6 +279,8 @@ describe('useConfigValidation', () => {
             // Resolve validation
             resolveValidation!({
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [],
             });
@@ -298,12 +311,16 @@ describe('useConfigValidation', () => {
         it('should clear previous results when validating new config', async () => {
             const mockResult1: ConfigValidationResult = {
                 valid: false,
-                errors: [{ field: 'test', message: 'Error 1', severity: 'error', error_code: 'ERROR_1' }],
+                message: '',
+                pipelines_validated: [],
+                errors: [{ field: 'test', message: 'Error 1', code: 'ERROR_1', pipeline: 'test' }],
                 warnings: [],
             };
 
             const mockResult2: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [],
             };
@@ -337,6 +354,8 @@ describe('useConfigValidation', () => {
         it('should allow immediate validation without debounce', async () => {
             const mockResult: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [],
             };

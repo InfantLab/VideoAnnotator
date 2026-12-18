@@ -430,6 +430,8 @@ class TestLargeFolders:
         for i in range(1000):
             (folder / f"v{i:04d}.mp4").write_bytes(b"")
         monkeypatch.setattr(ingest_module, "INGEST_ROOTS", str(tmp_path))
+        # Timed warm: the first request pays for imports, not for the scan.
+        client.get("/api/v1/ingest/scan", params={"path": str(tmp_path)})
         start = time.monotonic()
         response = client.get("/api/v1/ingest/scan", params={"path": str(folder)})
         assert response.status_code == 200

@@ -59,11 +59,34 @@ def apply_scipy_compatibility_patch():
 apply_scipy_compatibility_patch()
 
 
+def _warm_video_index() -> None:
+    """Build the video index behind startup, so the first Videos page doesn't
+    wait for it (seconds with a few thousand jobs on a slow disk, UAT #73)."""
+    import threading
+
+    def warm() -> None:
+        try:
+            from ..storage.config import get_storage_root
+            from ..video_index import cached_index
+            from .database import get_storage_backend
+
+            cached_index(get_storage_backend(), uploads_root=get_storage_root())
+        except Exception:
+            logger.exception("Building the video index at startup failed")
+
+    threading.Thread(target=warm, name="video-index-warm", daemon=True).start()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan manager."""
     # Startup
     logger.info("VideoAnnotator API server starting up...", extra={"event": "startup"})
+
+    # Uvicorn's handlers exist by now; redact model server keys there too.
+    from ..secrets_store import install_key_redaction
+
+    install_key_redaction()
 
     from ..version import warn_if_unsupported_python
 
@@ -107,6 +130,18 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as e:
         logger.error(f"Database table creation failed: {e}")
         # Don't fail startup if this fails, but log prominently
+
+    # spec 027: a try being answered when the server stopped will never finish.
+    try:
+        from .. import ask_history
+        from ..database.database import SessionLocal
+
+        with SessionLocal() as db:
+            stopped = ask_history.stop_running_tries(db)
+        if stopped:
+            logger.info(f"Marked {stopped} unfinished Ask AI tries as stopped")
+    except Exception as e:
+        logger.error(f"Could not mark unfinished Ask AI tries as stopped: {e}")
 
     # Run database migrations (v1.3.0)
     try:
@@ -220,6 +255,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             "Background job processing started",
             extra={"component": "background_tasks"},
         )
+        _warm_video_index()
     else:
         logger.warning(
             "Background job processing disabled (VIDEOANNOTATOR_BACKGROUND_PROCESSING)",
@@ -405,7 +441,10 @@ def create_app() -> FastAPI:
 <script>
   var token = {json.dumps(token)};
   var url = {json.dumps(url)};
-  if (token) {{ localStorage.setItem('videoannotator_api_token', token); }}
+  if (token) {{
+    localStorage.setItem('videoannotator_api_token', token);
+    sessionStorage.setItem('videoannotator_just_connected', '1');
+  }}
   if (url) {{ localStorage.setItem('videoannotator_api_url', url); }}
   window.location.replace('/viewer/');
 </script>

@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from ...validation.models import FieldError, FieldWarning
 from ...validation.validator import ConfigValidator
 from ..errors import APIError
 
@@ -21,12 +22,24 @@ class ConfigValidationRequest(BaseModel):
     selected_pipelines: list[str]
 
 
+class PipelineFieldError(FieldError):
+    """A configuration error, and the pipeline whose settings have it."""
+
+    pipeline: str
+
+
+class PipelineFieldWarning(FieldWarning):
+    """A configuration warning, and the pipeline whose settings have it."""
+
+    pipeline: str
+
+
 class ConfigValidationResponse(BaseModel):
     """Response for config validation."""
 
     valid: bool
-    errors: list[dict[str, Any]]
-    warnings: list[dict[str, Any]]
+    errors: list[PipelineFieldError]
+    warnings: list[PipelineFieldWarning]
     message: str
     pipelines_validated: list[str]
 
@@ -73,8 +86,8 @@ async def validate_config(request: ConfigValidationRequest) -> ConfigValidationR
         results = validator.validate_batch(pipeline_configs)
 
         # Aggregate results
-        all_errors = []
-        all_warnings = []
+        all_errors: list[PipelineFieldError] = []
+        all_warnings: list[PipelineFieldWarning] = []
         valid_pipelines = []
         invalid_pipelines = []
 
@@ -84,17 +97,14 @@ async def validate_config(request: ConfigValidationRequest) -> ConfigValidationR
             else:
                 invalid_pipelines.append(pipeline_name)
 
-            # Add pipeline context to errors
-            for error in result.errors:
-                error_dict = error.model_dump()
-                error_dict["pipeline"] = pipeline_name
-                all_errors.append(error_dict)
-
-            # Add pipeline context to warnings
-            for warning in result.warnings:
-                warning_dict = warning.model_dump()
-                warning_dict["pipeline"] = pipeline_name
-                all_warnings.append(warning_dict)
+            all_errors.extend(
+                PipelineFieldError(**e.model_dump(), pipeline=pipeline_name)
+                for e in result.errors
+            )
+            all_warnings.extend(
+                PipelineFieldWarning(**w.model_dump(), pipeline=pipeline_name)
+                for w in result.warnings
+            )
 
         # Build message
         overall_valid = len(invalid_pipelines) == 0

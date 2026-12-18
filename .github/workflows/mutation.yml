@@ -1,0 +1,57 @@
+# The weekly mutation report (spec 032 FR-020/021, contracts/mutation.md).
+#
+# mutmut changes the code one small step at a time and runs the tests; a change
+# no test notices is a survivor. One job per group. The report is the job's
+# summary and an artifact. It never fails the workflow and never runs on pull
+# requests: a survivor is something to read, not a broken build.
+name: Mutation report
+
+on:
+  schedule:
+    - cron: "41 3 * * 1"  # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [provenance, exporters, jobpath]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.2.0  # no moving major tags since v8
+        with:
+          enable-cache: true
+
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install the server
+        run: uv sync --dev --all-extras
+
+      - name: Mutation report (${{ matrix.group }})
+        run: |
+          uv run python tests/mutation/report.py --group ${{ matrix.group }} \
+            --output mutation-${{ matrix.group }}.md
+          cat mutation-${{ matrix.group }}.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-${{ matrix.group }}
+          path: mutation-${{ matrix.group }}.md
+          if-no-files-found: warn

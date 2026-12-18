@@ -7,6 +7,219 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-18
+
+The public release: the new viewer, organised around videos, with Ask AI and the Video page;
+model servers; and the tests that gate a release.
+
+### Added
+
+- **Model servers** (spec 033): Ask AI and `vlm_annotation` can use an OpenAI-compatible server
+  — llama.cpp's `llama-server`, vLLM, LM Studio, SGLang, Ollama's own `/v1` or a hosted API — as
+  well as Ollama (`backend: openai_compatible`; no `backend` is Ollama, as before). Settings →
+  Model servers lists, checks, adds and removes servers; Ask AI and New run choose one. Keys are
+  typed in Settings (kept in `model_server_keys.json` beside the database, never shown again) or
+  named as an environment variable; never in a run's settings, results, provenance, exports or
+  logs. `/api/v1/model-servers`, `videoannotator model-servers list|add|check|remove`.
+- **Answer shapes**: a question can name its answer's fields (one of a list, yes/no, a number,
+  short text). The server is asked for that shape and every answer is checked against it; answers
+  carry `fields`, `fit` and `fit_problem`, and one that doesn't fit is shown as such, never as a
+  value. Ask AI suggests fields from the question, or by asking the model. The table gains
+  `vlm.<field>`, `vlm_fit` and `vlm_fit_problem` measures (format unchanged); a new answers file
+  has one column per field (`/ask/entries/{id}/export/wide`, `/jobs/{id}/export/wide`).
+- **A short clip per sample** (`sampling_mode: clip`) for servers and models that take video
+  (vLLM with Qwen-VL), offered only where a check with a synthetic clip says the model takes it.
+- **A remote-servers switch**, off on a fresh install: an administrator switches it on in Settings
+  (with a warning), `VIDEOANNOTATOR_REMOTE_MODEL_SERVERS=on|off` fixes it. Enforced for Ask AI,
+  previews, job submission and the pipeline itself.
+- `job submit --config` reads YAML as well as JSON.
+
+### Changed
+
+- **Faces are linked to people** (UAT #75): in a run with person tracking, each face (face
+  analysis and OpenFace 3) is linked to the person track whose head points (nose, eyes, ears) fall
+  inside it, and its rows in the table and ELAN share that person's `track`. Person tracking now
+  runs first in a job so its tracks are there. Before, the link was on by default but never made:
+  the face pipelines looked for a file name person tracking doesn't write, face analysis's frame
+  lookup was a stub, and matching by box overlap couldn't link a face to its much larger body box.
+  Faces with no person to link to keep an empty `track`, as before.
+- **Person tracking no longer labels people "parent" or "infant" by default**. That guess from box
+  height suits one kind of study and is often wrong (in a BabyJokes clip it called both people
+  "parent"). `guess_roles_by_size: true` turns it back on; tracks are numbered either way.
+- **The Docker image builds on Ubuntu 26.04 LTS** (was 24.04). Python stays 3.13 from uv; the
+  system packages (ffmpeg, OpenCV's libraries) are unchanged.
+- **Speech recognition gives the same transcript every run, with loops shortened** (UAT #66,
+  #76). Whisper can write one word over and over on repetitive child-directed speech, laughter or
+  noise (a 7 s clip of "om nom nom" came out as "nom" 223 times). A word or phrase (up to six
+  words) repeated more than 8 times in a row now keeps 8, followed by `[…]`, and so do runs of
+  identical lines; the segment is marked `repeats_shortened`. `shorten_repeats: 0` keeps the
+  transcript as decoded. Decoding stays at one temperature: Whisper's temperature fallback
+  (`temperature_fallback: true`, off by default) removes some loops but samples at random, so the
+  same video gave a different transcript each run. The demo clip's transcript is unchanged.
+  Comparison of Whisper sizes, Qwen3-ASR and Parakeet: `docs/development/speech_models_v1.7.0.md`.
+
+- **A remote model server needs the switch** (spec 033): a remote address confirmed since this
+  version needs remote servers switched on as well; addresses confirmed before it keep working
+  without the switch. `GET /ask/endpoint` adds `sendable` and `before_switch`.
+- `vlm_annotation` annotations from an OpenAI-compatible server have `load_time` and
+  `tokens_per_sec` `null` where the server doesn't report them; the viewer reads either.
+
+- **The viewer is organised around videos** (spec 029). The nav is **Home · Videos · Ask AI ·
+  Pipelines**, with the runs going on, **Help** and **Settings**. Jobs, Job detail, Batch detail,
+  Results, Datasets, New job and Getting started are gone; every old address redirects (`/jobs` and
+  `/batches` to Videos, `/jobs/<id>` and `/view/<id>` to the Video page on that run,
+  `/batches/<id>` to the run on Videos, `/jobs/new` to New run, `/getting-started` to Help). The
+  viewer opens on Videos once the server has results, else on Home.
+- **Words**: the viewer says video, folder, run, project, workflow and track; it no longer shows
+  job, batch, dataset or preset anywhere (a test renders every page to check). The API, its docs
+  and the CLI keep their words. Server errors are shown in the viewer's words.
+- **New run** replaces New job: opened on what it runs on (a folder, a project, a selection, a
+  video, a run to repeat), it has two parts, **What to find** and **Start**, and pressing **Start
+  run on N videos** is the only confirmation. It says where its settings came from: the chosen
+  workflow, the project's settings, your last run, or the defaults.
+- **Saved datasets are projects** and **presets are workflows**, with everything saved before
+  still there. Any signed-in user may now edit a saved dataset (name, videos, settings) through
+  the API; deleting one is still for its owner or an administrator. On a server without sign-in,
+  projects and workflows can now be saved (they belong to a local anonymous user).
+- **One video, many copies**: an upload and the copies its reruns make are one video, so the Video
+  page of an uploaded video now lists its reruns (and its notes follow it); `GET /videos/runs`
+  returns the runs of every path of the video, with a new `paths` field.
+- The standalone viewer (`/viewer`) opens files and demos on the Video page; the local results
+  library and the old player are gone.
+
+- The version is `1.7.0.dev0` on `1.7-dev` (viewer `1.7.0-dev.0`), so a development build no
+  longer shows as v1.6.0.
+- **The Video page**: play, time, a seek bar, event stepping and speed are under the video again,
+  not in the header; the page has the footer (with the version) like every other page. A pipeline
+  that finished but whose result files are gone from its results folder now has a track saying
+  so, instead of disappearing.
+- **Run again…** (run and job pages) opens the settings to check or change before it starts;
+  running it again exactly as before is **Run again unchanged**.
+- **New job, Choose videos**: a video under "A video you ran before" picks that video (with its
+  pipelines and settings to change), not just its settings; presets are on their own row. On
+  Upload, **Choose files** and **Choose a folder** are side by side, files first.
+- Viewer theme: cards and panels have a quiet edge and buttons and inputs a stronger one, so
+  controls no longer look like the boxes around them; a run's figures are filled tiles and its
+  pipelines filled tags.
+- **New job, Configure**: each pipeline is a section headed by its name, and each setting a row:
+  its name and explanation on the left, a control sized to its value on the right (a number box
+  with its unit, a switch, a dropdown); only prompts and JSON take the full width. The JSON editor
+  ("All settings as JSON") matches the dark theme and no longer shows an example with pipeline
+  names that don't exist.
+- Dev container: the results folder (`/root/VideoAnnotator`) is on a volume, so a rebuild no
+  longer deletes runs' results while the job database still lists them.
+- Dev container: Chromium for Playwright is installed on create, so the viewer can be checked in a
+  real browser (`bun run e2e`, or screenshots) without a manual step.
+
+- Ask AI replaces the Workbench and Prompts pages and the wizard's prompt test panel, which
+  becomes a link to Ask AI. `/workbench` and `/prompts` still open, in Ask AI.
+- `POST /api/v1/vlm/preview` no longer holds up the server while the model answers, and accepts
+  `burst_spacing_sec`.
+- `GET /api/v1/vlm/models` says whether the model server is local or remote (`endpoint`).
+
+### Added
+
+- **Videos** (spec 029): every video the server knows, by **All videos**, **Not in a project**,
+  **Projects** and **Folders**, with a column per pipeline (✓ ● ◌ ✕ –, the reason on hover);
+  **Run…** and **Export** for what's shown or selected; filter by name; keys `/`, `Enter`,
+  `Space`. A run is a filter of it, with progress, Cancel, Retry failed videos, Run again…,
+  Delete run and, once finished, **N videos → results table** with ELAN and Methods.
+- **Projects after the fact**: **Add to project** (or a new one) from any selection, across
+  folders; a video can be in several; **Remove from project**, **Rename**, **Remove project**
+  (videos and results stay); a project that is a selection of a folder offers the folder's new
+  videos. A project remembers its settings: set by each run, editable without running, compared
+  between runs with **What changed?**.
+- **Workflows**: **Save as workflow** from a project or run (with the table format, ELAN and
+  methods it offers), **Apply workflow** to a project (a copy), and **Pipelines → Workflows** to
+  use, export, import, rename and delete them.
+- The Video page's **Runs** tab: each run's status, place in the queue, pipelines and errors,
+  settings, results folder, Download all files, Cancel, Delete, Run again…, Compare answers.
+- The nav's **activity indicator** ("2 runs · 31/48") and a message when a run starts, finishes,
+  fails or stops, each with its next step; messages for project and workflow actions too.
+- **Help** (`/help`) and a line of help with a link into the docs on every page; tooltips for the
+  vocabulary and for every setting (with its default); pages that need a server say so and offer
+  files and demos. New how-to: [Videos and projects](docs/usage/videos_and_projects.md).
+- API: `GET /videos` (videos per scope, with results and counts), `POST /videos/run` (one run on
+  any readable videos), `GET /videos/run-settings`, `GET /videos/activity`,
+  `POST /videos/export/{table,elan,methods}` (any videos, latest results or every run),
+  `POST`/`DELETE /datasets/{id}/videos`; datasets gain `current_settings` and manifest entries
+  `path`; presets gain `export_choices` and `source`; a `user_preferences` table keeps each user's
+  last run settings. Every route that starts runs records the settings.
+
+- **The Video page** (spec 028): one video, every run's results on labelled lanes that are also
+  their controls (called **tracks** on screen, as in the old viewer), the results table beside it,
+  and your own notes. `/video?path=…`; `/view/<job>`
+  opens it on that run. The video streams from the server (no zip download, no folder question)
+  and only the shown runs' files are fetched. Lanes are made from the results (one per kind
+  present, a row per speaker, person or face track, the same colours as on the video), with zoom,
+  pan, a visible-range bar, density when crowded, numeric charts with their scale, hover and
+  click to seek, `[` / `]` through the selected lane, and the frame number in the readout. Click
+  a lane's name to fold it, its eye to hide its overlay; **Layers** does all at once; choices are
+  remembered. Each lane names its run; its menu shows another run or compares two, and **About**
+  lists the settings that differ. The **Data** tab follows playback and links both ways with the
+  timeline. **Notes**: `N` at a moment, `Shift+N` twice for a span, kept on the server with the
+  video. Opened from a run, project or folder, ‹ › move through it. Standalone `/viewer` uses the
+  same page. How-to: [The Video page](docs/usage/video_page.md).
+- **`GET /api/v1/videos/runs`**: every run on a video with its files, and the projects holding it.
+- **`/api/v1/videos/notes`**: researchers' notes on a video (list, add, change, delete).
+- **Results table format version 2**: a last column, `author`, and a `note` measure (pipeline
+  `notes`) for researchers' notes, once per video per export. Columns 1–19 are unchanged. The
+  export summary gains `researcher_notes`, and says when notes couldn't be included (an export
+  without the server's database). **ELAN**: a `Notes (researcher)` tier with its author as
+  `ANNOTATOR` (one per author when several).
+
+- **Ask AI** (spec 027): one window to ask a vision model about your video. Drop a video (stored
+  once on the server), pick one in a shared folder, or reopen a recent one; write a question or
+  start from an example; **Try on this frame** or **Try on 10 moments**, and see the answer, the
+  model's reasoning and the frames it was sent beside the video, with a marker on a timeline below
+  it. Sampling (every N seconds, from/to, listed moments, several frames per sample and how far
+  apart) is drawn as ticks as you change it, with the sample count and how long a run would take.
+  Every try and run is kept in a history on the server, shared by everyone using it: restore,
+  name, star, and show up to four side by side as lanes and table columns. A badge says where the
+  model runs (on this computer, on the local network, or remote); frames go to a remote model
+  server only after someone has agreed to it. **Run on whole video** shows answers as they come,
+  **Stop** keeps them, **Run on more videos** opens run setup filled in, and **Export table**
+  gives the answers as the spec 025 table. How-to: [Ask AI](docs/usage/ask_ai.md).
+- **`vlm_annotation` sampling settings**: `start_sec`, `end_sec`, `moments_sec` and
+  `burst_spacing_sec` (seconds between a burst's frames). All default to what a config meant
+  before (burst frames one interval apart).
+- **Runs show answers as they come and can be stopped keeping them**: the `vlm_annotation` file is
+  rewritten after each answer (atomically, at most once a second) with `vlm_progress` and
+  `vlm_skipped`; each annotation gains `frame_times` and `status`. Cancelling such a job writes
+  the answers so far and records `stopped_early`; the job is `cancelled`, its result `completed`,
+  and it exports like any other. Provenance records whether the model was local or remote.
+- **`/api/v1/videos`**: upload a video once by content, and play it in the browser through a
+  short-lived token with range requests (no whole-file download first).
+- **`/api/v1/ask`**: tries, history entries, runs and their answers, sample frames, and where the
+  model server is.
+
+### Fixed
+
+- **Runs over many videos load the slowest models once** (UAT #72): speaker diarization, speech
+  recognition and scene detection keep their models loaded between videos, taking turns when two
+  videos run at once, and release them after `VIDEOANNOTATOR_MODEL_IDLE_SECONDS` (300) unused.
+  All six default pipelines on a 16 s clip: 29.5 s → 24.7 s, with the same results. The wait
+  before each pipeline, checking for earlier results, is gone too (an index, with #74).
+- **OpenFace 3's action units, expression and gaze were misread** (UAT #78), since the pipeline was
+  added. Its model returns (expression, gaze, action units); the pipeline read them as (action
+  units, head pose, expression). So the "action units" were the expression scores under guessed AU
+  names, "expression" was a softmax of the AU scores, and "head pose" was gaze. Now: the 8 AUs the
+  model predicts, in its order (AU01, AU02, AU04, AU06, AU09, **AU12**, AU25, AU26), each as
+  `score`, its chance of being present (0–1), and present above 0.5 as the model was trained;
+  expressions in the model's order; gaze as `yaw` and `pitch` (radians) and a direction made as
+  OpenFace's own demo makes it. No head pose: the model estimates none, so the option and the
+  overlay are gone. OpenFace 3 results made before this are wrong; run it again.
+- **The Videos page took 20 s to minutes on a large server** (UAT #73): every request rebuilt the
+  index of videos, resolving each job's paths folder by folder, and requests arriving together each
+  built their own. Folders are now resolved once, an unchanged index answers at once and is rebuilt
+  behind the request, builds are shared, the server builds it at start, and the check for changed
+  jobs reads indexes. With ~1,200 jobs: 0.1 s, about 1.5 s while the index refreshes.
+- **The results table of a large run took minutes** (UAT #74): loading each job scanned all
+  pipeline results, as `pipeline_results.job_id` had no index (nor `annotations.job_id`). Indexed,
+  and an existing database gains both at start: a 390-video run's table in 21 s, not 2 min 49 s.
+  The export panel says it's working, with the seconds, and the Export button reads Exporting… if
+  the panel is closed.
+
 ## [1.6.0] - 2026-10-18
 
 The consolidation release: one repository, current dependencies, a clean first contact, results
@@ -1732,7 +1945,7 @@ python main.py --input video.mp4 --output output/ --config configs/default.yaml
 4. **Test Integration**: Run comprehensive tests
 5. **Update Documentation**: Review API changes
 
-For technical specifications, see the [Pipeline Specs](docs/Pipeline%20Specs.md).
+For technical specifications, see the [Pipeline Specs](docs/usage/pipeline_specs.md).
 
 ---
 

@@ -5,6 +5,8 @@ and error responses. All exceptions inherit from VideoAnnotatorException and are
 automatically converted to ErrorEnvelope responses by FastAPI exception handlers.
 """
 
+from typing import Any
+
 from videoannotator.registry.pipeline_loader import (
     install_hint,
     migration_note,
@@ -75,6 +77,18 @@ class JobNotFoundException(VideoAnnotatorException):
             detail={"job_id": job_id},
         )
         self.status_code = 404
+
+
+def load_job_or_404(storage: Any, job_id: str) -> Any:
+    """The job, or JobNotFoundException: storage raises FileNotFoundError for
+    an unknown id (its contract), which isn't the caller's mistake to see as a 500."""
+    try:
+        job = storage.load_job_metadata(job_id)
+    except FileNotFoundError:
+        job = None
+    if job is None:
+        raise JobNotFoundException(job_id=job_id)
+    return job
 
 
 class PipelineNotFoundException(VideoAnnotatorException):

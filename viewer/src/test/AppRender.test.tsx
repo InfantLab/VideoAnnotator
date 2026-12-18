@@ -5,6 +5,8 @@ import App from '../App';
 
 // Mock the API client to avoid network requests
 vi.mock('@/api/client', () => ({
+  hasConfiguredApiToken: () => false,
+  getApiBaseUrl: () => '',
   apiClient: {
     getEnhancedHealth: vi.fn().mockResolvedValue({
       status: 'ok',
@@ -32,5 +34,18 @@ describe('App Rendering', () => {
     await waitFor(() => {
       expect(screen.getAllByText(/Video Annotation Viewer/i).length).toBeGreaterThan(0);
     });
+  });
+});
+
+describe('the nav (spec 029 FR-018, SC-004)', () => {
+  it('has Home, Videos, Runs, Ask AI and Pipelines, then Help and Settings, and nothing else', async () => {
+    render(<App />);
+    const header = await screen.findByRole('banner');
+    const nav = header.querySelector('nav')!;
+    const entries = [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(entries).toEqual(['/home', '/videos', '/runs', '/ask', '/pipelines']);
+    const links = [...header.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(links).toEqual(expect.arrayContaining(['/help', '/settings']));
+    for (const gone of ['/jobs', '/jobs/new', '/results', '/datasets']) expect(links).not.toContain(gone);
   });
 });

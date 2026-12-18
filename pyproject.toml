@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "videoannotator"
-version = "1.6.0"
+version = "1.7.0"
 description = "A modern, modular toolkit for analyzing, processing, and visualizing human interaction videos"
 readme = "README.md"
 license = "MIT"
@@ -299,8 +299,10 @@ markers = [
     "slow: Tests that take >10 seconds",
     "gpu: Tests requiring GPU acceleration",
     "real_models: Tests using real ML models",
+    "real_vlm_server: Tests against a real OpenAI-compatible model server (VA_TEST_OPENAI_BASE_URL)",
     "meta: marks tests as meta-tests for testing test infrastructure",
     "asyncio: marks tests as requiring asyncio support",
+    "fuzz: Schemathesis over the API (spec 032 US4); run with -m fuzz",
 ]
 asyncio_mode = "auto"
 
@@ -349,12 +351,14 @@ dev = [
     "docformatter>=1.7.7",
     "httpx>=0.28.1",
     "libcst>=1.8.5",
+    "mutmut>=3",
     "mypy>=1.5.0",
     "pre-commit>=4.3.0",
     "pytest>=8.3.2",
     "pytest-asyncio>=1.1.0",
     "pytest-cov>=4.0.0",
     "ruff>=0.14.0",
+    "schemathesis>=4",
     "types-PyYAML>=6.0.0",
     "types-requests>=2.31.0",
     # Validates exported ELAN files against the EAF 3.0 schema (spec 025).
@@ -407,3 +411,35 @@ ignore_errors = true
 # Scripts are utilities, not core package code
 module = "scripts.*"
 ignore_errors = true
+
+[tool.mutmut]
+# Spec 032 FR-020: the weekly mutation report, one group at a time:
+# `uv run python tests/mutation/report.py --group provenance|exporters|jobpath`.
+# Every group's files and tests are here; the report picks a group's mutants
+# by name, and mutmut runs only the tests that reach each one.
+source_paths = [
+    # provenance
+    "src/videoannotator/provenance.py",
+    # exporters
+    "src/videoannotator/exporters/",
+    # jobpath
+    "src/videoannotator/api/background_tasks.py",
+    "src/videoannotator/worker/job_processor.py",
+    "src/videoannotator/storage/sqlite_backend.py",
+    "src/videoannotator/batch/batch_orchestrator.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/unit/test_provenance.py",
+    "tests/unit/pipelines/test_vlm_provenance.py",
+    "tests/unit/exporters/",
+    "tests/api/test_export_routes.py",
+    "tests/api/test_export_wide.py",
+    "tests/api/test_exports_notes.py",
+    "tests/api/test_videos_export_api.py",
+    "tests/unit/batch/",
+    "tests/unit/worker/",
+    "tests/unit/storage/",
+    "tests/integration/test_background_processing.py",
+]
+also_copy = ["tests/", "src/videoannotator/"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]

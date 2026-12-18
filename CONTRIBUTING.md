@@ -97,30 +97,26 @@ docker-compose --profile dev up --build
 
 ## Testing Standards
 
-Please follow our comprehensive testing standards outlined in [testing standards](docs/testing/testing_standards.md).
+How to run each layer of the tests, and where a new test goes, is in [tests/README.md](tests/README.md). What each layer checks, and when it runs, is in the [testing overview](docs/testing/testing_overview.md).
 
 ### Running Tests
 
 ```bash
-# Run all tests
-make test
+# The server tests, as CI runs them (about 5 minutes)
+uv run pytest -m "not real_models and not performance" --cov=src/videoannotator
 
-# Run specific test categories
-make test-unit
-make test-integration
-make test-performance
-
-# Run tests with coverage
-pytest tests/ --cov=src --cov-report=html
+# The viewer
+cd viewer && bun run lint && bun run test:run
 ```
+
+The journeys, API fuzzing and the other layers are in [tests/README.md](tests/README.md).
 
 ### Test Requirements
 
-- All new features must include unit tests
-- Integration tests for pipeline components
-- Performance tests for critical paths
-- Tests must pass in all supported Python versions (3.8-3.11)
-- Minimum code coverage: 80%
+- New behaviour comes with a test that checks its value, not only that it ran
+- No network, GPU or model download in a test, unless it is marked `real_models`
+- Tests pass on Python 3.12 and 3.13
+- Coverage stays at or above CI's floor (80%)
 
 ## Code Style
 
@@ -452,13 +448,9 @@ snakeviz profile.stats
 
 ### Adding a New Pipeline
 
-1. Create pipeline class in `src/videoannotator/pipelines/`
-2. Implement `BasePipeline` interface
-3. Add configuration schema
-4. Create unit tests
-5. Add integration tests
-6. Update documentation
-7. Add example usage
+Start from the template in `examples/pipeline_template/` and follow
+[Contributing a pipeline](docs/development/contributing_a_pipeline.md): the class, its metadata,
+an extras group, a reader for the results table, tests, and a model card. Open an issue first.
 
 ### Adding Dependencies
 

@@ -16,15 +16,17 @@ results folder: one on your computer, one a colleague sent you, or one from an o
 
 ## In the viewer
 
-On a finished job's page or a run's page, click **Export**:
+On the **Videos** page, **Export ▾** exports what's shown (a folder, a project, a run) or, in the
+selection bar, the videos you selected; a video's [Video page](video_page.md) exports the runs its
+tracks show. A finished run's header leads with its table: **N videos → results table**.
 
-- **Table (CSV)** / **Table (Parquet)**: downloads the table.
-- **ELAN files (.eaf)**: one file for a job; a zip with one file per video for a run.
-- **Methods paragraph**: shows the paragraph and BibTeX, each with a Copy button, and a Markdown
-  download.
+- **Results table (CSV)** / **(Parquet)**: downloads the table.
+- **ELAN (.eaf)**: one file for one video; a zip with one file per video otherwise.
+- **Methods**: shows the paragraph and BibTeX, each with a Copy button, and a Markdown download.
 
-A saved dataset's card has a table button too: every run made from that dataset in one table, with
-a `run` column telling them apart.
+For a folder, a project or a selection, choose **Latest results** (for each video and pipeline, its
+newest finished result: what the Video page shows) or **Every run** (all of them, with a `run`
+column telling them apart). See [Videos and projects](videos_and_projects.md#exporting-results).
 
 If anything was left out (a file VideoAnnotator can't read, a video whose job failed), the viewer
 lists it under the buttons.
@@ -58,7 +60,15 @@ GET /api/v1/jobs/{job_id}/export/elan        (one .eaf)
 GET /api/v1/batches/{batch_id}/export/elan   (zip, one .eaf per video)
 GET /api/v1/jobs/{job_id}/methods            (JSON; ?format=markdown for a .md)
 GET /api/v1/batches/{batch_id}/methods
+POST /api/v1/videos/export/table             (any videos; see below)
+POST /api/v1/videos/export/elan
+POST /api/v1/videos/export/methods
 ```
+
+The `/videos/export/*` routes take a set of videos as JSON: exactly one of `"paths": [...]`,
+`"project_id"` (a saved dataset) or `"run_id"` (a batch id, or a job id), plus `"results":
+"latest"` (each video's newest completed result per pipeline, the default) or `"all"`, and
+`"format"` (`csv`/`parquet` for the table, `json`/`markdown` for methods).
 
 The `X-VideoAnnotator-Export-Summary` response header holds what the export covered and left out,
 as JSON.
@@ -89,6 +99,7 @@ the same columns whatever pipelines you ran; turn it wide in one call (`tidyr::p
 | `model` | the models that made the row, from the file's provenance; `not recorded` without it |
 | `videoannotator_version` | the version that made the file; `not recorded` without provenance |
 | `file` | the result file the row came from |
+| `author` | who wrote a researcher's note (`note` rows); empty on every pipeline row |
 
 CSV files are UTF-8 with a header row; missing values are empty fields.
 
@@ -96,27 +107,35 @@ CSV files are UTF-8 with a header row; missing values are empty fields.
 
 | Pipeline | `measure` | `label` | `value` | `confidence` |
 |---|---|---|---|---|
-| person_tracking | `person` | `parent`, `infant`, … (a size heuristic: check it) | | detection score |
+| person_tracking | `person` | `unknown`, or `parent` and `infant` with `guess_roles_by_size` on (a guess from box size: check it) | | detection score |
 | face_analysis | `face` | | | detection score |
 | | `emotion` | most likely expression | | its probability |
 | | `emotion_score` | each expression | its score | |
 | | `age` | | estimated age | |
 | | `gender` | estimated gender | | its probability |
 | face_openface3_embedding | `face` | | | detection score |
-| | `action_unit` | AU name (`AU01_Inner_Brow_Raiser`) | intensity | |
-| | `action_unit_presence` | AU name | 1 present, 0 absent | |
-| | `head_pose` | `pitch`, `yaw`, `roll` | degrees | pose confidence |
-| | `gaze` | `direction_x`, `direction_y`, `direction_z` | component | gaze confidence |
+| | `action_unit` | AU name: `AU01_Inner_Brow_Raiser`, `AU02_Outer_Brow_Raiser`, `AU04_Brow_Lowerer`, `AU06_Cheek_Raiser`, `AU09_Nose_Wrinkler`, `AU12_Lip_Corner_Puller`, `AU25_Lips_Part`, `AU26_Jaw_Drop` | its chance of occurring, 0 to 1 (not an intensity) | |
+| | `action_unit_presence` | AU name | 1 if that chance is over 0.5, else 0 | |
+| | `gaze` | `yaw`, `pitch` (radians); `direction_x`, `direction_y`, `direction_z` (a unit vector) | angle or component | |
 | | `emotion`, `emotion_score`, `valence`, `arousal` | as above | | |
 | scene_detection | `scene` | scene type | | score |
 | | `scene_score` | each scene type | its score | |
 | speaker_diarization | `speaker_turn` | speaker (`SPEAKER_00`, …) | | |
 | speech_recognition | `speech` | the words | | |
-| vlm_annotation | `vlm_label` | the model's label | | |
+| vlm_annotation | `vlm_label` | the model's label (with an answer shape: the first field, or `DIDN'T FIT`) | | |
 | | `vlm_reasoning` | its reasoning, when different from the label | | |
+| | `vlm.<field>` | a field's value (one of a list, yes/no, text) | the number (number fields) | |
+| | `vlm_fit` | `yes` or `no`: whether the answer fit its shape | | |
+| | `vlm_fit_problem` | why it didn't fit | | |
+| notes (researchers' notes, not a pipeline) | `note` | the note's text | | |
 
 When speech and speaker turns came from `audio_processing`, their rows say `audio_processing`; the
 `measure` tells them apart.
+
+Notes are the ones written on the video's page (Notes, `N`). They belong to the video, not a run, so
+their `run` is empty and a video's notes appear once per export, however many runs of it the export
+covers; `end` is empty for a note at a moment. An export from a copied folder, without the server's
+database, has no notes and says so in its summary.
 
 Not in the table: pose keypoints, facial landmarks, face embeddings (one number is meaningless on
 its own; they are in the result files the `file` column names).
@@ -138,6 +157,24 @@ turns = results[results.measure == "speaker_turn"]
 (turns.end - turns.start).groupby(turns.track).sum()  # seconds each speaker talks
 ```
 
+A question with an answer shape gives one `vlm.<field>` row per field. One column per field is a
+pivot away (or download Ask AI's "Answers, one column per field", or
+`GET /api/v1/jobs/{id}/export/wide`):
+
+```r
+library(tidyr)
+vlm <- subset(results, startsWith(measure, "vlm.") | measure == "vlm_fit")
+wide <- pivot_wider(vlm, id_cols = c(video, start), names_from = measure,
+                    values_from = c(label, value))
+```
+
+```python
+vlm = results[results.measure.str.startswith("vlm.") | (results.measure == "vlm_fit")]
+wide = vlm.pivot_table(
+    index=["video", "start"], columns="measure", values="label", aggfunc="first"
+)
+```
+
 Two worked notebooks, one in R and one in Python, are in
 [`examples/notebooks/`](https://github.com/InfantLab/VideoAnnotator/tree/master/examples/notebooks).
 
@@ -150,8 +187,9 @@ metadata holds the export summary, including every source file's provenance reco
 
 ### Stability
 
-The table has a format version (1). Later versions only add columns (at the end) or measures, so
-code written against it keeps working.
+The table has a format version (2). Later versions only add columns (at the end) or measures, so
+code written against it keeps working: version 2 added the `author` column and the `note` measure;
+columns 1 to 19 are as in version 1.
 
 ## ELAN files
 
@@ -165,6 +203,7 @@ One `.eaf` per video, linked to the video where its location is known. Tiers:
 | `person_tracking <person> (<label>)` (one per tracked person) | `in view` |
 | `face_analysis faces`, `face_openface3_embedding faces` | `in view` (a face is detected) |
 | `vlm_annotation labels` | each label, until the next sample |
+| `Notes (researcher)` (`ANNOTATOR` = its author; one tier per author when several wrote notes) | each note: a span as written, a moment as an instant |
 
 Pipelines sample frames, so "in view" joins consecutive detections of the same person while the
 gap is at most twice the sampling interval, and lasts one interval past the last detection. Numbers

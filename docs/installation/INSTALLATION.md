@@ -81,7 +81,7 @@ Settings in the viewer lists the shared folders too, with **Stop sharing** (it t
 time VideoAnnotator starts). If videos are being processed when a change needs a restart, it asks
 whether to wait for them.
 
-Shared folders are read-only, at their own paths: job pages, saved datasets and each run's
+Shared folders are read-only, at their own paths: the Videos page, projects and each run's
 `run.json` name your videos as your computer does. A folder that is missing when VideoAnnotator
 starts (an unplugged drive) is skipped with a note and comes back when it is there again. Sharing
 your whole home folder, a whole drive or a system folder asks first, and defaults to No.
@@ -410,15 +410,15 @@ left in the pre-v1.6.0 locations (`~/.cache/huggingface`, `~/.cache/whisper`, `~
 
 ## Choosing videos on your own computer
 
-When the viewer and VideoAnnotator run on the same computer, the new-job wizard opens on
+When the viewer and VideoAnnotator run on the same computer, New run opens on
 **My folders**: open a folder, tick the videos (or **Select all**, optionally with subfolders), and
 the run starts at once. Videos are read where they are. Nothing is uploaded or copied, and deleting
-a job never touches the original video.
+a run never touches the original video.
 
 It starts at **Places**: your home folder and its Videos, Movies, Desktop, Documents and Downloads
 folders, each marked when it holds videos. Inside a folder, the ones that lead to videos come first;
 hidden, system and tool folders aren't shown. Next time it reopens the folder you last used. If
-none of these folders holds any videos (a fresh container, say), the wizard starts on upload
+none of these folders holds any videos (a fresh container, say), New run starts on upload
 instead.
 
 My folders shows only the folders VideoAnnotator may read:
@@ -459,12 +459,12 @@ date, then one folder per video, named after the video.
 Result files keep their usual names (`<video>_<output>`). Folders are never overwritten: a second
 run with the same name and date gets `(2026-10-06 2)`. These folders hold results only, never a
 copy of a video. `videoannotator server` prints the folder when it starts, and the viewer shows it
-on each run's and job's page, with **Open folder**, **Copy location** and, for a run,
-**Download results** (one zip, without videos).
+on each run's header and on the Video page's Runs tab, with **Open folder**, **Copy location**
+and **Download all files** (one zip, without videos).
 
 To put results somewhere else (an encrypted or backed-up drive), set `VIDEOANNOTATOR_RESULTS_DIR`,
 in the environment or in `.env`, and restart. Runs from before the change stay where they were
-written. Deleting a job or run in the viewer deletes its results folder.
+written. Deleting a run in the viewer deletes its results folder.
 
 ## Verify Installation
 
@@ -643,6 +643,19 @@ leaves the old `.venv` pointing at an interpreter that's gone; `uv` recreates it
 post-create step reinstalls everything, which takes the same 5–10 minutes as the first time.
 See [troubleshooting](troubleshooting.md#the-dev-container-is-slow-freezes-or-runs-out-of-memory) to
 back up or wipe the volumes.
+
+**Switching branches, and the viewer**
+
+The server serves the viewer from a built copy committed with the code
+(`src/videoannotator/viewer_static/`), so each branch brings its own viewer: after switching,
+restart the server and reload the page (Ctrl+Shift+R). The viewer's version is in the page footer. If
+it hasn't changed, check `git branch --show-current`: `git checkout` refuses to switch when a file
+it would change has local edits. `uv sync` rewrites `uv.lock` when the version changes, so run
+`git restore uv.lock` and switch again.
+
+To change the viewer itself, edit `viewer/` and either run `bash scripts/dev.sh` (server and
+viewer with hot reload at `http://127.0.0.1:19011`) or rebuild the served copy with
+`bash scripts/build_viewer.sh` and commit it. CI fails if the committed copy is out of date.
 
 ## Troubleshooting
 

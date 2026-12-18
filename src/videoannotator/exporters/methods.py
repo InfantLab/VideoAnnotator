@@ -13,6 +13,7 @@ Contract: specs/025-results-out/contracts/elan-and-methods.md.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 from collections import Counter
@@ -32,8 +33,9 @@ PHRASES = {
     "across frames",
     # Age and gender only when switched on, which the settings list then says.
     "face_analysis": "Faces were detected and their emotional expression estimated",
-    "face_openface3_embedding": "Faces were detected and facial action units, head "
-    "pose and gaze estimated",
+    # OpenFace 3 has no head pose output (see its metadata summary).
+    "face_openface3_embedding": "Faces were detected and facial action units and "
+    "gaze estimated",
     "scene_detection": "Scene changes were detected and each scene classified",
     "speaker_diarization": "Speaker turns were identified",
     "speech_recognition": "Speech was transcribed",
@@ -55,6 +57,8 @@ _NOT_RESULT_KEYS = {
     "prompt",  # identified by its fingerprint, with the full text alongside
 }
 _NOT_RESULT_PATTERN = re.compile(r"(_dir|_path|_url|timeout|_token)$")
+
+OLLAMA_KEY = "ollama"
 
 _REVISION_WORDS = {"sha256": "sha256", "git": "revision", "ollama-digest": "digest"}
 
@@ -118,6 +122,27 @@ class _Use:
     deterministic: bool | None
     prompt_sha256: str | None
     quantization: str | None
+    where: str | None = None
+    # A VLM run's model server kind (spec 033): Ollama is cited only when it ran.
+    backend: str | None = None
+
+
+# Where a model ran, without naming the server (FR-029).
+_THIS_COMPUTER_HOSTS = {"localhost", "host.docker.internal"}
+
+
+def _where(vlm: dict[str, Any]) -> str | None:
+    cls = vlm.get("endpoint_class")
+    if cls == "remote":
+        return "on a remote server"
+    if cls != "local":
+        return None
+    host = str(vlm.get("endpoint_host") or "").strip("[]").lower()
+    try:
+        loopback = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = host in _THIS_COMPUTER_HOSTS
+    return "on this computer" if loopback else "on the local network"
 
 
 def _short_name(model: _Model) -> str:
@@ -186,6 +211,8 @@ def _use(
         deterministic=determinism.get("deterministic") if determinism else None,
         prompt_sha256=vlm.get("prompt_sha256"),
         quantization=vlm.get("quantization"),
+        where=_where(vlm),
+        backend=vlm.get("backend"),
     )
 
 
@@ -218,10 +245,12 @@ class _Writer:
     def meta(self, pipeline: str) -> PipelineMetadata | None:
         return self.registry.get(pipeline)
 
-    def cite(self, pipeline: str) -> str:
+    def cite(self, pipeline: str, backend: str | None = None) -> str:
         meta = self.meta(pipeline)
         keys = []
         for c in meta.citations if meta else []:
+            if c.key == OLLAMA_KEY and backend not in (None, "ollama"):
+                continue
             keys.append(c.key)
             if c.key not in self.entries:
                 self.entries[c.key] = c.bibtex
@@ -237,16 +266,18 @@ class _Writer:
     def sentence(self, use: _Use) -> str:
         text = self.phrase(use.pipeline)
         if not use.recorded:
-            return f"{text} (model version not recorded){self.cite(use.pipeline)}."
+            return f"{text} (model version not recorded){self.cite(use.pipeline, use.backend)}."
         if use.models:
             text += " with " + ", ".join(_model_text(m) for m in use.models)
         if use.quantization:
             text += f", quantised {use.quantization}"
+        if use.where:
+            text += f", running {use.where}"
         if use.prompt_sha256:
             text += f", using prompt {use.prompt_sha256[:12]} (full text below)"
         if use.settings:
             text += "; settings: " + ", ".join(f"{k} = {v}" for k, v in use.settings)
-        return f"{text}{self.cite(use.pipeline)}."
+        return f"{text}{self.cite(use.pipeline, use.backend)}."
 
 
 def _version_text(versions: set[str | None]) -> str:

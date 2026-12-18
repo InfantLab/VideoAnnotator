@@ -45,6 +45,12 @@ community-1 (same day, once a token was saved): 3 turns from one speaker, where 
 mother's last turn between two speakers (checked by listening). The tolerances were kept: two runs on
 the GTX 1060 gave identical files for every pipeline but person tracking (within 0.00004 %).
 
+Re-baselined 2026-11-25 on the RTX 4060 (UAT #78): both OpenFace 3 files, whose action units,
+expression and gaze had been read from the wrong model outputs; and, left stale by UAT #75 (faces
+linked to people, no role guess), `person_tracking.json`, `person_tracks.json` and
+`face_detections.json`. `scene_detection.json` is kept from the GTX 1060: on the 4060 its scores
+differ in the fourth decimal (0.6352 for 0.6340), so the exact check fails there, as before.
+
 `legacy/` keeps the previous set, without provenance, so both contract tests prove that older
 outputs still open, parse the same, and are labelled "version not recorded".
 
@@ -52,3 +58,15 @@ To regenerate after an intended output change: run the same job, take the files 
 storage folder, replace these keeping the `demo_clip_` names (and the participant-code
 replacement above), then run `pytest tests/integration/test_output_baseline.py` and
 `cd viewer && bun run test:run`. Record what changed in the CHANGELOG.
+
+`ask_ai/demo_clip_vlm_annotation_stopped.json` (spec 027): the first three annotations of
+`demo_clip_vlm_annotation.json` as a run stopped after 4 of 7 samples writes them, with the
+additive fields: per annotation `frame_times` and `status` (one `error`), top-level `vlm_progress`
+and `vlm_skipped`. Readers must see the same annotations as without those fields.
+
+Added 2026-10-24 (spec 033): `ask_ai/demo_clip_vlm_annotation_shaped.json` (a question with an
+answer shape: `fields`, `fit`, `fit_problem`, `vlm_answer_shape`) and
+`ask_ai/demo_clip_vlm_annotation_clip.json` (`sampling_mode: clip` with `clip_start_sec`,
+`clip_end_sec`, `clip_fps`), made by the real pipeline on the demo clip with fake model servers
+(Ollama replies scripted; the OpenAI-compatible one from `tests/fixtures/openai_compatible/vllm.json`):
+the structure is the pipeline's, the answers are not a model's.

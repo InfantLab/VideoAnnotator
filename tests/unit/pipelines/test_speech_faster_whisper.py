@@ -16,9 +16,11 @@ import numpy as np
 import pytest
 
 from videoannotator.pipelines.audio_processing import whisper_base_pipeline
+from videoannotator.pipelines.audio_processing.native_files import write_webvtt
 from videoannotator.pipelines.audio_processing.speech_pipeline import (
     SpeechPipeline,
     _suppress_tokens,
+    _temperatures,
 )
 
 REPO = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
@@ -169,6 +171,67 @@ def test_settings_reach_transcribe(faster_whisper, cpu):
     assert options["word_timestamps"] is False
     assert options["suppress_tokens"] == [-1, 50363]
     assert options["vad_filter"] is False
+
+
+@pytest.mark.parametrize(
+    ("start", "fallback", "expected"),
+    [
+        (0.0, True, (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)),
+        (0.0, False, 0.0),
+        (0.5, True, (0.5, 0.7, 0.9)),
+        (1.0, True, 1.0),
+    ],
+)
+def test_temperature_fallback(start, fallback, expected):
+    assert _temperatures(start, fallback) == expected
+
+
+def test_one_temperature_by_default_so_runs_repeat(faster_whisper, cpu):
+    """The retries sample at random: off by default (UAT #76)."""
+    pipeline = SpeechPipeline({"whisper_model": "base"})
+    pipeline.initialize()
+    faster_whisper.model.transcribe.reset_mock()
+    pipeline.transcribe_audio(np.zeros(16000, dtype=np.float32))
+    assert faster_whisper.model.transcribe.call_args.kwargs["temperature"] == 0.0
+
+
+def test_a_loop_is_shortened_in_the_text_words_and_webvtt(
+    faster_whisper, cpu, tmp_path
+):
+    pipeline = SpeechPipeline({"whisper_model": "base"})
+    pipeline.initialize()
+    words = [(" Oh,", 4.4, 4.6, 0.9)] + [
+        (" no,", 4.6 + i * 0.1, 4.7 + i * 0.1, 0.5) for i in range(40)
+    ]
+    faster_whisper.model.transcribe.return_value = (
+        iter([_segment(0, 4.4, 21.0, "".join(w[0] for w in words), words)]),
+        SimpleNamespace(language="en"),
+    )
+
+    result = pipeline.transcribe_audio(np.zeros(16000, dtype=np.float32))
+
+    expected = "Oh," + " no," * 8 + " […]"
+    assert result["transcript"] == expected
+    assert len(result["words"]) == 9
+    assert "raw" not in result["words"][0]
+    segment = result["metadata"]["segments"][0]
+    assert segment["text"] == expected
+    assert (segment["start"], segment["end"]) == (4.4, 21.0)
+    assert segment["repeats_shortened"] is True
+    write_webvtt([result], tmp_path / "s.vtt")
+    assert expected in (tmp_path / "s.vtt").read_text(encoding="utf-8")
+
+
+def test_shorten_repeats_zero_keeps_the_loop(faster_whisper, cpu):
+    pipeline = SpeechPipeline({"whisper_model": "base", "shorten_repeats": 0})
+    pipeline.initialize()
+    text = " no" * 40
+    faster_whisper.model.transcribe.return_value = (
+        iter([_segment(0, 0.0, 5.0, text)]),
+        SimpleNamespace(language="en"),
+    )
+    result = pipeline.transcribe_audio(np.zeros(16000, dtype=np.float32))
+    assert result["transcript"] == text.strip()
 
 
 @pytest.mark.parametrize(

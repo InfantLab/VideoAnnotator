@@ -16,6 +16,7 @@ from ...version import __version__ as videoannotator_version
 from ..database import get_database_info, get_storage_backend
 from ..extras_install import ImportDeferredError, defer_import_during_install
 from ..middleware.auth import validate_api_key
+from .exceptions import JobNotFoundException, load_job_or_404
 
 # Store for request logging (in production, use Redis or database)
 _request_log: list[dict[str, Any]] = []
@@ -298,7 +299,6 @@ async def get_pipeline_debug_info():
                                 "max": 1.0,
                             },
                             "enable_gaze": {"type": "bool", "default": True},
-                            "enable_head_pose": {"type": "bool", "default": True},
                         },
                     },
                 ],
@@ -441,11 +441,7 @@ async def get_job_debug_info(
     information.
     """
     try:
-        storage = get_storage_backend()
-        job = storage.load_job_metadata(job_id)
-
-        if not job:
-            raise HTTPException(status_code=404, detail="Job not found")
+        job = load_job_or_404(get_storage_backend(), job_id)
 
         # Mock debug information - replace with actual implementation
         debug_info: dict[str, Any] = {
@@ -502,7 +498,7 @@ async def get_job_debug_info(
 
         return debug_info
 
-    except HTTPException:
+    except (HTTPException, JobNotFoundException):
         raise
     except Exception as e:
         raise HTTPException(

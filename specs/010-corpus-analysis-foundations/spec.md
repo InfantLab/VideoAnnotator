@@ -2,7 +2,10 @@
 
 **Feature Branch**: `010-corpus-analysis-foundations`
 **Created**: 2026-08-26
-**Status**: Draft, not started. Scheduled for v1.6.0 Phase 6
+**Status**: Deferred to v1.8.0 at the earliest (decided 2026-10-28). Was scheduled for v1.6.0
+Phase 6, which moved to v1.7.0 and became spec 029. Part of it is superseded by 029; the rest
+waits for pilot feedback (see [Status after spec 029](#status-after-spec-029-2026-10-22) and
+[Decision](#decision-2026-10-28))
 **Input**: User description: "Give a researcher an at-a-glance view of an entire dataset's results — completion coverage, label distribution, and ground-truth agreement where available — without opening every video individually. Deliberately scoped as foundations: basic counts and rates, not a full statistics suite. Deeper analysis (kappa, significance testing, plots) stays in the existing Python research repo."
 
 ## Relationship to Existing Specs
@@ -21,6 +24,50 @@ already does it well.
 Backend-only. The consumer — a Dataset Overview page (thumbnail grid of the dataset's videos with
 per-video status, doubling as the entry point for both batch review and corpus analysis) — is
 `video-annotation-viewer`'s own spec. See [`viewer-handoff.md`](viewer-handoff.md).
+
+## Status after spec 029 (2026-10-22)
+
+[Spec 029](../029-videos-and-projects/spec.md) (Videos and projects, built 2026-10-21) took over
+the corpus overview. It leaves 010's charts out of scope (029 Out of Scope; research R19).
+
+Superseded by 029:
+
+- **The Dataset Overview page** ([viewer-handoff.md](viewer-handoff.md) items 1, 2 and 4). The
+  Videos page lists a project's videos (every saved dataset is a project) with each video's
+  results per pipeline: done, running, failed or none. A video opens its Video page with
+  previous/next through the list (spec 028). A project with no runs is a normal state.
+- **Per-video coverage** (User Story 1 scenario 1, FR-002). `GET /api/v1/videos?project=<id>`
+  reports it, per pipeline, for any project, folder or run.
+- **How videos belong to a dataset.** Projects hold videos by path (manifest entries may carry
+  `path`), not only through spec 008's `dataset_id` job tag that this spec's Assumptions rely on.
+
+Also since (v1.7.0 UAT batch 8, 2026-10-27): each cell of the Videos table shows what a result
+found ("3 speakers", "412 words", "12 answers"), not only its state, and sorts by it.
+`POST /api/v1/videos/values` gives these per (job, pipeline) without the viewer fetching the
+files (in the spirit of FR-005); they are counts per video, not a distribution of labels.
+
+Still open:
+
+- The corpus-wide label distribution (User Story 1 scenarios 2 and 3, FR-003).
+- The ELAN agreement rollup (User Story 2, FR-004).
+- `GET /api/v1/datasets/{id}/summary` (not built) and the viewer's summary card (handoff item 3).
+- SC-001 to SC-004 as written.
+
+### Decision (2026-10-28)
+
+Not in v1.7.0 (Caspar). Moved to v1.8.0 at the earliest, and only if pilot labs ask for it:
+
+- It needs a lot of work to get right. Ask AI answers are free text by default (viewer design
+  D4), so a label distribution only means something for short labels or Fields answers, and
+  only when every video was asked the same question. ELAN agreement needs a way to pair each
+  video with its ELAN file and each answer with an ELAN tier, which nothing does yet.
+- It isn't a common demand. Nobody outside the team has asked for it, and the results table
+  export already gives R or Python everything needed to compute both numbers.
+
+If it comes back, rewrite this spec in the viewer's words first (project, run, answer), starting
+from the pilot's account of how labs code ground truth.
+
+The text below is unchanged from 2026-08-26 and still uses the old words (dataset, job, batch).
 
 ## User Scenarios & Testing *(mandatory)*
 

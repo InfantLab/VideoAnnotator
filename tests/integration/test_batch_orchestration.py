@@ -6,6 +6,7 @@ FailureRecovery, and other batch processing components.
 
 import asyncio
 import tempfile
+import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -417,15 +418,16 @@ class TestBatchAsyncIntegration:
             job_id = self.orchestrator.add_job(video_path=video_file)
             initial_jobs.append(job_id)
 
+        # The batch must still be running when the extra jobs arrive: a fixed
+        # sleep raced on slow runners (Windows), so jobs wait for this instead.
+        added = threading.Event()
+
         with patch.object(self.orchestrator, "_process_job_with_retry") as mock_process:
             # Configure mock to simulate successful processing
             def mock_job_processing(job):
-                import time
                 from copy import copy
 
-                # Ensure the batch stays active long enough for additional jobs
-                # to be added and picked up.
-                time.sleep(0.2)
+                added.wait(10)
 
                 result_job = copy(job)
                 result_job.pipeline_results = {
@@ -455,6 +457,7 @@ class TestBatchAsyncIntegration:
                 job_id = self.orchestrator.add_job(video_path=video_file)
                 additional_jobs.append(job_id)
                 await asyncio.sleep(0.05)
+            added.set()
 
             # Wait for all jobs to complete
             max_wait = 5.0

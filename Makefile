@@ -57,7 +57,7 @@ install-dev: install
 # Testing commands
 .PHONY: test
 test:
-	$(PY) pytest tests/ -v --cov=src --cov-report=term-missing --cov-report=html
+	$(PY) pytest -m "not real_models and not performance" --cov=src/videoannotator --cov-report=term-missing --cov-report=html
 
 .PHONY: test-unit
 test-unit:

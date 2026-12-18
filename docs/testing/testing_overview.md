@@ -1,208 +1,61 @@
-# VideoAnnotator Testing Overview
+# Testing overview
 
-## Current Test Structure 20 AUG 2025
+What VideoAnnotator's tests check, which checks run when, and why. How to run each layer and where
+to put a new test is in [`tests/README.md`](../../tests/README.md).
 
-VideoAnnotator uses a **3-tier organized test system** designed for efficient development and comprehensive validation. All tests are located in the `tests/` directory with the following structure:
+## What each layer is for
 
-```
-tests/
-├── unit/                     # Fast, isolated tests (<30 seconds)
-│   ├── batch/               # Batch processing components (5 files)
-│   ├── storage/             # File backends and validation (1 file)
-│   └── utils/               # Utility functions (2 files)
-├── integration/             # Cross-component tests (8 files)
-│   ├── test_batch_orchestration.py
-│   ├── test_simple_workflows.py
-│   └── ...
-├── pipelines/               # Full pipeline tests (12 files)
-│   ├── test_person_tracking.py
-│   ├── test_face_analysis.py
-│   ├── test_audio_pipeline.py
-│   └── ...
-└── scripts/                 # Test execution scripts
-    ├── test_fast.py         # Unit tests only
-    ├── test_integration.py  # Unit + Integration
-    ├── test_pipelines.py    # Pipeline tests
-    └── test_all.py          # Complete suite
-```
+A researcher meets VideoAnnotator through the viewer, the CLI and the files a run writes. Each
+layer guards one of the ways those can break.
 
-## Test Execution Workflows
+| Layer | Guards against | How |
+|---|---|---|
+| Server tests (`tests/unit`, `api`, `integration`, `pipelines`, `contract`) | A module, route or output format that stops doing what it says | pytest; models and model servers are faked |
+| Viewer unit tests (`viewer/src/test`) | A component that shows the wrong thing, or a word the viewer must not use (job, batch, dataset, preset) | Vitest |
+| Viewer types match the server | The viewer reading a field the server renamed or dropped | The viewer's API types are generated from the server's OpenAPI schema; CI regenerates them and fails on any difference |
+| Journeys (`viewer/e2e`) | A researcher's path through the viewer breaking: add a video, ask the AI, run and stop, review, export, run again | Playwright against a real server with fake models (`tests/e2e/serve.py`); any request leaving the machine fails the journey |
+| CLI parity (`tests/release`) | A viewer action with no CLI command | Every action in `cli_parity.yaml` names a command that exists and prints JSON, or a reviewed reason it has none; every route the viewer calls belongs to an action |
+| API fuzzing (`tests/fuzz`) | A request the schema allows that makes the server fail (5xx) | Schemathesis generates requests for every operation |
+| Mutation report | Tests that would still pass if the code were wrong | mutmut on the provenance code, the exporters and the job path |
+| Real models (`-m real_models`) | A model or library update that changes what a pipeline outputs | The demo clip's outputs compared with a stored baseline |
 
-### Development Workflow (Recommended)
+## When each check runs
 
-```bash
-# Fast feedback during development
-python scripts/test_fast.py                # ~30 seconds, 125+ tests
+| Workflow | Runs on | Checks |
+|---|---|---|
+| Release gate (`.github/workflows/journeys.yml`) | every push to `1.7-dev`, every PR into `master` or `1.7-dev` | journeys, CLI parity, the e2e server, viewer types and type check, API fuzzing |
+| CI/CD (`.github/workflows/ci-cd.yml`) | every push to and PR into `master`; Mondays; by hand | lint, format, mypy, the server tests with coverage on Linux, macOS and Windows with Python 3.12 and 3.13, the viewer, the launcher scripts |
+| Mutation report (`.github/workflows/mutation.yml`) | Mondays; by hand | each group's survivors, in the job summary and as an artifact; never fails |
+| pre-commit | every commit | ruff, ruff format, mypy, file checks |
+| By hand, before a release | | real models (`pytest tests/integration/test_output_baseline.py`) |
 
-# Pre-commit validation
-python scripts/test_integration.py         # ~5 minutes
+CI/CD doesn't run on `1.7-dev` pushes. To run it there, use "Run workflow" on its page in GitHub
+Actions, or `gh workflow run ci-cd.yml --ref 1.7-dev`.
 
-# Full validation
-python scripts/test_all.py                 # Complete suite with reporting
-```
+## Coverage
 
-### Pipeline-Specific Testing
+CI/CD fails below **80%** line and branch coverage (`--cov-fail-under` in `ci-cd.yml`). That was
+the measured figure on 2026-12-17. The floor may only go up: when coverage rises, raise it.
 
-```bash
-# Test specific pipelines
-pytest tests/pipelines/test_person_tracking.py -v
-pytest tests/pipelines/test_face_analysis.py -v
+A coverage figure shows which lines ran, not whether anything checked what they did. The gaps that
+matter, and the order to close them, are in
+[the test audit](../development/test_audit_v1.7.0.md) ("Measured again"). That order is the job
+path, then `cli.py`, then the pipelines through fake models.
 
-# Enable integration tests (requires models)
-TEST_INTEGRATION=1 pytest tests/pipelines/ -v
-```
+## What a good test here looks like
 
-### Advanced Usage
+- It checks a value someone relies on: a delay of 4.0 s, a 404 for an unknown video, a label in
+  the results file. A check that something "is a bool" or "is not None" passes whatever the code
+  does.
+- It fakes only what we don't own: the model, the model server's HTTP transport, the clock. Our
+  own code runs as it would for a researcher.
+- It runs without a network, a GPU or a model download, unless it is marked `real_models`.
+- It uses a temporary database and temporary folders. `tests/conftest.py` sets both before the
+  server is imported.
+- Its name says what should happen: `test_a_catastrophic_failure_stops_the_job`.
 
-```bash
-# Test by category
-pytest -m unit                             # Unit tests only
-pytest -m integration                      # Integration tests only
-pytest -m pipeline                         # Pipeline tests only
+## History
 
-# Performance testing
-pytest -m performance --benchmark-only     # Benchmarking tests
-```
-
-## Current Test Coverage
-
-### Pipeline Coverage Status
-
-| Pipeline             | Tests         | Status       | Coverage                           |
-| -------------------- | ------------- | ------------ | ---------------------------------- |
-| **Person Tracking**  | 9/9           | ✅ 100%      | YOLO11, ByteTrack, pose estimation |
-| **Face Analysis**    | 14/15         | ✅ 93.3%     | DeepFace, emotions, age, gender    |
-| **Audio Processing** | 5 files       | ✅ Available | Whisper, LAION, speech recognition |
-| **Scene Detection**  | Available     | ✅ Ready     | PySceneDetect + CLIP               |
-| **OpenFace3**        | Comprehensive | ✅ Complete  | Full facial behavior analysis      |
-| **LAION Face/Voice** | Available     | ✅ Ready     | Advanced AI model testing          |
-
-### Component Coverage
-
-| Component            | Tests   | Status      | Notes                                     |
-| -------------------- | ------- | ----------- | ----------------------------------------- |
-| **Batch Processing** | 5 files | ✅ 100%     | Orchestrator, recovery, progress tracking |
-| **Storage Backend**  | 1 file  | ✅ Complete | File storage validation                   |
-| **Utils/Analysis**   | 2 files | ⚠️ 90%      | Size analysis needs attention             |
-
-## Test Execution Statistics
-
-- **Total Tests**: ~125 unit tests + integration + pipeline tests
-- **Fast Execution**: 104/125 unit tests pass in <30 seconds
-- **Success Rate**: 83.2% (stable and consistent)
-- **Integration Tests**: Real model execution (YOLO11, DeepFace, Whisper)
-
-## Configuration & Environment
-
-### Environment Variables
-
-```bash
-# Enable integration tests with real models
-export TEST_INTEGRATION=1
-
-# Enable DeepFace-specific tests
-export TEST_DEEPFACE=1
-```
-
-### Pytest Configuration
-
-The test suite uses pytest with custom markers defined in `pyproject.toml`:
-
-- `unit`: Fast, isolated tests
-- `integration`: Cross-component tests
-- `pipeline`: Full pipeline tests
-- `performance`: Benchmarking tests
-- `gpu`: GPU-accelerated tests
-- `real_models`: Tests using real ML models
-
-## Current Issues & Limitations
-
-### Known Issues
-
-1. **Size Analysis Integration Test**: One failing test (functionality may be incomplete)
-2. **Windows File Cleanup**: Occasional permission errors in test teardown (cosmetic)
-
-### Pending Improvements
-
-- Audio pipeline test isolation refinement
-- Performance benchmarking test category
-- CI/CD integration workflows
-
-## Development Guidelines
-
-### Adding New Tests
-
-1. **Location**: Place tests in appropriate tier directory
-
-   - Unit tests → `tests/unit/[component]/`
-   - Integration tests → `tests/integration/`
-   - Pipeline tests → `tests/pipelines/`
-
-2. **Naming**: Follow pattern `test_[component]_[functionality].py`
-
-3. **Markers**: Use appropriate pytest markers
-   ```python
-   @pytest.mark.unit
-   @pytest.mark.integration
-   @pytest.mark.pipeline
-   ```
-
-### Test Quality Standards
-
-- **Unit Tests**: Fast (<1s per test), isolated, mocked dependencies
-- **Integration Tests**: Real components, moderate speed (<5min total)
-- **Pipeline Tests**: Full workflows, real models, slower execution acceptable
-- **All Tests**: Clear docstrings, meaningful assertions, proper cleanup
-
-### Running Specific Test Categories
-
-```bash
-# By directory
-pytest tests/unit/                          # All unit tests
-pytest tests/integration/                   # All integration tests
-pytest tests/pipelines/                     # All pipeline tests
-
-# By marker
-pytest -m unit                              # Unit tests only
-pytest -m "integration and not slow"       # Fast integration tests
-
-# By pattern
-pytest -k "person_tracking"                # Person tracking tests
-pytest -k "face and not slow"              # Face tests excluding slow ones
-```
-
-## Integration with Development Workflow
-
-### Recommended Development Process
-
-1. **During Development**: `python scripts/test_fast.py` for immediate feedback
-2. **Before Commit**: `python scripts/test_integration.py` for validation
-3. **Before Release**: `python scripts/test_all.py` for comprehensive testing
-4. **CI/CD Pipeline**: Tiered execution based on change scope
-
-### Model Requirements
-
-- **Person Tracking**: YOLO11 models (auto-download)
-- **Face Analysis**: DeepFace models (auto-download)
-- **Audio Processing**: Whisper models (auto-download)
-- **OpenFace3**: Separate installation required (see `requirements_openface.txt`)
-
-## Maintenance & Updates
-
-### Regular Maintenance
-
-- Monitor test success rates and execution times
-- Update integration tests when adding new models
-- Refresh test data fixtures periodically
-- Review and update performance benchmarks
-
-### When Adding New Features
-
-1. Add unit tests for new functionality
-2. Add integration tests for cross-component features
-3. Add pipeline tests for complete workflows
-4. Update this documentation as needed
-
----
-
-This testing infrastructure provides a **solid foundation** for reliable VideoAnnotator development with fast feedback loops, comprehensive coverage, and professional workflows.
+The design behind this is spec 032 (`specs/032-test-strategy/`). The audit that started it, with
+its per-file inventory, is in `docs/development/test_audit_v1.7.0.md`. Older testing documents
+are in [the archive](../archive/testing/).

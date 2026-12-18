@@ -159,7 +159,19 @@ def _run(
     return job
 
 
+# The face pipelines link each face to a person from person tracking's output,
+# so that has to exist before they run.
+RUNS_FIRST = ("person_tracking",)
+
+
 def _resolve_pipelines(job: BatchJob, pipeline_classes: dict[str, type]) -> list[str]:
+    return sorted(
+        _requested_pipelines(job, pipeline_classes),
+        key=lambda name: name not in RUNS_FIRST,
+    )
+
+
+def _requested_pipelines(job: BatchJob, pipeline_classes: dict[str, type]) -> list[str]:
     if not job.selected_pipelines:
         return list(pipeline_classes.keys())
 
@@ -240,10 +252,18 @@ def _run_one_pipeline(
                     "job",
                     job_id=job.job_id,
                 )
+            # Spec 027: a pipeline that can stop between samples keeps what it
+            # has when the job is cancelled, instead of only between pipelines.
+            set_stop_check = getattr(pipeline, "set_stop_check", None)
+            if callable(set_stop_check):
+                set_stop_check(lambda: _cancellation_requested(job.job_id, storage))
             try:
                 annotations = _process(pipeline, pipeline_name, pipeline_class, job)
                 # Some load a model only when it's first needed (scene's CLIP).
                 record["models"] = [m.to_dict() for m in _models(pipeline)]
+                run_summary = getattr(pipeline, "run_summary", None)
+                if callable(run_summary) and record.get("vlm") is not None:
+                    record["vlm"].update(run_summary())
             finally:
                 try:
                     pipeline.cleanup()

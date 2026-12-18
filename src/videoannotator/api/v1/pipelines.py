@@ -17,6 +17,7 @@ from ...registry.pipeline_registry import (
     get_registry,
     guide_fields,
 )
+from ...validation.models import FieldError, FieldWarning
 from .. import extras_install
 from ..errors import APIError
 from ..middleware.auth import require_admin
@@ -85,6 +86,7 @@ class PipelineInfo(BaseModel):
     homepage: str | None = None
     benchmarks: list[dict[str, Any]] | None = None
     quality_note: str | None = None
+    model_card: dict[str, Any] | None = None
     citations: list[dict[str, str]] = []
 
 
@@ -218,7 +220,12 @@ async def list_pipelines(
         pipeline_models: list[PipelineInfo] = []
         for m in metas:
             available = extras_available(m.requires_extras)
-            if not available and not include_unavailable:
+            # Being reinstalled in a new container: it can be chosen (the run
+            # waits), and its card says "restoring" (spec 024 R7).
+            restoring = bool(m.requires_extras) and all(
+                extras_install.restoring(e) for e in m.requires_extras
+            )
+            if not available and not include_unavailable and not restoring:
                 continue
             pipeline_models.append(
                 PipelineInfo(
@@ -609,6 +616,8 @@ class PipelineParameterSchema(BaseModel):
     description: str | None = None
     default: Any = None
     enum: list[PipelineParameterOption] | None = None
+    # spec 033: a dedicated editor, e.g. "answer_shape"
+    widget: str | None = None
     # spec 026
     group: str = "technical"
     unit: str | None = None
@@ -665,10 +674,16 @@ def _to_parameter_schema(name: str, field: Any) -> "PipelineParameterSchema":
         description=field.description or None,
         default=field.default,
         enum=(
-            [PipelineParameterOption(value=v, label=v) for v in field.enum]
+            [
+                PipelineParameterOption(
+                    value=v, label=(field.enum_labels or {}).get(v, v)
+                )
+                for v in field.enum
+            ]
             if field.enum
             else None
         ),
+        widget=field.widget if field.widget not in (None, "textarea") else None,
         group=field.group,
         unit=field.unit,
         min=field.min,
@@ -741,8 +756,8 @@ class ConfigValidationResponse(BaseModel):
     """Response for config validation."""
 
     valid: bool
-    errors: list[dict[str, Any]]
-    warnings: list[dict[str, Any]]
+    errors: list[FieldError]
+    warnings: list[FieldWarning]
     message: str
 
 
@@ -779,8 +794,8 @@ async def validate_pipeline_config(
 
         return ConfigValidationResponse(
             valid=result.valid,
-            errors=[e.model_dump() for e in result.errors],
-            warnings=[w.model_dump() for w in result.warnings],
+            errors=result.errors,
+            warnings=result.warnings,
             message=message,
         )
 

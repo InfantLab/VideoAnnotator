@@ -39,6 +39,7 @@ from ...results_folder import (
 from ...storage.base import StorageBackend
 from ...storage.manager import get_storage_provider
 from ...validation.validator import ConfigValidator
+from .. import extras_install
 from ..database import get_storage_backend
 from ..errors import APIError
 from ..middleware.auth import validate_api_key
@@ -50,6 +51,7 @@ from .exceptions import (
     JobNotRetryableException,
     PipelineRemovedException,
     PipelineUnavailableException,
+    load_job_or_404,
 )
 
 router = APIRouter()
@@ -285,6 +287,52 @@ class JobResultsResponse(BaseModel):
     error_message: str | None = None  # Job-level error message for failed jobs
 
 
+def record_run_settings(db: Any, user: dict[str, Any] | None, job: BatchJob) -> None:
+    """Remember `job`'s settings as the caller's last run, and its project's
+    (spec 029 R5, R6)."""
+    from ... import run_settings
+
+    run_settings.record_run(
+        db,
+        user=user,
+        dataset_id=job.dataset_id,
+        selected_pipelines=job.selected_pipelines,
+        config=job.config,
+        run_id=job.batch_id or job.job_id,
+        run_name=job.batch_name,
+    )
+
+
+def check_vlm_config(vlm: Any) -> None:
+    """Spec 033's submission checks for a vlm_annotation config: no keys, a
+    server for a non-Ollama kind, a valid answer shape, and an address frames
+    may go to. The pipeline repeats them for routes that skip this one."""
+    if not isinstance(vlm, dict):
+        return
+    from ...endpoints import classify_endpoint
+    from ...model_servers import ModelServerError
+    from ...pipelines.vlm_annotation.vlm_pipeline import ConfigProblem, check_config
+
+    try:
+        check_config(vlm)
+    except ConfigProblem as e:
+        raise APIError(status_code=422, code=e.code, message=str(e)) from e
+    base_url = vlm.get("base_url")
+    if base_url and classify_endpoint(base_url).cls == "remote":
+        from ... import endpoint_policy
+
+        try:
+            endpoint_policy.require_sendable_for_url(base_url)
+        except ModelServerError as e:
+            raise APIError(
+                status_code=e.status,
+                code=e.code,
+                message=str(e),
+                hint=e.hint,
+                details=e.details,
+            ) from e
+
+
 def validate_pipeline_selection(
     selected_pipelines: list[str] | None,
     config: dict[str, Any] | None,
@@ -315,11 +363,18 @@ def validate_pipeline_selection(
             raise PipelineRemovedException(pipeline_name)
         meta = registry.get(pipeline_name)
         if meta is not None and not extras_available(meta.requires_extras):
+            # Being reinstalled in a new container: the job waits for it
+            # (spec 024 R7, `_waits_for_restore`) rather than being refused.
+            if all(extras_install.restoring(e) for e in meta.requires_extras):
+                continue
             raise PipelineUnavailableException(pipeline_name, meta.requires_extras)
 
     # Validate configuration if pipelines are specified (v1.3.0)
     if not config:
         return
+
+    if "vlm_annotation" in selected_pipelines:
+        check_vlm_config(config.get("vlm_annotation"))
 
     validator = ConfigValidator()
     validation_results = validator.validate_batch(
@@ -478,6 +533,11 @@ async def submit_job(
                     message="Invalid JSON configuration",
                     hint="Check JSON syntax for missing brackets, quotes, or commas",
                 ) from e
+            if not isinstance(parsed_config, dict):
+                raise InvalidRequestException(
+                    message="The configuration must be a JSON object",
+                    hint='Settings by pipeline, e.g. {"face_analysis": {}}',
+                )
 
         # Parse selected pipelines if provided
         parsed_pipelines = None
@@ -573,6 +633,7 @@ async def submit_job(
                 logger.debug(
                     f"Could not touch last_used_at for dataset {dataset_id}: {e}"
                 )
+        record_run_settings(db, user, batch_job)
 
         queue_position: int | None = None
         if batch_job.status == JobStatus.PENDING:
@@ -1336,6 +1397,11 @@ class RerunRequest(BaseModel):
 
     selected_pipelines: list[str] | None = None
     config: dict[str, Any] | None = None
+    name: str | None = Field(
+        None,
+        description="The new run's name, as given; omitted, the original's "
+        'with " (rerun)"',
+    )
 
 
 class RerunNotPossibleException(APIError):
@@ -1398,10 +1464,11 @@ def create_rerun(
         pipelines,
         config,
         batch_id=batch_id or str(uuid.uuid4()),
-        batch_name=batch_name or original.batch_name,
+        batch_name=request.name or batch_name or original.batch_name,
         dataset_id=original.dataset_id,
         rerun_of=original.job_id,
         video=video,
+        named=bool(request.name),
     )
 
 
@@ -1416,8 +1483,11 @@ def job_from_stored_video(
     dataset_id: str | None,
     rerun_of: str | None = None,
     video: Path | None = None,
+    named: bool = False,
 ) -> BatchJob:
     """A new pending job on the video `original` has stored, with these settings.
+
+    A rerun's run is "<name> (rerun)" unless the user `named` it.
 
     A video stored in the original's folder (an upload) is hard-linked, or
     copied where linking fails, into the new job's folder so deleting either
@@ -1439,7 +1509,7 @@ def job_from_stored_video(
         original_folder.resolve()
     )
     name = run_name(batch_name=batch_name, video=video)
-    if rerun_of and not name.endswith("(rerun)"):
+    if rerun_of and not named and not name.endswith("(rerun)"):
         name = f"{name} (rerun)"
     run = RunFolder.for_batch(
         batch_id,
@@ -1485,16 +1555,13 @@ async def rerun_job_endpoint(
     job_id: str,
     request: RerunRequest | None = None,
     storage: StorageBackend = Depends(get_storage),
+    db: Session = Depends(get_db),
     user: dict[str, Any] | None = Depends(validate_api_key),
 ) -> JobResponse:
     """Run a finished job again as a new, linked job."""
-    original = storage.load_job_metadata(job_id)
-    if original is None:
-        raise JobNotFoundException(
-            job_id=job_id,
-            hint="Check job ID or use GET /api/v1/jobs to list all jobs",
-        )
+    original = load_job_or_404(storage, job_id)
     job = create_rerun(original, storage, request)
+    record_run_settings(db, user, job)
     video_filename, video_size_bytes, video_duration_seconds = extract_video_metadata(
         job.video_path
     )
@@ -1682,12 +1749,7 @@ async def get_job_video(
     storage: StorageBackend = Depends(get_storage),
     user: dict[str, Any] | None = Depends(validate_api_key),
 ) -> Any:
-    job = storage.load_job_metadata(job_id)
-    if job is None:
-        raise JobNotFoundException(
-            job_id=job_id,
-            hint="Check job ID or use GET /api/v1/jobs to list all jobs",
-        )
+    job = load_job_or_404(storage, job_id)
     video = Path(job.video_path) if job.video_path else None
     if video is None or not video.is_file():
         raise APIError(

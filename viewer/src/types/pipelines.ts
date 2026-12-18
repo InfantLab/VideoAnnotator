@@ -1,7 +1,10 @@
 /**
- * Shared type definitions for VideoAnnotator v1.2.x pipeline discovery
- * and parameter schema introspection.
+ * Pipelines as the viewer holds them: camelCase, mapped in `api/client.ts` from the server's
+ * answers. The mappers read those answers by their schema names (`Raw<Schemas[...]>`), so a
+ * renamed server field fails the type check there.
  */
+
+import type { ModelEndpoint } from './ask';
 
 export type PipelineParameterType =
   | 'boolean'
@@ -37,6 +40,8 @@ export interface PipelineParameterSchema {
   dependencies?: string[];
   /** Shown only when every named setting has one of the listed values (VideoAnnotator spec 026). */
   appliesWhen?: Record<string, string[]>;
+  /** A dedicated editor, e.g. "answer_shape" (VideoAnnotator spec 033). */
+  widget?: string;
 }
 
 /** A published evaluation of a pipeline's method; `figure` is quoted from `source` (spec 026). */
@@ -206,36 +211,11 @@ export interface ExtrasInstallJob {
 export interface VlmModelsResponse {
   baseUrl: string;
   models: string[];
-}
-
-/** Request for POST /api/v1/vlm/preview — test a prompt against one frame
- * (or burst) without creating a job. Exactly one of `image` or
- * (`videoPath` + `timestampSec`) must be provided. */
-export interface VlmPreviewRequest {
-  image?: Blob;
-  videoPath?: string;
-  timestampSec?: number;
-  prompt: string;
-  model: string;
-  samplingMode?: 'single_frame' | 'frame_burst';
-  frameIntervalSec?: number;
-  burstOffsets?: number[];
-  think?: boolean;
-  baseUrl?: string;
-}
-
-/** Response from POST /api/v1/vlm/preview. */
-export interface VlmPreviewResponse {
-  label: string;
-  reasoning: string;
-  rawResponse: string;
-  totalTime: number;
-  loadTime: number;
-  promptTokens: number;
-  respTokens: number;
-  tokensPerSec: number;
-  /** The frame(s) the model was shown, small; absent from servers before spec 020. */
-  frames: Array<{ frameNumber: number | null; timestampSec: number | null; jpegBase64: string }>;
+  /** Where the model server is, decided by the server (spec 027 R9). */
+  endpoint?: ModelEndpoint;
+  /** The listed server's id and kind (spec 033); "default" is the server's Ollama. */
+  server?: string;
+  kind?: 'ollama' | 'openai_compatible';
 }
 
 /** The server's Hugging Face token status (VideoAnnotator spec 031). Never carries the token. */

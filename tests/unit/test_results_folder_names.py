@@ -170,7 +170,7 @@ class TestRunRecord:
         assert record["pipelines"] == ["scene_detection"]
         assert record["videos"][0]["source"] == {
             "kind": "in_place",
-            "path": "/home/ada/child01.mp4",
+            "path": str(Path("/home/ada/child01.mp4")),
             "size_bytes": 499675,
         }
         uploaded = record["videos"][1]["source"]

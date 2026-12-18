@@ -1,99 +1,89 @@
+/** Home: the start points, the demos and what's left to set up (spec 029 US7, T058). */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+
 import Home from '@/pages/Home';
-import { apiClient } from '@/api/client';
-import type { JobResponse } from '@/api/client';
+import { CATALOG, EMPTY, listedRun, mockVideosApi, videosResponse } from '@/test/fixtures/videos';
+import { landed, renderAt } from '@/test/fixtures/renderPage';
 
-vi.mock('@/api/client', () => ({
-  apiClient: {
-    getJobs: vi.fn(),
-    getPipelineCatalog: vi.fn(),
-    listDatasets: vi.fn(),
-    listPrompts: vi.fn(),
-    rerunJob: vi.fn(),
-  },
-}));
-const capabilities = { version: '1.6.0' };
+const server = vi.hoisted(() => ({ capabilities: { version: '1.7.0' } as { version: string; authRequired?: boolean } | null }));
 vi.mock('@/contexts/ServerCapabilitiesContext', () => ({
-  useServerCapabilitiesContext: () => ({ capabilities, isLoading: false }),
-}));
-const local = { folder: null as string | null, saved: {} as Record<string, unknown> };
-vi.mock('@/lib/localLibrary/libraryStore', () => ({
-  getRootDirHandle: async () => (local.folder ? { name: local.folder } : null),
-  getJobDatasetIndex: async () => local.saved,
+  useServerCapabilitiesContext: () => ({ capabilities: server.capabilities, isLoading: false }),
 }));
 
-const job = (over: Partial<JobResponse>): JobResponse =>
-  ({ id: 'j1', status: 'completed', video_filename: 'baby.mp4', selected_pipelines: ['face_analysis'],
-     progress_percentage: 100, created_at: new Date().toISOString(), ...over }) as JobResponse; // prettier-ignore
+const show = () => renderAt('/home', [{ path: '/home', element: <Home /> }]);
 
-let wizardState: unknown;
-const Wizard = () => {
-  wizardState = useLocation().state;
-  return <p>wizard</p>;
-};
-const renderHome = () =>
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/jobs/new" element={<Wizard />} />
-          <Route path="/view/:id" element={<p>viewer</p>} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-
-describe('Home dashboard', () => {
+describe('Home', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    local.folder = null;
-    local.saved = {};
-    vi.mocked(apiClient.getPipelineCatalog).mockResolvedValue({
-      catalog: { pipelines: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B', available: false }] },
-    } as never);
-    vi.mocked(apiClient.listDatasets).mockResolvedValue({ datasets: [], total: 0 });
-    vi.mocked(apiClient.listPrompts).mockResolvedValue({ prompts: [], total: 0 } as never);
+    vi.restoreAllMocks();
+    server.capabilities = { version: '1.7.0' };
   });
 
-  it('shows the setup checklist on a new install, with pipeline readiness', async () => {
-    vi.mocked(apiClient.getJobs).mockResolvedValue({ jobs: [], total: 0 } as never);
-    renderHome();
-    expect(await screen.findByText('Getting set up')).toBeInTheDocument();
-    expect(await screen.findByText(/1 of 2 pipelines ready/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Open latest results/ })).toBeDisabled();
+  it('offers three start points', async () => {
+    mockVideosApi();
+    const view = show();
+    const points = await screen.findByTestId('start-points');
+    expect(within(points).getAllByRole('button').map((b) => b.querySelector('.font-semibold')?.textContent)).toEqual([
+      'Ask AI about a video',
+      'Run pipelines on videos',
+      'Open files from your computer',
+    ]);
+    await userEvent.click(within(points).getByRole('button', { name: /Run pipelines on videos/ }));
+    expect(landed(view.container)?.address).toBe('/run');
   });
 
-  it('opens the latest finished job and offers fix & rerun on a failed one', async () => {
-    local.folder = 'results';
-    local.saved = { j1: {} };
-    vi.mocked(apiClient.getJobs).mockResolvedValue({
-      jobs: [job({ id: 'j2', status: 'failed', video_filename: 'bad.mp4', error_message: 'CUDA out of memory' }), job({})],
-      total: 2,
-    } as never);
-    renderHome();
-    expect(await screen.findByText('CUDA out of memory')).toBeInTheDocument();
-    expect(screen.queryByText('Getting set up')).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: /Fix & rerun/ }));
-    expect(wizardState).toEqual({
-      wizardStart: { mode: 'rerun', jobId: 'j2', label: 'bad.mp4', selectedPipelines: ['face_analysis'], config: null },
-    });
+  it('shows the setup checklist on a new server', async () => {
+    const api = mockVideosApi({ videos: () => EMPTY });
+    api.getPipelineCatalog.mockResolvedValue({ ...CATALOG, catalog: { pipelines: [{ id: 'a', name: 'A', available: false }] } });
+    show();
+    const checklist = await screen.findByTestId('setup-checklist');
+    expect(checklist).toHaveTextContent('Install at least one pipeline');
+    expect(within(checklist).getByRole('link', { name: 'Videos' })).toHaveAttribute('href', '/videos');
   });
 
-  it('Open latest results goes to the newest completed job', async () => {
-    vi.mocked(apiClient.getJobs).mockResolvedValue({
-      jobs: [job({ id: 'j3', status: 'running', progress_percentage: 40 }), job({})],
-      total: 2,
-    } as never);
-    renderHome();
-    expect(await screen.findByText('running 40%')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: /Open latest results/ })).toBeEnabled());
-    await userEvent.click(screen.getByRole('button', { name: /Open latest results/ }));
-    expect(await screen.findByText('viewer')).toBeInTheDocument();
+  it('points to Videos once there are videos', async () => {
+    mockVideosApi({ videos: (q) => videosResponse(q) });
+    show();
+    expect(await screen.findByRole('link', { name: /All 212 videos/ })).toHaveAttribute('href', '/videos');
+    expect(screen.getAllByTestId('recent-video').length).toBeGreaterThan(0);
+  });
+
+  it('shows the runs going on and just finished, then all runs (D3)', async () => {
+    const going = listedRun();
+    const old = listedRun({ id: 'b0', name: 'Long ago', active: false, running: 0, waiting: 0, done: 48, finished_at: '2026-01-01T10:00:00Z' });
+    mockVideosApi({ videos: (q) => videosResponse(q), runs: [going, old] });
+    show();
+    const rows = await screen.findAllByTestId('run-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('Peekaboo faces');
+    expect(screen.getByRole('link', { name: /All runs/ })).toHaveAttribute('href', '/runs');
+  });
+
+  it('with nothing going on, shows the last run', async () => {
+    const old = listedRun({ id: 'b0', name: 'Long ago', active: false, running: 0, waiting: 0, done: 48, finished_at: '2026-01-01T10:00:00Z' });
+    mockVideosApi({ videos: (q) => videosResponse(q), runs: [old] });
+    show();
+    expect(await screen.findByText('Nothing running. Your last run:')).toBeInTheDocument();
+    expect(screen.getByTestId('run-row')).toHaveTextContent('Long ago');
+  });
+
+  it("doesn't claim a connection the key hasn't made (UAT #38)", async () => {
+    server.capabilities = { version: '1.7.0', authRequired: true };
+    mockVideosApi();
+    show();
+    expect(screen.getByText('The server needs your key')).toBeInTheDocument();
+    expect(screen.queryByText('Server connected')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Connect with your key' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('button', { name: /Ask AI about a video/ })).toBeDisabled();
+  });
+
+  it('works without a server: open files and demos', async () => {
+    server.capabilities = null;
+    mockVideosApi();
+    show();
+    expect(screen.getByRole('button', { name: /Open files from your computer/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Ask AI about a video/ })).toBeDisabled();
+    expect(screen.getByRole('link', { name: /^Peekaboo/ })).toHaveAttribute('href', '/viewer?demo=babyjokes-peekaboo');
   });
 });

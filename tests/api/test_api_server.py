@@ -498,8 +498,34 @@ class TestErrorHandling:
         data = {"config": "invalid json"}
 
         response = client.post("/api/v1/jobs/", files=files, data=data)
-        # Should return 422 for validation error or 500 for internal error
-        assert response.status_code in [400, 422, 500]
+        assert response.status_code == 400
+
+    @pytest.mark.parametrize("config", ["1.0", "[1, 2]", '"text"', "null"])
+    def test_a_config_that_isnt_an_object_is_refused(
+        self, client, sample_video_file, config
+    ):
+        """Found by the API fuzzing (spec 032): a JSON number was a 500."""
+        files = {"video": ("test_video.avi", sample_video_file, "video/avi")}
+
+        response = client.post("/api/v1/jobs/", files=files, data={"config": config})
+
+        assert response.status_code == 400, response.text
+        assert "JSON object" in response.json()["error"]["message"]
+
+    @pytest.mark.parametrize(
+        ("method", "path"),
+        [
+            ("GET", "/api/v1/jobs/no-such-job/video"),
+            ("POST", "/api/v1/jobs/no-such-job/rerun"),
+            ("GET", "/api/v1/debug/jobs/no-such-job"),
+        ],
+    )
+    def test_an_unknown_job_is_404(self, client, method, path):
+        """Found by the API fuzzing (spec 032): these were 500s."""
+        response = client.request(method, path)
+
+        assert response.status_code == 404, response.text
+        assert response.json()["error"]["code"] == "JOB_NOT_FOUND"
 
     def test_missing_video_file(self, client):
         """Test job submission without video file."""

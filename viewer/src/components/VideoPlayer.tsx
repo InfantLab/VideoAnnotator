@@ -1,9 +1,11 @@
-import { forwardRef, useEffect, useRef, useCallback, useMemo, useState } from 'react';
+import { forwardRef, useEffect, useRef, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StandardAnnotationData, OverlaySettings, COCOPersonAnnotation, WebVTTCue, RTTMSegment, SceneAnnotation, LAIONFaceAnnotation, COCO_SKELETON_CONNECTIONS, YOLO_POSE_PALETTE, YOLO_LIMB_COLORS, YOLO_KEYPOINT_COLORS, OpenFace3ActionUnit, OpenFace3ActionUnits } from '@/types/annotations';
 import { getDominantEmotion } from '@/lib/parsers/face';
 import { sampledAtTime } from '@/lib/sampledAtTime';
-import { categoryHues } from '@/lib/categoryColors';
+import { kindColour, RESULT_KINDS, trackColours } from '@/lib/resultKinds';
+import { formatClockTenths } from '@/lib/lanes';
 import type { OpenFace3Settings } from './openface3Settings';
+import { openface3SettingsFromLanes, overlaySettingsFromLanes } from '@/lib/laneOverlays';
 import { browserClaimFor, sniffVideoCodec, type VideoCodecInfo } from '@/lib/videoCodec';
 
 /** Why the picture isn't showing, as the browser reported it. */
@@ -16,6 +18,17 @@ interface PlaybackProblem {
   message?: string;
 }
 
+/** A row key on the People lane: the table's `track` (spec 025). */
+const personKey = (p: COCOPersonAnnotation) => (p.person_id ? String(p.person_id) : p.track_id !== undefined && p.track_id !== null ? String(p.track_id) : '');
+
+const absoluteUrl = (url: string) => {
+  try {
+    return new URL(url, window.location.href).href;
+  } catch {
+    return url;
+  }
+};
+
 const MEDIA_ERROR_NAMES: Record<number, string> = {
   1: 'MEDIA_ERR_ABORTED',
   2: 'MEDIA_ERR_NETWORK',
@@ -23,24 +36,41 @@ const MEDIA_ERROR_NAMES: Record<number, string> = {
   4: 'MEDIA_ERR_SRC_NOT_SUPPORTED',
 };
 
+const MAX_CAPTION_LINES = 3;
+
 interface VideoPlayerProps {
   videoFile: File | null;
+  /** A video streamed from the server (spec 028); used as the `src` as given. */
+  videoUrl?: string;
   /** The video is gone; say where it was expected instead of playing (spec 022). */
   missingVideoMessage?: string;
   annotationData: StandardAnnotationData;
   currentTime: number;
-  overlaySettings: OverlaySettings;
+  overlaySettings?: OverlaySettings;
   openface3Settings?: OpenFace3Settings;
+  /** Overlay switches by lane kind (spec 028); when given, they replace the two above. */
+  overlays?: Record<string, boolean>;
   onTimeUpdate: (time: number) => void;
   onDurationChange: (duration: number) => void;
   onPlayStateChange: (playing: boolean) => void;
+  /** What the server can do when the picture won't show: make a playable copy (D7). */
+  playableFix?: ReactNode;
 }
 
 export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
-  ({ videoFile, missingVideoMessage, annotationData, currentTime, overlaySettings, openface3Settings, onTimeUpdate, onDurationChange, onPlayStateChange }, ref) => {
+  ({ videoFile, videoUrl: streamUrl, missingVideoMessage, annotationData, currentTime, overlaySettings: overlaySettingsProp, openface3Settings: openface3SettingsProp, overlays, onTimeUpdate, onDurationChange, onPlayStateChange, playableFix }, ref) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
-    const [videoUrl, setVideoUrl] = useState<string>('');
+    const [objectUrl, setObjectUrl] = useState<string>('');
+    const videoUrl = streamUrl ?? objectUrl;
+    const overlaySettings = useMemo(
+      () => (overlays ? overlaySettingsFromLanes(overlays) : overlaySettingsProp ?? overlaySettingsFromLanes({})),
+      [overlays, overlaySettingsProp],
+    );
+    const openface3Settings = useMemo(
+      () => (overlays ? openface3SettingsFromLanes(overlays) : openface3SettingsProp),
+      [overlays, openface3SettingsProp],
+    );
     const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
     // Set when the browser can't show the picture (a black frame otherwise).
     // Keyed to the URL it happened on, so a late event from a previous video,
@@ -51,11 +81,11 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
 
     // Create video URL from file
     useEffect(() => {
-      if (videoFile) {
+      if (videoFile && !streamUrl) {
         setProblem(null);
         setCodec(null);
         const url = URL.createObjectURL(videoFile);
-        setVideoUrl(url);
+        setObjectUrl(url);
         let cancelled = false;
         // Evidence for the message: what the container itself says the codec is.
         sniffVideoCodec(videoFile).then((info) => {
@@ -66,7 +96,25 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
           URL.revokeObjectURL(url);
         };
       }
-    }, [videoFile]);
+    }, [videoFile, streamUrl]);
+
+    // A streamed video's codec isn't sniffed (that reads the file); errors still give the message.
+    useEffect(() => {
+      if (streamUrl) setCodec(null);
+    }, [streamUrl]);
+
+    // Ask AI on the Video page (spec 028 FR-022): the latest answer at or before the
+    // playhead, held as the other sampled overlays are, and marked as sampled.
+    const vlmSamples = useMemo(
+      () => (annotationData?.vlm_annotations ?? []).map((a) => ({ timestamp: a.timestamp_sec, label: a.label })),
+      [annotationData?.vlm_annotations],
+    );
+    const vlmNow = overlays && overlays.ask_ai !== false ? sampledAtTime(vlmSamples, currentTime)[0] : undefined;
+
+    const personColours = useMemo(
+      () => trackColours(RESULT_KINDS.people, (annotationData?.person_tracking ?? []).map(personKey)),
+      [annotationData?.person_tracking],
+    );
 
     // Get current pose data based on current time
     const getCurrentPoseData = useCallback((): COCOPersonAnnotation[] => {
@@ -84,8 +132,8 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
       ) || null;
     }, [currentTime, annotationData]);
 
-    const speakerHues = useMemo(
-      () => categoryHues((annotationData?.speaker_diarization ?? []).map((s) => s.speaker_id)),
+    const speakerColours = useMemo(
+      () => trackColours(RESULT_KINDS.speakers, (annotationData?.speaker_diarization ?? []).map((s) => s.speaker_id)),
       [annotationData?.speaker_diarization],
     );
 
@@ -106,6 +154,9 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
         currentTime >= scene.start_time && currentTime <= scene.end_time
       ) || null;
     }, [currentTime, annotationData]);
+
+    const sceneNow = overlaySettings.scenes ? getCurrentSceneData() : null;
+    const speakersNow = overlaySettings.speakers ? getCurrentSpeakerData() : [];
 
     // Get current face data
     const getCurrentFaceData = useCallback((): LAIONFaceAnnotation[] => {
@@ -172,9 +223,9 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
           const scaledWidth = person.bbox[2] * scaleX;
           const scaledHeight = person.bbox[3] * scaleY;
 
-          // Use person-specific color based on track_id or index
-          const hue = ((person.track_id || index) * 137.508) % 360;
-          ctx.strokeStyle = `hsl(${hue}, 70%, 40%)`;
+          // The same colour as the person's row on the timeline (spec 028 FR-003).
+          const colour = personColours.get(personKey(person)) ?? kindColour(RESULT_KINDS.people, index);
+          ctx.strokeStyle = colour;
           ctx.lineWidth = 1;
           ctx.strokeRect(scaledX, scaledY, scaledWidth, scaledHeight);
 
@@ -182,13 +233,13 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
           if (person.track_id !== undefined) {
             ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
             ctx.fillRect(scaledX, scaledY - 20, 40, 18);
-            ctx.fillStyle = `hsl(${hue}, 70%, 60%)`;
+            ctx.fillStyle = colour;
             ctx.font = '12px monospace';
             ctx.fillText(`ID:${person.track_id}`, scaledX + 2, scaledY - 6);
           }
         }
       });
-    }, [overlaySettings.pose, dimensions]);
+    }, [overlaySettings.pose, dimensions, personColours]);
 
     // Draw subtitle overlay (from WebVTT)
     const drawSubtitles = useCallback((ctx: CanvasRenderingContext2D) => {
@@ -202,53 +253,33 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
         ctx.font = '18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
 
-        const textWidth = ctx.measureText(text).width;
+        // Wrapped to the video's width, so a long cue never runs off its edges (UAT #47).
+        const maxWidth = ctx.canvas.width - 40;
+        const lines: string[] = [];
+        for (const word of text.split(/\s+/)) {
+          const last = lines[lines.length - 1];
+          if (last !== undefined && ctx.measureText(`${last} ${word}`).width <= maxWidth) lines[lines.length - 1] = `${last} ${word}`;
+          else lines.push(word);
+        }
+        // At most three lines: a long cue shouldn't cover the picture (the Data tab has it whole).
+        if (lines.length > MAX_CAPTION_LINES) {
+          lines.length = MAX_CAPTION_LINES;
+          lines[MAX_CAPTION_LINES - 1] = `${lines[MAX_CAPTION_LINES - 1].replace(/\s+\S*$/, '')} …`;
+        }
+        const lineHeight = 24;
         const x = ctx.canvas.width / 2;
-        const y = canvasHeight - 50;
+        const bottom = canvasHeight - 40;
+        const top = bottom - lines.length * lineHeight;
+        const textWidth = Math.min(maxWidth, Math.max(...lines.map((line) => ctx.measureText(line).width)));
 
-        // Background
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
-        ctx.fillRect(x - textWidth / 2 - 10, y - 25, textWidth + 20, 35);
+        ctx.fillRect(x - textWidth / 2 - 10, top - 8, textWidth + 20, lines.length * lineHeight + 12);
 
-        // Text
         ctx.fillStyle = 'white';
-        ctx.fillText(text, x, y - 5);
+        lines.forEach((line, i) => ctx.fillText(line, x, top + (i + 1) * lineHeight - 6, maxWidth));
         ctx.textAlign = 'left';
       }
     }, [overlaySettings.subtitles, getCurrentSpeechData]);
-
-    // Draw speaker diarization overlay (from RTTM)
-    const drawSpeakers = useCallback((ctx: CanvasRenderingContext2D) => {
-      if (!overlaySettings.speakers) return;
-
-      const currentSpeakers = getCurrentSpeakerData();
-      if (currentSpeakers.length > 0) {
-        currentSpeakers.forEach((speaker, index) => {
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-          ctx.fillRect(10, 60 + index * 35, 200, 30);
-
-          const hue = speakerHues.get(speaker.speaker_id) ?? 0;
-          ctx.fillStyle = `hsl(${hue}, 70%, 60%)`;
-          ctx.font = '14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-          ctx.fillText(`Speaker: ${speaker.speaker_id}`, 15, 80 + index * 35);
-        });
-      }
-    }, [overlaySettings.speakers, getCurrentSpeakerData, speakerHues]);
-
-    // Draw scene overlay
-    const drawScenes = useCallback((ctx: CanvasRenderingContext2D) => {
-      if (!overlaySettings.scenes) return;
-
-      const currentScene = getCurrentSceneData();
-      if (currentScene) {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-        ctx.fillRect(10, 10, 250, 30);
-
-        ctx.fillStyle = 'hsl(200, 70%, 60%)';
-        ctx.font = '14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-        ctx.fillText(`Scene: ${currentScene.scene_type}`, 15, 30);
-      }
-    }, [overlaySettings.scenes, getCurrentSceneData]);
 
     // Draw face detection overlay
     const drawFaces = useCallback((ctx: CanvasRenderingContext2D) => {
@@ -408,13 +439,13 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
         const activeAUs = (Object.entries(aus) as Array<[
           keyof OpenFace3ActionUnits,
           OpenFace3ActionUnit
-        ]>).filter(([_, au]) => au.presence && au.intensity > 0.5);
+        ]>).filter(([_, au]) => au.presence);
         
         if (activeAUs.length > 0) {
           const labelY = scaledY + (height * scaleY) + 25;
           const auText = activeAUs
             .map(([name, au]) => {
-              return `${String(name).replace('AU', '').replace('_', ' ')}: ${au.intensity.toFixed(1)}`;
+              return `${String(name).replace('AU', '').replace('_', ' ')}: ${au.score.toFixed(2)}`;
             })
             .join(', ');
           
@@ -698,8 +729,6 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
       // Draw all enabled overlays
       drawPose(ctx, poseData);
       drawSubtitles(ctx);
-      drawSpeakers(ctx);
-      drawScenes(ctx);
       drawFaces(ctx);
       drawEmotions(ctx);
       
@@ -712,7 +741,7 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
         drawOpenFace3Gaze(ctx);
         drawOpenFace3Emotions(ctx);
       }
-    }, [getCurrentPoseData, drawPose, drawSubtitles, drawSpeakers, drawScenes, drawFaces, drawEmotions, 
+    }, [getCurrentPoseData, drawPose, drawSubtitles, drawFaces, drawEmotions, 
       drawOpenFace3FaceBoxes, drawOpenFace3Landmarks, drawOpenFace3ActionUnits,
         drawOpenFace3HeadPose, drawOpenFace3Gaze, drawOpenFace3Emotions, 
         currentTime, overlaySettings.pose, annotationData, openface3Settings]);
@@ -735,7 +764,7 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
     }, [onDurationChange, ref]);
 
     /** The element's events only count for the video on screen now, never an empty or revoked source. */
-    const isCurrentSource = (el: HTMLVideoElement) => !!videoUrl && el.currentSrc === videoUrl;
+    const isCurrentSource = (el: HTMLVideoElement) => !!videoUrl && el.currentSrc === absoluteUrl(videoUrl);
 
     // First frame's data is in. A width of 0 here means the audio decoded and
     // the picture didn't (seen: HEVC in Chrome with hardware decoding off).
@@ -871,16 +900,41 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
             ref={canvasRef}
             className="absolute inset-0 pointer-events-none"
           />
-          {playbackProblem && (
-            <PlaybackProblemNotice problem={playbackProblem} codec={codec} />
+          {(sceneNow || speakersNow.length > 0 || vlmNow) && (
+            // One stack, so the corner labels never lie over each other (UAT #47).
+            <div className="pointer-events-none absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1 text-xs" data-testid="corner-labels">
+              {sceneNow && (
+                <span className="max-w-full truncate rounded bg-black/70 px-2 py-1" style={{ color: kindColour(RESULT_KINDS.scenes) }}>
+                  Scene: {sceneNow.scene_type}
+                </span>
+              )}
+              {speakersNow.map((speaker) => (
+                <span
+                  key={speaker.speaker_id}
+                  className="max-w-full truncate rounded bg-black/70 px-2 py-1"
+                  style={{ color: speakerColours.get(speaker.speaker_id) ?? kindColour(RESULT_KINDS.speakers) }}
+                >
+                  Speaker: {speaker.speaker_id}
+                </span>
+              ))}
+              {vlmNow && (
+                <span className="max-w-full truncate rounded bg-black/70 px-2 py-1 text-white" title={vlmNow.label} data-testid="vlm-overlay">
+                  <span className="font-medium">Ask AI: {vlmNow.label}</span>
+                  <span className="ml-2 text-white/70">sampled at {formatClockTenths(vlmNow.timestamp)}</span>
+                </span>
+              )}
+            </div>
           )}
-          {!videoFile && missingVideoMessage && (
+          {playbackProblem && (
+            <PlaybackProblemNotice problem={playbackProblem} codec={codec} fix={playableFix} />
+          )}
+          {!videoFile && !streamUrl && missingVideoMessage && (
             <div role="alert" className="absolute inset-0 flex items-center justify-center p-6">
               <div className="max-w-lg rounded-lg border border-border bg-card/95 p-4 text-sm text-foreground shadow-lg">
                 <p className="font-medium">{missingVideoMessage}</p>
                 <p className="mt-1 text-muted-foreground">
-                  Every annotation this job produced is still shown on the timeline. Put the video
-                  back, or run it again from where it is now, to play it.
+                  Every result for this video is still shown on the timeline. Put the video back, or
+                  run it again from where it is now, to play it.
                 </p>
               </div>
             </div>
@@ -897,7 +951,7 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
  * in order of effort. (A lossless hev1 -> hvc1 remux was tested and made no
  * difference in Chrome or Edge, so it isn't offered.)
  */
-function PlaybackProblemNotice({ problem, codec }: { problem: PlaybackProblem; codec: VideoCodecInfo | null }) {
+function PlaybackProblemNotice({ problem, codec, fix }: { problem: PlaybackProblem; codec: VideoCodecInfo | null; fix?: ReactNode }) {
   const isHevc = codec?.label === 'H.265/HEVC';
   const claim = codec ? browserClaimFor(codec.fourcc) : 'unknown';
   const reported =
@@ -918,22 +972,26 @@ function PlaybackProblemNotice({ problem, codec }: { problem: PlaybackProblem; c
             hardware video decoding isn&apos;t available to it.
           </p>
         )}
-        <p className="mt-2 text-muted-foreground">Annotations are still available below. To see the video:</p>
-        <ol className="mt-1 list-decimal space-y-1 pl-5 text-muted-foreground">
-          {isHevc && (
+        <p className="mt-2 text-muted-foreground">Annotations are still available below.{fix ? '' : ' To see the video:'}</p>
+        {fix ? (
+          <div className="mt-2">{fix}</div>
+        ) : (
+          <ol className="mt-1 list-decimal space-y-1 pl-5 text-muted-foreground">
+            {isHevc && (
+              <li>
+                Open it in Chrome with hardware acceleration on (Settings → System). Edge on
+                Windows depends on Microsoft&apos;s &ldquo;HEVC Video Extensions&rdquo; and the
+                graphics driver, and can fail even with both installed.
+              </li>
+            )}
             <li>
-              Open it in Chrome with hardware acceleration on (Settings → System). Edge on
-              Windows depends on Microsoft&apos;s &ldquo;HEVC Video Extensions&rdquo; and the
-              graphics driver, and can fail even with both installed.
+              Re-encode it to H.264, e.g.
+              <code className="mt-1 block break-all rounded bg-muted px-2 py-1 font-mono text-xs">
+                ffmpeg -i in.mp4 -c:v libx264 -crf 18 -c:a copy out.mp4
+              </code>
             </li>
-          )}
-          <li>
-            Re-encode it to H.264, e.g.
-            <code className="mt-1 block break-all rounded bg-muted px-2 py-1 font-mono text-xs">
-              ffmpeg -i in.mp4 -c:v libx264 -crf 18 -c:a copy out.mp4
-            </code>
-          </li>
-        </ol>
+          </ol>
+        )}
         <details className="mt-2 text-xs text-muted-foreground">
           <summary className="cursor-pointer">Details</summary>
           <p className="mt-1">Browser reported: {reported}</p>

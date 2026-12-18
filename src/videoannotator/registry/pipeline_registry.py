@@ -62,6 +62,8 @@ class PipelineConfigField:
     # input, same as before either field existed.
     widget: str | None = None  # e.g. "textarea" for a long free-text field
     enum: list[str] | None = None  # fixed set of valid string values
+    # spec 033: what the form shows for each enum value, where not the value.
+    enum_labels: dict[str, str] | None = None
     # spec 026: an unclassified setting is technical, so it never crowds the
     # few a researcher is shown first.
     group: str = "technical"
@@ -128,6 +130,17 @@ class Benchmark:
 
 
 @dataclass
+class ModelCard:
+    """What a pipeline's model is, what it learnt from, its licence, and where
+    it is known to go wrong, in plain words (roadmap v1.7.0, Phase 3)."""
+
+    model: str
+    trained_on: str
+    licence: str
+    known_failures: list[str] = field(default_factory=list)
+
+
+@dataclass
 class DeprecationInfo:
     """Why a pipeline is deprecated, when it goes, and what to use instead."""
 
@@ -177,6 +190,7 @@ class PipelineMetadata:
     homepage: str | None = None
     benchmarks: list[Benchmark] | None = None
     quality_note: str | None = None
+    model_card: ModelCard | None = None
 
     @property
     def guide_title(self) -> str:
@@ -277,6 +291,9 @@ class PipelineRegistry:
                 description=str(val.get("description", "")),
                 widget=str(val.get("widget")) if val.get("widget") else None,
                 enum=enum_values,
+                enum_labels={str(k): str(v) for k, v in val["enum_labels"].items()}
+                if isinstance(val.get("enum_labels"), dict)
+                else None,
                 group=_parse_group(val.get("group"), source.name, key),
                 label=_optional_str(val.get("label")),
                 unit=_optional_str(val.get("unit")),
@@ -405,6 +422,7 @@ class PipelineRegistry:
             homepage=_optional_str(raw.get("homepage")),
             benchmarks=_parse_benchmarks(raw.get("benchmarks"), source.name),
             quality_note=_optional_str(raw.get("quality_note")),
+            model_card=_parse_model_card(raw.get("model_card"), source.name),
         )
 
     def list(self, include_deprecated: bool = False) -> builtins.list[PipelineMetadata]:
@@ -505,6 +523,29 @@ def _parse_benchmarks(raw: Any, source_name: str) -> list[Benchmark] | None:
     return benchmarks
 
 
+def _parse_model_card(raw: Any, source_name: str) -> ModelCard | None:
+    if raw is None:
+        return None
+    fields = ("model", "trained_on", "licence")
+    if not isinstance(raw, dict) or not all(raw.get(f) for f in fields):
+        LOGGER.warning(
+            "Metadata %s model_card needs model, trained_on and licence", source_name
+        )
+        return None
+    failures = raw.get("known_failures") or []
+    if not isinstance(failures, list):
+        LOGGER.warning(
+            "Metadata %s model_card known_failures is not a list", source_name
+        )
+        failures = []
+    return ModelCard(
+        model=str(raw["model"]).strip(),
+        trained_on=str(raw["trained_on"]).strip(),
+        licence=str(raw["licence"]).strip(),
+        known_failures=[str(f).strip() for f in failures if f],
+    )
+
+
 def _parse_deprecated(raw: Any, source_name: str) -> DeprecationInfo | None:
     if raw is None:
         return None
@@ -554,6 +595,7 @@ def guide_fields(meta: PipelineMetadata) -> dict[str, Any]:
         if meta.benchmarks is None
         else [asdict(b) for b in meta.benchmarks],
         "quality_note": meta.quality_note,
+        "model_card": None if meta.model_card is None else asdict(meta.model_card),
         "citations": [{"key": c.key, "bibtex": c.bibtex} for c in meta.citations],
     }
 

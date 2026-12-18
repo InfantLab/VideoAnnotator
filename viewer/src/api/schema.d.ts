@@ -755,7 +755,8 @@ export interface paths {
         /**
          * Run a batch again
          * @description Runs every finished job of a batch again (spec 019) as a new batch named
-         *     "<name> (rerun)", each job linked to its original by `rerun_of`. The original
+         *     `name` when given, else "<name> (rerun)", each job linked to its original by
+         *     `rerun_of`. The original
          *     batch is not changed. Optional `selected_pipelines` / `config` replace every
          *     job's ("Edit and run again"); they are checked before any job is created. Jobs
          *     still running, or whose video is gone, are reported in `skipped`.
@@ -1323,7 +1324,7 @@ export interface paths {
         get: operations["get_dataset_api_v1_datasets__dataset_id__get"];
         /**
          * Update a saved dataset
-         * @description Owner or administrator only.
+         * @description Any signed-in user may change a dataset's name, description, videos and current settings (spec 029: projects are shared); deleting it stays with its owner or an administrator. `current_settings` is stamped with when and by whom; its `source` defaults to an edit.
          */
         put: operations["update_dataset_api_v1_datasets__dataset_id__put"];
         post?: never;
@@ -1332,6 +1333,30 @@ export interface paths {
          * @description Owner or administrator only. Does not affect the historical record of any job previously submitted using this dataset (FR-008).
          */
         delete: operations["delete_dataset_api_v1_datasets__dataset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add videos to a dataset by path (spec 029)
+         * @description Adds manifest entries naming the videos by path, from any folder. A dataset that followed its folder, or held its uploads by run, becomes a selection of what it held plus these. Any signed-in user.
+         */
+        post: operations["add_dataset_videos_api_v1_datasets__dataset_id__videos_post"];
+        /**
+         * Remove videos from a dataset by path (spec 029)
+         * @description The dataset no longer holds those videos. Never touches the files, their jobs or their results. Any signed-in user.
+         */
+        delete: operations["remove_dataset_videos_api_v1_datasets__dataset_id__videos_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1484,6 +1509,9 @@ export interface paths {
          *     server (FR-004). Distinguishes "server unreachable" (503) from "reachable
          *     but zero models pulled" (200 with an empty list) -- both are valid states a
          *     researcher needs to tell apart, not one generic failure (FR-005).
+         *
+         *     `endpoint` says whether the server is on this computer or local network
+         *     (`local`) or elsewhere (`remote`), decided by address (spec 027 R9).
          */
         get: operations["list_vlm_models_api_v1_vlm_models_get"];
         put?: never;
@@ -1516,6 +1544,586 @@ export interface paths {
          *     own burst-window/clamping logic exactly (edge case).
          */
         post: operations["preview_vlm_prompt_api_v1_vlm_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The videos the server knows, for one scope (spec 029)
+         * @description One of `project`, `folder` (+`recursive`; `uploads` for uploaded videos), `not_in_project`, `run`; none means every video. A video is every path the server can tell holds one file. `counts` are for the Videos page's left side. 403 `PATH_NOT_ALLOWED` for a folder outside the shared folders; 404 `DATASET_NOT_FOUND` / `RUN_NOT_FOUND`.
+         */
+        get: operations["list_videos_api_v1_videos_get"];
+        put?: never;
+        /** Upload a video once, to use in Ask AI and later runs */
+        post: operations["upload_video_api_v1_videos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/run-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings a new run starts from (spec 029 FR-012)
+         * @description The chosen workflow's, else the project's current settings, else the settings of its newest run, else the caller's last run's, else the defaults; `source` says which.
+         */
+        get: operations["get_run_settings_api_v1_videos_run_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/run-settings/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own default settings for each pipeline
+         * @description Set on the viewer's Pipelines page. New run fills them into settings its starting point leaves unset; a project or workflow is never changed.
+         */
+        get: operations["get_your_defaults_api_v1_videos_run_settings_defaults_get"];
+        /** Keep the caller's own default settings for each pipeline */
+        put: operations["put_your_defaults_api_v1_videos_run_settings_defaults_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One run on any videos the server can read (spec 029 R8)
+         * @description Creates one job per usable path, sharing one batch id. A video in a shared folder is read in place; an upload is hard-linked (copied if linking fails) from its stored copy. Paths it can't use are listed in `skipped`; 422 `NOTHING_TO_RUN` when none are usable. With `project_id`, the jobs carry it as `dataset_id`, the videos join the project, and its current settings become these. Any signed-in user.
+         */
+        post: operations["run_videos_api_v1_videos_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/all-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every run, those going on first, then newest first */
+        get: operations["list_runs_api_v1_videos_all_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runs with videos waiting or running, and those just finished */
+        get: operations["activity_api_v1_videos_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What each finished result found, as one value (UAT #10)
+         * @description Per (job, pipeline): a count and a short text from its result file ("3 speakers", "412 words", "12 answers"), for the Videos table. Read with the export readers and cached by file.
+         */
+        post: operations["result_values_for_api_v1_videos_values_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every run on one video, with its files, and the projects holding it */
+        get: operations["video_runs_api_v1_videos_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notes on one video */
+        get: operations["list_notes_api_v1_videos_notes_get"];
+        put?: never;
+        /** Add a note to a video */
+        post: operations["create_note_api_v1_videos_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a note */
+        delete: operations["delete_note_api_v1_videos_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change a note */
+        patch: operations["update_note_api_v1_videos_notes__note_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/videos/stream-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A short-lived token to play a video in the browser */
+        post: operations["stream_token_api_v1_videos_stream_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/playable-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether a video has a copy every browser can play (H.264) */
+        get: operations["get_playable_copy_api_v1_videos_playable_copy_get"];
+        put?: never;
+        /** Make a copy of a video every browser can play (H.264), in the background */
+        post: operations["make_playable_copy_api_v1_videos_playable_copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Play a video (range requests); the token is the credential */
+        get: operations["stream_video_api_v1_videos_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/tries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try a question on one moment or a few, without a run */
+        post: operations["create_try_api_v1_ask_tries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One history entry (polled while a try is running) */
+        get: operations["get_entry_api_v1_ask_entries__entry_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete an entry (its author or an admin); a run stays */
+        delete: operations["delete_entry_api_v1_ask_entries__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /** Name or star an entry (seen by everyone on the server) */
+        patch: operations["update_entry_api_v1_ask_entries__entry_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/ask/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The history: every try and run, newest first, starred first
+         * @description Entries are shared by everyone on the server; `mine=true` keeps the caller's own.
+         *     The first page lists starred entries first. `library` lists prompts from the
+         *     prompt library that no entry uses yet, so their records still appear; it is
+         *     empty when filtered by video and after the first page.
+         */
+        get: operations["list_entries_api_v1_ask_entries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a question that hasn't been tried yet
+         * @description Saved before another entry is restored over it, so it isn't lost.
+         */
+        post: operations["create_draft_api_v1_ask_drafts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The frames one sample would send, without asking a model */
+        get: operations["sample_frames_api_v1_ask_frames_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/endpoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the model runs: on this computer or network, or remote
+         * @description Works even when the model server is unreachable, so the badge always shows.
+         */
+        get: operations["get_endpoint_api_v1_ask_endpoint_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/endpoints/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agree that frames may be sent to this remote model server
+         * @description Recorded for everyone on the server (FR-015).
+         */
+        post: operations["confirm_endpoint_api_v1_ask_endpoints_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the question on the whole video (or its range) as a job
+         * @description An ordinary vlm_annotation job, with its history entry. Stop it with POST /jobs/{job_id}/cancel: the answers so far are kept.
+         */
+        post: operations["create_run_api_v1_ask_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/runs/{job_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A run's answers so far (polled while it goes) */
+        get: operations["run_answers_api_v1_ask_runs__job_id__answers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/entries/{entry_id}/export/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The entry's answers as the spec 025 table (CSV)
+         * @description A run's entry redirects to its job's table.
+         */
+        get: operations["export_entry_table_api_v1_ask_entries__entry_id__export_table_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/entries/{entry_id}/export/wide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A shaped question's answers, one column per field (CSV)
+         * @description A run's entry redirects to its job's wide file.
+         */
+        get: operations["export_entry_wide_api_v1_ask_entries__entry_id__export_wide_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/suggest-shape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest an answer shape for a question, for the user to edit
+         * @description First by rule, from the options the question lists ("Return ONLY: A or B",
+         *     "(yes/no)", "on a scale of 1 to 5"). Only when the rule finds nothing and a
+         *     model is given, one text-only call asks the model: never any frames. The
+         *     suggestion is never applied on its own (FR-024).
+         */
+        post: operations["suggest_shape_api_v1_ask_suggest_shape_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's remembered Ask AI settings */
+        get: operations["get_ask_settings_api_v1_ask_settings_get"];
+        /** Remember the caller's Ask AI settings */
+        put: operations["put_ask_settings_api_v1_ask_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/model-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The model servers this server knows, the default Ollama one first */
+        get: operations["list_servers_api_v1_model_servers_get"];
+        put?: never;
+        /**
+         * Add a model server
+         * @description A remote address is refused while remote model servers are off.
+         */
+        post: operations["add_server_api_v1_model_servers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/model-servers/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether remote model servers are switched on */
+        get: operations["get_settings_api_v1_model_servers_settings_get"];
+        /**
+         * Switch remote model servers on or off (administrators)
+         * @description 409 FIXED_BY_ENVIRONMENT when VIDEOANNOTATOR_REMOTE_MODEL_SERVERS is set.
+         */
+        put: operations["put_settings_api_v1_model_servers_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/model-servers/{server_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a server and its stored key; results that used it stay */
+        delete: operations["delete_server_api_v1_model_servers__server_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a server, or change its key or key variable
+         * @description The address and kind are fixed: remove the server and add it again.
+         */
+        patch: operations["update_server_api_v1_model_servers__server_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/model-servers/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a model server, listed or not yet
+         * @description Reachable? The right kind? Any models? Does it take the key? With `model`, also
+         *     whether that model takes video, from one tiny synthetic clip (never a
+         *     participant's frames, and not to a remote address frames can't go to yet).
+         */
+        post: operations["check_api_v1_model_servers_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1825,6 +2433,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where results, model weights, logs and the database are kept */
+        get: operations["server_locations_api_v1_system_locations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/huggingface-token": {
         parameters: {
             query?: never;
@@ -2059,6 +2684,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/export/wide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A shaped VLM question's answers, one column per field (CSV)
+         * @description For a vlm_annotation run with an answer shape (spec 033 R10): one row per sample, a column per field, then fit and fit_problem. 422 NOT_SHAPED for a run without a shape.
+         */
+        get: operations["export_job_wide_api_v1_jobs__job_id__export_wide_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/batches/{batch_id}/export/table": {
         parameters: {
             query?: never;
@@ -2203,6 +2848,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/videos/export/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export any videos' results as one table
+         * @description One table of every pipeline's results: one row per event and measure, the same
+         *     columns for every pipeline (spec 025, `contracts/table.md`). The export summary
+         *     (videos and pipelines covered, files skipped and why, videos without results) is
+         *     in the `X-VideoAnnotator-Export-Summary` header as JSON.
+         *
+         *     For any set of videos (spec 029): exactly one of `paths`, `project_id` or
+         *     `run_id`. `results=latest` takes, per video and pipeline, its newest completed
+         *     result; `all` takes every run's. Errors and the summary header as the job and
+         *     batch routes.
+         */
+        post: operations["export_videos_table_api_v1_videos_export_table_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/export/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A methods paragraph for any videos' results
+         * @description A methods paragraph for a paper (spec 025): each pipeline, the models with their
+         *     exact weight revisions, settings that differ from the defaults, VideoAnnotator's
+         *     version, and citations, as prose with `[@key]` citations plus BibTeX. Built only
+         *     from the provenance recorded in the output files; anything not recorded is said
+         *     to be. `format=markdown` returns the same as one Markdown file.
+         *
+         *     For any set of videos (spec 029): exactly one of `paths`, `project_id` or
+         *     `run_id`. `results=latest` takes, per video and pipeline, its newest completed
+         *     result; `all` takes every run's. Errors and the summary header as the job and
+         *     batch routes.
+         */
+        post: operations["videos_methods_api_v1_videos_export_methods_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/videos/export/elan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export any videos' results as ELAN files
+         * @description ELAN (`.eaf`, EAF 3.0) with one tier per pipeline track (spec 025): speech,
+         *     speaker turns, scenes, people and faces in view, VLM labels. Per-detection
+         *     measures stay in the table; the summary header's `left_out` says which.
+         *
+         *     One `.eaf` for one video, else one per video as a zip.
+         *     For any set of videos (spec 029): exactly one of `paths`, `project_id` or
+         *     `run_id`. `results=latest` takes, per video and pipeline, its newest completed
+         *     result; `all` takes every run's. Errors and the summary header as the job and
+         *     batch routes.
+         */
+        post: operations["export_videos_elan_api_v1_videos_export_elan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2227,6 +2957,98 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityResponse */
+        ActivityResponse: {
+            /** Active */
+            active: components["schemas"]["ActivityRun"][];
+            /**
+             * Recent
+             * @description Up to 5 runs finished in the last 24 hours, newest first
+             */
+            recent: components["schemas"]["ActivityRun"][];
+        };
+        /** ActivityRun */
+        ActivityRun: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Total */
+            total: number;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+            /** Running */
+            running: number;
+            /** Waiting */
+            waiting: number;
+            /** Cancelled */
+            cancelled: number;
+            project?: components["schemas"]["ProjectRef"] | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Stopped
+             * @default false
+             */
+            stopped?: boolean;
+        };
+        /** Answer */
+        Answer: {
+            /** T */
+            t: number;
+            /**
+             * Frame Numbers
+             * @default []
+             */
+            frame_numbers?: number[];
+            /**
+             * Frame Times
+             * @default []
+             */
+            frame_times?: number[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "error" | "skipped";
+            /** Label */
+            label?: string | null;
+            /** Reasoning */
+            reasoning?: string | null;
+            /** Raw Response */
+            raw_response?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Total Time */
+            total_time?: number | null;
+            /** Fields */
+            fields?: {
+                [key: string]: unknown;
+            } | null;
+            /** Fit */
+            fit?: boolean | null;
+            /** Fit Problem */
+            fit_problem?: string | null;
+            /** Clip Start */
+            clip_start?: number | null;
+            /** Clip End */
+            clip_end?: number | null;
+            /** Clip Fps */
+            clip_fps?: number | null;
+        };
+        /** AskSettings */
+        AskSettings: {
+            /**
+             * Server
+             * @description A listed server's id
+             * @default default
+             */
+            server?: string;
+        };
         /** BatchCancelResponse */
         BatchCancelResponse: {
             /** Batch Id */
@@ -2334,40 +3156,49 @@ export interface components {
             timestamp_sec?: number | null;
             /**
              * Prompt
-             * @default Classify as TOUCH only if:
-             *     The mother's hand or arm is actually in physical contact with the infant's body.
-             *
-             *     Classify as NO_TOUCH if:
-             *     The mother's hand or arm visually overlaps the infant in the image, but one is clearly in front of or behind the other (the apparent contact is camera perspective, not real contact).
-             *     The mother's hand or arm is near but not actually touching the infant.
-             *
-             *     Return ONLY: TOUCH or NO_TOUCH.
+             * @default Describe the scene in one or two sentences. Then list each person you can see, with their approximate age (infant, child or adult) and gender.
              */
-            prompt: string;
+            prompt?: string;
             /** Model */
             model: string;
             /**
              * Sampling Mode
              * @default single_frame
              */
-            sampling_mode: string;
+            sampling_mode?: string;
             /**
              * Frame Interval Sec
              * @default 5
              */
-            frame_interval_sec: number;
+            frame_interval_sec?: number;
             /**
              * Burst Offsets
              * @description JSON-encoded list[int], e.g. '[-2,-1,0,1,2]'
              */
             burst_offsets?: string | null;
             /**
+             * Burst Spacing Sec
+             * @description Seconds between burst frames; frame_interval_sec when omitted
+             */
+            burst_spacing_sec?: number | null;
+            /**
              * Think
              * @default false
              */
-            think: boolean;
+            think?: boolean;
             /** Base Url */
             base_url?: string | null;
+            /**
+             * Backend
+             * @description ollama or openai_compatible
+             * @default ollama
+             */
+            backend?: string;
+            /**
+             * Answer Shape
+             * @description JSON-encoded answer shape (spec 033), or none
+             */
+            answer_shape?: string | null;
         };
         /** Body_submit_job_api_v1_jobs__post */
         Body_submit_job_api_v1_jobs__post: {
@@ -2402,6 +3233,32 @@ export interface components {
              */
             dataset_id?: string | null;
         };
+        /** Body_upload_video_api_v1_videos_post */
+        Body_upload_video_api_v1_videos_post: {
+            /**
+             * Video
+             * @description The video file
+             */
+            video: string;
+        };
+        /** Clip */
+        Clip: {
+            /**
+             * Length
+             * @default 2
+             */
+            length?: number;
+            /**
+             * Fps
+             * @default 4
+             */
+            fps?: number;
+        };
+        /** ConfirmRequest */
+        ConfirmRequest: {
+            /** Base Url */
+            base_url: string;
+        };
         /**
          * ConflictingDistribution
          * @description An already-imported distribution an install changed (spec 011 FR-006).
@@ -2429,7 +3286,7 @@ export interface components {
              * Is Admin
              * @default false
              */
-            is_admin: boolean;
+            is_admin?: boolean;
         };
         /**
          * DatasetCreateRequest
@@ -2447,20 +3304,20 @@ export interface components {
              * Video Manifest
              * @default []
              */
-            video_manifest: components["schemas"]["VideoManifestEntry"][];
+            video_manifest?: components["schemas"]["VideoManifestEntry"][];
             /** Server Folder */
             server_folder?: string | null;
             /**
              * Server Folder Recursive
              * @default false
              */
-            server_folder_recursive: boolean;
+            server_folder_recursive?: boolean;
             /**
              * Server Selection
              * @description The manifest is a chosen subset of server_folder (spec 022): using the dataset runs exactly those videos, and files added to the folder are not differences
              * @default false
              */
-            server_selection: boolean;
+            server_selection?: boolean;
         };
         /** DatasetListResponse */
         DatasetListResponse: {
@@ -2493,12 +3350,14 @@ export interface components {
              * Server Folder Recursive
              * @default false
              */
-            server_folder_recursive: boolean;
+            server_folder_recursive?: boolean;
             /**
              * Server Selection
              * @default false
              */
-            server_selection: boolean;
+            server_selection?: boolean;
+            /** @description The settings a new run on it starts from (spec 029); null until a run starts on it or someone sets them */
+            current_settings?: components["schemas"]["RunSettings"] | null;
             /**
              * Created At
              * Format: date-time
@@ -2551,6 +3410,170 @@ export interface components {
             video_manifest?: components["schemas"]["VideoManifestEntry"][] | null;
             /** Server Selection */
             server_selection?: boolean | null;
+            current_settings?: components["schemas"]["RunSettings"] | null;
+        };
+        /**
+         * DatasetVideosRequest
+         * @description Body for adding or removing videos by path (spec 029).
+         */
+        DatasetVideosRequest: {
+            /** Paths */
+            paths: string[];
+        };
+        /** DraftRequest */
+        DraftRequest: {
+            /** Video Path */
+            video_path: string;
+            /** Prompt */
+            prompt: string;
+            /** Model */
+            model: string;
+            /** Base Url */
+            base_url?: string | null;
+            /**
+             * Backend
+             * @default ollama
+             * @enum {string}
+             */
+            backend?: "ollama" | "openai_compatible";
+            /** Answer Shape */
+            answer_shape?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Think
+             * @default false
+             */
+            think?: boolean;
+            /** @default {
+             *       "interval": 5,
+             *       "start": 0,
+             *       "frames": 1
+             *     } */
+            sampling?: components["schemas"]["Sampling"];
+        };
+        /** EndpointState */
+        EndpointState: {
+            /** Base Url */
+            base_url: string;
+            /** Host */
+            host: string;
+            /**
+             * Class
+             * @enum {string}
+             */
+            class: "local" | "remote";
+            /** Confirmed */
+            confirmed: boolean;
+            /**
+             * Sendable
+             * @description Frames may go there now: local, or confirmed and allowed
+             * @default true
+             */
+            sendable?: boolean;
+            /**
+             * Before Switch
+             * @description Confirmed before remote servers needed switching on
+             * @default false
+             */
+            before_switch?: boolean;
+        };
+        /** EntriesResponse */
+        EntriesResponse: {
+            /** Entries */
+            entries: components["schemas"]["Entry"][];
+            /** Library */
+            library: components["schemas"]["LibraryPrompt"][];
+            /** Next Before */
+            next_before?: string | null;
+        };
+        /** Entry */
+        Entry: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "try" | "run" | "draft";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "stopped" | "failed";
+            /** Prompt */
+            prompt: string;
+            /** Prompt Sha256 */
+            prompt_sha256: string;
+            /** Model */
+            model: string;
+            /** Base Url */
+            base_url: string;
+            /**
+             * Backend
+             * @default ollama
+             * @enum {string}
+             */
+            backend?: "ollama" | "openai_compatible";
+            /** Answer Shape */
+            answer_shape?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Endpoint Class
+             * @enum {string}
+             */
+            endpoint_class: "local" | "remote";
+            sampling: components["schemas"]["Sampling"];
+            /** Think */
+            think: boolean;
+            /** Video Path */
+            video_path: string;
+            /** Video Name */
+            video_name: string;
+            /** Video Sha256 */
+            video_sha256?: string | null;
+            /** Moments */
+            moments?: number[] | null;
+            /** Answers */
+            answers?: components["schemas"]["Answer"][] | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** User Id */
+            user_id?: string | null;
+            /**
+             * User Name
+             * @description Who asked, by name
+             */
+            user_name?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Starred
+             * @default false
+             */
+            starred?: boolean;
+            /** Created At */
+            created_at: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Job Status
+             * @description Runs: the job's status
+             */
+            job_status?: string | null;
+            /**
+             * Progress
+             * @description Runs: percent done
+             */
+            progress?: number | null;
+        };
+        /** EntryPatch */
+        EntryPatch: {
+            /** Name */
+            name?: string | null;
+            /** Starred */
+            starred?: boolean | null;
         };
         /**
          * ExtrasGroupInfo
@@ -2569,7 +3592,7 @@ export interface components {
              * Includes Gpu Torch
              * @default false
              */
-            includes_gpu_torch: boolean;
+            includes_gpu_torch?: boolean;
             /** Install Job Id */
             install_job_id?: string | null;
         };
@@ -2607,14 +3630,14 @@ export interface components {
              * Restart Required
              * @default false
              */
-            restart_required: boolean;
+            restart_required?: boolean;
             /** Activation */
             activation?: string | null;
             /**
              * Conflicting Distributions
              * @default []
              */
-            conflicting_distributions: components["schemas"]["ConflictingDistribution"][];
+            conflicting_distributions?: components["schemas"]["ConflictingDistribution"][];
         };
         /**
          * ExtrasInstallTriggerResponse
@@ -2628,6 +3651,76 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * FieldError
+         * @description Represents a configuration field error.
+         */
+        FieldError: {
+            /**
+             * Field
+             * @description Dotted path to the invalid field
+             */
+            field: string;
+            /**
+             * Message
+             * @description Human-readable error message
+             */
+            message: string;
+            /**
+             * Code
+             * @description Machine-readable error code
+             */
+            code: string;
+            /**
+             * Hint
+             * @description Optional hint for fixing the error
+             */
+            hint?: string | null;
+        };
+        /**
+         * FieldWarning
+         * @description Represents a configuration field warning.
+         */
+        FieldWarning: {
+            /**
+             * Field
+             * @description Dotted path to the field with warning
+             */
+            field: string;
+            /**
+             * Message
+             * @description Human-readable warning message
+             */
+            message: string;
+            /**
+             * Suggestion
+             * @description Optional suggestion for improvement
+             */
+            suggestion?: string | null;
+        };
+        /** FolderCount */
+        FolderCount: {
+            /**
+             * Path
+             * @description The folder, or 'uploads'
+             */
+            path: string;
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
+            /**
+             * Uploads
+             * @default false
+             */
+            uploads?: boolean;
+            /**
+             * Recursive
+             * @description A place to look in, listed with its subfolders
+             * @default false
+             */
+            recursive?: boolean;
+        };
         /** FolderRef */
         FolderRef: {
             /** Path */
@@ -2637,6 +3730,18 @@ export interface components {
              * @description The same location as the researcher's own machine shows it (differs from `path` under Docker)
              */
             display_path: string;
+        };
+        /** FramesResponse */
+        FramesResponse: {
+            /** T */
+            t: number;
+            /** Frames */
+            frames: components["schemas"]["SampleFrameOut"][];
+            /**
+             * Requested
+             * @description More than len(frames) when clipped
+             */
+            requested: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2699,13 +3804,13 @@ export interface components {
              * @description The server runs in a container (spec 024)
              * @default false
              */
-            in_container: boolean;
+            in_container?: boolean;
             /**
              * Managed By Launcher
              * @description Started by videoannotator-start, which can stop sharing a folder (spec 024)
              * @default false
              */
-            managed_by_launcher: boolean;
+            managed_by_launcher?: boolean;
             /**
              * Shares
              * @description Folders shared with VideoAnnotator, present or not (spec 024)
@@ -2739,7 +3844,7 @@ export interface components {
              * Truncated
              * @default false
              */
-            truncated: boolean;
+            truncated?: boolean;
         };
         /** IngestDirectory */
         IngestDirectory: {
@@ -2754,7 +3859,7 @@ export interface components {
              * @description Videos are in this folder or a few levels below it (spec 022), so a researcher can tell which folders lead somewhere
              * @default false
              */
-            has_videos: boolean;
+            has_videos?: boolean;
         };
         /** IngestRequest */
         IngestRequest: {
@@ -2768,7 +3873,7 @@ export interface components {
              * @description Also include videos in subfolders
              * @default false
              */
-            recursive: boolean;
+            recursive?: boolean;
             /**
              * Files
              * @description Only these videos, as paths relative to `path` (spec 022). Omit for every video in the folder; `recursive` is ignored when set.
@@ -2904,7 +4009,7 @@ export interface components {
              * @description Completed/total selected pipelines, as a percentage (spec 006)
              * @default 0
              */
-            progress_percentage: number;
+            progress_percentage?: number;
             /**
              * Batch Id
              * @description Client-supplied identifier grouping jobs submitted together (spec 008)
@@ -2942,7 +4047,7 @@ export interface components {
              * @description Whether the job's video is still at its location (spec 022)
              * @default true
              */
-            video_available: boolean;
+            video_available?: boolean;
             /**
              * Video Display Path
              * @description `video_path` as the researcher's own machine shows it (differs under Docker; spec 024)
@@ -2991,6 +4096,282 @@ export interface components {
             /** Error Message */
             error_message?: string | null;
         };
+        /** LastRunOffer */
+        LastRunOffer: {
+            /** Selected Pipelines */
+            selected_pipelines: string[];
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name?: string | null;
+            /** Changed At */
+            changed_at?: string | null;
+        };
+        /** LibraryPrompt */
+        LibraryPrompt: {
+            /** Sha256 */
+            sha256: string;
+            /** Text */
+            text: string;
+            /** Answer Shape */
+            answer_shape?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Models
+             * @default []
+             */
+            models?: string[];
+            /**
+             * Starred
+             * @default false
+             */
+            starred?: boolean;
+            /** Last Used At */
+            last_used_at?: string | null;
+        };
+        /** ModelServerAdd */
+        ModelServerAdd: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ollama" | "openai_compatible";
+            /** Base Url */
+            base_url: string;
+            /**
+             * Api Key
+             * @description Stored in the keys file, never shown
+             */
+            api_key?: string | null;
+            /**
+             * Api Key Env
+             * @description The name of an environment variable holding the key
+             */
+            api_key_env?: string | null;
+        };
+        /** ModelServerCheck */
+        ModelServerCheck: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "unreachable" | "wrong_kind" | "no_models" | "models" | "key_refused";
+            /** Message */
+            message: string;
+            /** Hint */
+            hint?: string | null;
+            /** Kind Matches */
+            kind_matches?: boolean | null;
+            /** Suggest Kind */
+            suggest_kind?: ("ollama" | "openai_compatible") | null;
+            /** Suggest Base Url */
+            suggest_base_url?: string | null;
+            /**
+             * Models
+             * @default []
+             */
+            models?: string[];
+            endpoint: components["schemas"]["ModelServerCheckEndpoint"];
+            /** Video */
+            video?: boolean | null;
+        };
+        /** ModelServerCheckEndpoint */
+        ModelServerCheckEndpoint: {
+            /** Host */
+            host: string;
+            /**
+             * Class
+             * @enum {string}
+             */
+            class: "local" | "remote";
+            /** Confirmed */
+            confirmed: boolean;
+            /** Sendable */
+            sendable: boolean;
+        };
+        /** ModelServerCheckRequest */
+        ModelServerCheckRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ollama" | "openai_compatible";
+            /** Base Url */
+            base_url: string;
+            /** Api Key */
+            api_key?: string | null;
+            /**
+             * Id
+             * @description Use this listed server's key
+             */
+            id?: string | null;
+            /**
+             * Model
+             * @description Also ask whether this model takes video (a synthetic clip)
+             */
+            model?: string | null;
+        };
+        /** ModelServerEndpoint */
+        ModelServerEndpoint: {
+            /** Host */
+            host: string;
+            /**
+             * Class
+             * @enum {string}
+             */
+            class: "local" | "remote";
+            /** Confirmed */
+            confirmed: boolean;
+            /** Sendable */
+            sendable: boolean;
+            /**
+             * Before Switch
+             * @default false
+             */
+            before_switch?: boolean;
+        };
+        /** ModelServerOut */
+        ModelServerOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ollama" | "openai_compatible";
+            /** Base Url */
+            base_url: string;
+            /** Has Key */
+            has_key: boolean;
+            /**
+             * Key Source
+             * @description env: from the named environment variable; never the key
+             */
+            key_source?: ("env" | "stored") | null;
+            /** Api Key Env */
+            api_key_env?: string | null;
+            endpoint: components["schemas"]["ModelServerEndpoint"];
+            /** Structured Output */
+            structured_output?: boolean | null;
+            /**
+             * Video Models
+             * @default {}
+             */
+            video_models?: {
+                [key: string]: boolean;
+            };
+            /** Removable */
+            removable: boolean;
+        };
+        /** ModelServerPatch */
+        ModelServerPatch: {
+            /** Name */
+            name?: string | null;
+            /** Api Key */
+            api_key?: string | null;
+            /** Api Key Env */
+            api_key_env?: string | null;
+            /**
+             * Clear Key
+             * @default false
+             */
+            clear_key?: boolean;
+        };
+        /** ModelServerSettings */
+        ModelServerSettings: {
+            /** Remote Model Servers */
+            remote_model_servers: boolean;
+            /**
+             * Fixed By Environment
+             * @default false
+             */
+            fixed_by_environment?: boolean;
+            /**
+             * Warning
+             * @default With remote model servers switched on, frames from the videos people ask about can be sent to servers outside this computer and your local network, run by someone else. For video of research participants this is usually a question for your ethics approval and consent forms. Each remote server still has to be confirmed before its first frames are sent.
+             */
+            warning?: string;
+        };
+        /** ModelServerSettingsChange */
+        ModelServerSettingsChange: {
+            /** Remote Model Servers */
+            remote_model_servers: boolean;
+        };
+        /** ModelServersResponse */
+        ModelServersResponse: {
+            /** Servers */
+            servers: components["schemas"]["ModelServerOut"][];
+            remote: components["schemas"]["RemoteModelServers"];
+            /** Keys File */
+            keys_file: string;
+        };
+        /** NewVideo */
+        NewVideo: {
+            /** Path */
+            path: string;
+            /** Name */
+            name: string;
+        };
+        /** Note */
+        Note: {
+            /** Id */
+            id: string;
+            /** Video Path */
+            video_path: string;
+            /** Start Sec */
+            start_sec: number;
+            /** End Sec */
+            end_sec?: number | null;
+            /** Text */
+            text: string;
+            /** Author Id */
+            author_id: string;
+            /** Author Name */
+            author_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+        };
+        /** NoteCreate */
+        NoteCreate: {
+            /** Path */
+            path: string;
+            /** Start Sec */
+            start_sec: number;
+            /** End Sec */
+            end_sec?: number | null;
+            /** Text */
+            text: string;
+        };
+        /** NoteUpdate */
+        NoteUpdate: {
+            /** Text */
+            text?: string | null;
+            /** Start Sec */
+            start_sec?: number | null;
+            /** End Sec */
+            end_sec?: number | null;
+        };
+        /** NotesResponse */
+        NotesResponse: {
+            /** Notes */
+            notes: components["schemas"]["Note"][];
+        };
         /** OpenFolderRequest */
         OpenFolderRequest: {
             /**
@@ -2998,6 +4379,57 @@ export interface components {
              * @description A folder inside the results folder
              */
             path: string;
+        };
+        /**
+         * PipelineFieldError
+         * @description A configuration error, and the pipeline whose settings have it.
+         */
+        PipelineFieldError: {
+            /**
+             * Field
+             * @description Dotted path to the invalid field
+             */
+            field: string;
+            /**
+             * Message
+             * @description Human-readable error message
+             */
+            message: string;
+            /**
+             * Code
+             * @description Machine-readable error code
+             */
+            code: string;
+            /**
+             * Hint
+             * @description Optional hint for fixing the error
+             */
+            hint?: string | null;
+            /** Pipeline */
+            pipeline: string;
+        };
+        /**
+         * PipelineFieldWarning
+         * @description A configuration warning, and the pipeline whose settings have it.
+         */
+        PipelineFieldWarning: {
+            /**
+             * Field
+             * @description Dotted path to the field with warning
+             */
+            field: string;
+            /**
+             * Message
+             * @description Human-readable warning message
+             */
+            message: string;
+            /**
+             * Suggestion
+             * @description Optional suggestion for improvement
+             */
+            suggestion?: string | null;
+            /** Pipeline */
+            pipeline: string;
         };
         /**
          * PipelineInfo
@@ -3014,7 +4446,7 @@ export interface components {
              * Enabled
              * @default true
              */
-            enabled: boolean;
+            enabled?: boolean;
             /** Pipeline Family */
             pipeline_family?: string | null;
             /** Variant */
@@ -3023,22 +4455,22 @@ export interface components {
              * Tasks
              * @default []
              */
-            tasks: string[];
+            tasks?: string[];
             /**
              * Modalities
              * @default []
              */
-            modalities: string[];
+            modalities?: string[];
             /**
              * Capabilities
              * @default []
              */
-            capabilities: string[];
+            capabilities?: string[];
             /**
              * Backends
              * @default []
              */
-            backends: string[];
+            backends?: string[];
             /** Stability */
             stability?: string | null;
             /** Outputs */
@@ -3053,14 +4485,14 @@ export interface components {
              * Examples
              * @default []
              */
-            examples: {
+            examples?: {
                 [key: string]: unknown;
             }[];
             /**
              * Available
              * @default true
              */
-            available: boolean;
+            available?: boolean;
             /** Install Hint */
             install_hint?: string | null;
             readiness?: components["schemas"]["PipelineReadiness"] | null;
@@ -3076,11 +4508,15 @@ export interface components {
             }[] | null;
             /** Quality Note */
             quality_note?: string | null;
+            /** Model Card */
+            model_card?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Citations
              * @default []
              */
-            citations: {
+            citations?: {
                 [key: string]: string;
             }[];
         };
@@ -3097,7 +4533,7 @@ export interface components {
              * Restart Required
              * @default false
              */
-            restart_required: boolean;
+            restart_required?: boolean;
         };
         /**
          * PipelineParameterOption
@@ -3127,11 +4563,13 @@ export interface components {
             default?: unknown;
             /** Enum */
             enum?: components["schemas"]["PipelineParameterOption"][] | null;
+            /** Widget */
+            widget?: string | null;
             /**
              * Group
              * @default technical
              */
-            group: string;
+            group?: string;
             /** Unit */
             unit?: string | null;
             /** Min */
@@ -3169,12 +4607,12 @@ export interface components {
              * Blockers
              * @default []
              */
-            blockers: components["schemas"]["ReadinessItem"][];
+            blockers?: components["schemas"]["ReadinessItem"][];
             /**
              * Notes
              * @default []
              */
-            notes: components["schemas"]["ReadinessItem"][];
+            notes?: components["schemas"]["ReadinessItem"][];
         };
         /**
          * PipelineResultResponse
@@ -3208,6 +4646,17 @@ export interface components {
             provenance?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** PipelineRunInfo */
+        PipelineRunInfo: {
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+            /** Error */
+            error?: string | null;
+            /** Files */
+            files?: components["schemas"]["RunFile"][];
         };
         /** PipelineSchemaDescriptor */
         PipelineSchemaDescriptor: {
@@ -3247,6 +4696,21 @@ export interface components {
             /** Has Videos */
             has_videos: boolean;
         };
+        /** PlayableCopyRequest */
+        PlayableCopyRequest: {
+            /** Path */
+            path: string;
+        };
+        /** PlayableCopyResponse */
+        PlayableCopyResponse: {
+            /**
+             * State
+             * @description none, making, ready, failed or unavailable
+             */
+            state: string;
+            /** Error */
+            error?: string | null;
+        };
         /**
          * PresetCreateRequest
          * @description Body for `POST /presets`. Also accepts a previously-exported preset's
@@ -3263,21 +4727,29 @@ export interface components {
              * Selected Pipelines
              * @default []
              */
-            selected_pipelines: string[];
+            selected_pipelines?: string[];
             /**
              * Config
              * @default {}
              */
-            config: {
+            config?: {
                 [key: string]: unknown;
             };
             /**
              * Tags
              * @default {}
              */
-            tags: {
+            tags?: {
                 [key: string]: unknown;
             };
+            /** Export Choices */
+            export_choices?: {
+                [key: string]: unknown;
+            } | null;
+            /** Source */
+            source?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** PresetListResponse */
         PresetListResponse: {
@@ -3312,6 +4784,20 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
+             * Export Choices
+             * @description Spec 029: what a run with this workflow offers first: {"table": "csv" | "parquet", "elan": bool, "methods": bool}; null for the defaults (a CSV table, ELAN and methods)
+             */
+            export_choices?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Source
+             * @description Spec 029: what it was saved from: {"kind": "project" | "run", "id", "name"}
+             */
+            source?: {
+                [key: string]: unknown;
+            } | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -3324,7 +4810,7 @@ export interface components {
              * Unavailable Pipelines
              * @default []
              */
-            unavailable_pipelines: string[];
+            unavailable_pipelines?: string[];
         };
         /**
          * PresetUpdateRequest
@@ -3345,6 +4831,14 @@ export interface components {
             tags?: {
                 [key: string]: unknown;
             } | null;
+            /** Export Choices */
+            export_choices?: {
+                [key: string]: unknown;
+            } | null;
+            /** Source */
+            source?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * PreviewFrame
@@ -3357,6 +4851,31 @@ export interface components {
             timestamp_sec?: number | null;
             /** Jpeg Base64 */
             jpeg_base64: string;
+        };
+        /** ProjectCount */
+        ProjectCount: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Owner Name */
+            owner_name?: string | null;
+            /** Count */
+            count: number;
+            /**
+             * Follows Folder
+             * @default false
+             */
+            follows_folder?: boolean;
+            /** Server Folder */
+            server_folder?: string | null;
+        };
+        /** ProjectRef */
+        ProjectRef: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** PromptListResponse */
         PromptListResponse: {
@@ -3377,17 +4896,17 @@ export interface components {
              * Tags
              * @default []
              */
-            tags: string[];
+            tags?: string[];
             /**
              * Starred
              * @default false
              */
-            starred: boolean;
+            starred?: boolean;
             /**
              * Hidden
              * @default false
              */
-            hidden: boolean;
+            hidden?: boolean;
             /**
              * First Used At
              * Format: date-time
@@ -3408,17 +4927,17 @@ export interface components {
              * Models
              * @default []
              */
-            models: string[];
+            models?: string[];
             /**
              * Job Ids
              * @default []
              */
-            job_ids: string[];
+            job_ids?: string[];
             /**
              * Use Count
              * @default 0
              */
-            use_count: number;
+            use_count?: number;
         };
         /**
          * PromptUpdateRequest
@@ -3460,6 +4979,18 @@ export interface components {
             /** To */
             to: string;
         };
+        /** RemoteModelServers */
+        RemoteModelServers: {
+            /** Allowed */
+            allowed: boolean;
+            /** Fixed By Environment */
+            fixed_by_environment: boolean;
+            /**
+             * Warning
+             * @default With remote model servers switched on, frames from the videos people ask about can be sent to servers outside this computer and your local network, run by someone else. For video of research participants this is usually a question for your ethics approval and consent forms. Each remote server still has to be confirmed before its first frames are sent.
+             */
+            warning?: string;
+        };
         /**
          * RerunRequest
          * @description Body for running a job (or batch) again. Omitted fields keep the
@@ -3472,6 +5003,11 @@ export interface components {
             config?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Name
+             * @description The new run's name, as given; omitted, the original's with " (rerun)"
+             */
+            name?: string | null;
         };
         /**
          * ResultFileResponse
@@ -3483,6 +5019,340 @@ export interface components {
             /** Download Url */
             download_url: string;
         };
+        /** ResultRef */
+        ResultRef: {
+            /** Job Id */
+            job_id: string;
+            /** Pipeline */
+            pipeline: string;
+        };
+        /** ResultValueOut */
+        ResultValueOut: {
+            /**
+             * Count
+             * @description What the value counts, to sort by
+             */
+            count: number;
+            /**
+             * Text
+             * @description As a cell shows it: "3 speakers", "412 words"
+             */
+            text: string;
+            /**
+             * Detail
+             * @description More, for a tooltip
+             */
+            detail?: string | null;
+        };
+        /** RunAnswers */
+        RunAnswers: {
+            /** Status */
+            status: string;
+            /** Planned */
+            planned: number;
+            /** Done */
+            done: number;
+            /** Stopped Early */
+            stopped_early: boolean;
+            /** Answers */
+            answers: components["schemas"]["Answer"][];
+            /** Skipped */
+            skipped: components["schemas"]["Skipped"][];
+        };
+        /** RunFile */
+        RunFile: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @description result, provenance or other
+             */
+            kind: string;
+            /** Download Url */
+            download_url: string;
+        };
+        /** RunInfo */
+        RunInfo: {
+            /** Job Id */
+            job_id: string;
+            /** Status */
+            status: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Batch Id */
+            batch_id?: string | null;
+            /** Dataset Id */
+            dataset_id?: string | null;
+            /**
+             * Run Name
+             * @description The run folder's name (spec 022), when it has one
+             */
+            run_name?: string | null;
+            /** Pipelines */
+            pipelines?: components["schemas"]["PipelineRunInfo"][];
+            /** Batch Name */
+            batch_name?: string | null;
+            /** Rerun Of */
+            rerun_of?: string | null;
+            /**
+             * Progress
+             * @description Percent of its pipelines done
+             * @default 0
+             */
+            progress?: number;
+            /**
+             * Queue Position
+             * @description While waiting: its place in the queue, from 1
+             */
+            queue_position?: number | null;
+            /** Error */
+            error?: string | null;
+            /** Selected Pipelines */
+            selected_pipelines?: string[];
+            /**
+             * Config
+             * @description The settings it ran with
+             */
+            config?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Results Folder
+             * @description Where its results are (spec 022), and `exists`
+             */
+            results_folder?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** RunListItem */
+        RunListItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Total */
+            total: number;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+            /** Running */
+            running: number;
+            /** Waiting */
+            waiting: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Pipelines */
+            pipelines: string[];
+            project?: components["schemas"]["ProjectRef"] | null;
+            /** Active */
+            active: boolean;
+            /** Job Ids */
+            job_ids?: string[];
+            /**
+             * Videos
+             * @description The first few videos' file names
+             */
+            videos: string[];
+            /**
+             * Failure
+             * @description Why the first failed video failed, if one did
+             */
+            failure?: string | null;
+            /**
+             * Failure Pipeline
+             * @description The pipeline that failure is from; null when the whole video failed before any pipeline said why
+             */
+            failure_pipeline?: string | null;
+        };
+        /** RunListResponse */
+        RunListResponse: {
+            /** Runs */
+            runs: components["schemas"]["RunListItem"][];
+            /** Total */
+            total: number;
+        };
+        /** RunRequest */
+        RunRequest: {
+            /** Video Path */
+            video_path: string;
+            /** Prompt */
+            prompt: string;
+            /** Model */
+            model: string;
+            /** Base Url */
+            base_url?: string | null;
+            /**
+             * Backend
+             * @default ollama
+             * @enum {string}
+             */
+            backend?: "ollama" | "openai_compatible";
+            /** Answer Shape */
+            answer_shape?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Think
+             * @default false
+             */
+            think?: boolean;
+            /**
+             * Enforce Shape
+             * @description Force the answer shape through the server's structured output (D5); off, the shape only reads the reply into fields
+             * @default false
+             */
+            enforce_shape?: boolean;
+            /** @default {
+             *       "interval": 5,
+             *       "start": 0,
+             *       "frames": 1
+             *     } */
+            sampling?: components["schemas"]["Sampling"];
+        };
+        /**
+         * RunSettings
+         * @description What a new run on a project starts from (spec 029 R5).
+         */
+        RunSettings: {
+            /**
+             * Selected Pipelines
+             * @default []
+             */
+            selected_pipelines?: string[];
+            /**
+             * Config
+             * @default {}
+             */
+            config?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Source
+             * @description Where they came from: {kind: run | edit | workflow, id, name}
+             */
+            source?: {
+                [key: string]: unknown;
+            } | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+        };
+        /** RunSettingsResponse */
+        RunSettingsResponse: {
+            /**
+             * Selected Pipelines
+             * @description Empty with `defaults`: the viewer selects its defaults
+             */
+            selected_pipelines: string[];
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            source: components["schemas"]["RunSettingsSource"];
+            /** @description For a project with no settings of its own: your last run's, to offer, not applied */
+            last_run?: components["schemas"]["LastRunOffer"] | null;
+        };
+        /** RunSettingsSource */
+        RunSettingsSource: {
+            /**
+             * Kind
+             * @description workflow, project, last_used or defaults
+             */
+            kind: string;
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Changed At */
+            changed_at?: string | null;
+            /**
+             * From
+             * @description For a project's settings: the run, edit or workflow they came from
+             */
+            from?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** RunSkipped */
+        RunSkipped: {
+            /** Path */
+            path: string;
+            /** Reason */
+            reason: string;
+        };
+        /** RunSummary */
+        RunSummary: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Total */
+            total: number;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+            /** Running */
+            running: number;
+            /** Waiting */
+            waiting: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Pipelines */
+            pipelines: string[];
+            project?: components["schemas"]["ProjectRef"] | null;
+            /** Active */
+            active: boolean;
+            /** Job Ids */
+            job_ids?: string[];
+        };
+        /** SampleFrameOut */
+        SampleFrameOut: {
+            /** Frame Number */
+            frame_number: number;
+            /** Timestamp Sec */
+            timestamp_sec: number;
+            /** Jpeg Base64 */
+            jpeg_base64: string;
+        };
+        /** Sampling */
+        Sampling: {
+            /**
+             * Interval
+             * @default 5
+             */
+            interval?: number;
+            /**
+             * Start
+             * @default 0
+             */
+            start?: number;
+            /** End */
+            end?: number | null;
+            /** Moments */
+            moments?: number[] | null;
+            /**
+             * Frames
+             * @default 1
+             */
+            frames?: number;
+            /** Spacing */
+            spacing?: number | null;
+            /** @description A short clip per sample instead of frames (spec 033) */
+            clip?: components["schemas"]["Clip"] | null;
+        };
         /** ScannedVideo */
         ScannedVideo: {
             /** Relative Path */
@@ -3491,6 +5361,23 @@ export interface components {
             name: string;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** ServerFolder */
+        ServerFolder: {
+            /** Path */
+            path: string;
+            /** Display Path */
+            display_path: string;
+        };
+        /**
+         * ServerLocations
+         * @description Where this server keeps things, for whoever runs it (UAT #16).
+         */
+        ServerLocations: {
+            results: components["schemas"]["ServerFolder"];
+            models: components["schemas"]["ServerFolder"];
+            logs: components["schemas"]["ServerFolder"];
+            database: components["schemas"]["ServerFolder"];
         };
         /**
          * Share
@@ -3517,7 +5404,14 @@ export interface components {
              * @description Stop sharing was asked for: it stops at the next start
              * @default false
              */
-            stop_requested: boolean;
+            stop_requested?: boolean;
+        };
+        /** Skipped */
+        Skipped: {
+            /** T */
+            t: number;
+            /** Reason */
+            reason: string;
         };
         /** StopSharingRequest */
         StopSharingRequest: {
@@ -3550,6 +5444,119 @@ export interface components {
             /** Missing */
             missing: number;
         };
+        /** StreamTokenRequest */
+        StreamTokenRequest: {
+            /** Path */
+            path: string;
+        };
+        /** StreamTokenResponse */
+        StreamTokenResponse: {
+            /** Token */
+            token: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Path */
+            path: string;
+            /** Name */
+            name: string;
+            /** Duration Sec */
+            duration_sec?: number | null;
+            /**
+             * Fps
+             * @description Frames per second, for frame numbers and stepping
+             */
+            fps?: number | null;
+            /**
+             * Playable Copy
+             * @description An H.264 copy for browsers that can't play the original: none, making, ready, failed or unavailable (no ffmpeg)
+             * @default none
+             */
+            playable_copy?: string;
+        };
+        /** Subfolder */
+        Subfolder: {
+            /** Path */
+            path: string;
+            /** Name */
+            name: string;
+        };
+        /** SuggestShapeRequest */
+        SuggestShapeRequest: {
+            /** Prompt */
+            prompt: string;
+            /** Model */
+            model?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /**
+             * Backend
+             * @default ollama
+             * @enum {string}
+             */
+            backend?: "ollama" | "openai_compatible";
+        };
+        /** SuggestShapeResponse */
+        SuggestShapeResponse: {
+            /** Shape */
+            shape?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Made By */
+            made_by?: ("rule" | "model") | null;
+            /** Message */
+            message: string;
+        };
+        /** TryRequest */
+        TryRequest: {
+            /** Video Path */
+            video_path: string;
+            /** Prompt */
+            prompt: string;
+            /** Model */
+            model: string;
+            /** Base Url */
+            base_url?: string | null;
+            /**
+             * Backend
+             * @default ollama
+             * @enum {string}
+             */
+            backend?: "ollama" | "openai_compatible";
+            /** Answer Shape */
+            answer_shape?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Think
+             * @default false
+             */
+            think?: boolean;
+            /**
+             * Enforce Shape
+             * @description Force the answer shape through the server's structured output (D5); off, the shape only reads the reply into fields
+             * @default false
+             */
+            enforce_shape?: boolean;
+            /** @default {
+             *       "interval": 5,
+             *       "start": 0,
+             *       "frames": 1
+             *     } */
+            sampling?: components["schemas"]["Sampling"];
+            /**
+             * At
+             * @description One moment: "Try on this frame"
+             */
+            at?: number | null;
+            /**
+             * Count
+             * @description "Try on N moments"
+             */
+            count?: number | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -3562,6 +5569,77 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** ValuesRequest */
+        ValuesRequest: {
+            /** Results */
+            results: components["schemas"]["ResultRef"][];
+        };
+        /** ValuesResponse */
+        ValuesResponse: {
+            /**
+             * Values
+             * @description By `<job_id>/<pipeline>`; a result without a readable file is left out
+             */
+            values: {
+                [key: string]: components["schemas"]["ResultValueOut"];
+            };
+        };
+        /** VideoCounts */
+        VideoCounts: {
+            /** All */
+            all: number;
+            /** Not In Project */
+            not_in_project: number;
+            /** Projects */
+            projects: components["schemas"]["ProjectCount"][];
+            /** Folders */
+            folders: components["schemas"]["FolderCount"][];
+        };
+        /** VideoItem */
+        VideoItem: {
+            /**
+             * Path
+             * @description Its newest existing path: the one to open it by
+             */
+            path: string;
+            /**
+             * Paths
+             * @description Every path of this video, newest first
+             */
+            paths: string[];
+            /** Name */
+            name: string;
+            /**
+             * Folder
+             * @description Its folder, or 'uploads' for an uploaded video
+             */
+            folder: string;
+            /** Available */
+            available: boolean;
+            /** Size Bytes */
+            size_bytes?: number | null;
+            /** Projects */
+            projects: components["schemas"]["ProjectRef"][];
+            /**
+             * Results
+             * @description Per pipeline that ever ran on it, its newest finished result, else its newest state
+             */
+            results: {
+                [key: string]: components["schemas"]["VideoResult"];
+            };
+            /** Last Run At */
+            last_run_at?: string | null;
+            /**
+             * Added At
+             * @description When it was first run (an upload: when it was uploaded), to tell copies with one name apart
+             */
+            added_at?: string | null;
+            /**
+             * Run Job Id
+             * @description In a run's list: this video's job in that run, to open it on
+             */
+            run_job_id?: string | null;
         };
         /**
          * VideoManifestEntry
@@ -3576,6 +5654,195 @@ export interface components {
             last_seen_at?: string | null;
             /** Relative Path */
             relative_path?: string | null;
+            /**
+             * Path
+             * @description The video's server path, so a project can hold videos from any folder (spec 029 R4); resolved when saved
+             */
+            path?: string | null;
+        };
+        /** VideoResult */
+        VideoResult: {
+            /**
+             * State
+             * @description done, running, waiting or failed
+             */
+            state: string;
+            /**
+             * Run Id
+             * @description The run it is from: a batch id or a job id
+             */
+            run_id: string;
+            /**
+             * Job Id
+             * @description The job that wrote it, to ask `POST /values`
+             */
+            job_id: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Error
+             * @description Why it failed, if it did
+             */
+            error?: string | null;
+            /**
+             * Now
+             * @description running or waiting: a newer run on this pipeline, over this result
+             */
+            now?: string | null;
+            /**
+             * Now Run Id
+             * @description That newer run
+             */
+            now_run_id?: string | null;
+        };
+        /** VideoRunsResponse */
+        VideoRunsResponse: {
+            /** Path */
+            path: string;
+            /**
+             * Paths
+             * @description Every path of this video, newest first (spec 029 R1): an upload and the copies its reruns made
+             */
+            paths?: string[];
+            /** Name */
+            name: string;
+            /** Available */
+            available: boolean;
+            /** Unavailable Reason */
+            unavailable_reason?: string | null;
+            /** Duration Sec */
+            duration_sec?: number | null;
+            /**
+             * Sha256
+             * @description From a run's provenance; null when unknown (never computed here)
+             */
+            sha256?: string | null;
+            /** Runs */
+            runs: components["schemas"]["RunInfo"][];
+            /** Projects */
+            projects: components["schemas"]["ProjectRef"][];
+        };
+        /** VideoScope */
+        VideoScope: {
+            /**
+             * Kind
+             * @description all, not_in_project, project, folder or run
+             */
+            kind: string;
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Path */
+            path?: string | null;
+            /**
+             * Recursive
+             * @default false
+             */
+            recursive?: boolean;
+        };
+        /** VideoUploadResponse */
+        VideoUploadResponse: {
+            /** Path */
+            path: string;
+            /** Sha256 */
+            sha256: string;
+            /** Name */
+            name: string;
+            /** Duration Sec */
+            duration_sec?: number | null;
+        };
+        /**
+         * VideosExportRequest
+         * @description Exactly one of `paths`, `project_id`, `run_id`.
+         */
+        VideosExportRequest: {
+            /** Paths */
+            paths?: string[] | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * Results
+             * @description latest: per video and pipeline, its newest completed result; all: every run's (the `run` column tells them apart)
+             * @default latest
+             */
+            results?: string;
+            /**
+             * Format
+             * @description Table: csv or parquet; methods: json or markdown; ELAN: unused
+             */
+            format?: string | null;
+        };
+        /** VideosResponse */
+        VideosResponse: {
+            scope: components["schemas"]["VideoScope"];
+            /** Videos */
+            videos: components["schemas"]["VideoItem"][];
+            /** Total */
+            total: number;
+            counts: components["schemas"]["VideoCounts"];
+            /** New In Folder */
+            new_in_folder?: components["schemas"]["NewVideo"][];
+            /** Runs */
+            runs?: components["schemas"]["RunSummary"][];
+            /**
+             * Subfolders
+             * @description For a folder: the folders inside it that have videos, to open next
+             */
+            subfolders?: components["schemas"]["Subfolder"][];
+        };
+        /** VideosRunRequest */
+        VideosRunRequest: {
+            /** Paths */
+            paths: string[];
+            /** Selected Pipelines */
+            selected_pipelines?: string[] | null;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Name
+             * @description The run's name
+             */
+            name?: string | null;
+            /**
+             * Project Id
+             * @description The project (saved dataset) it runs for
+             */
+            project_id?: string | null;
+        };
+        /** VideosRunResponse */
+        VideosRunResponse: {
+            /**
+             * Run Id
+             * @description The batch id of the new jobs
+             */
+            run_id: string;
+            /** Name */
+            name: string;
+            /** Created */
+            created: string[];
+            /** Skipped */
+            skipped: components["schemas"]["RunSkipped"][];
+            /** Results Folder */
+            results_folder?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** VlmEndpoint */
+        VlmEndpoint: {
+            /** Host */
+            host: string;
+            /**
+             * Class
+             * @enum {string}
+             */
+            class: "local" | "remote";
+            /** Confirmed */
+            confirmed: boolean;
         };
         /** VlmModelsResponse */
         VlmModelsResponse: {
@@ -3583,6 +5850,19 @@ export interface components {
             base_url: string;
             /** Models */
             models: string[];
+            endpoint?: components["schemas"]["VlmEndpoint"] | null;
+            /**
+             * Server
+             * @description The listed server's id
+             * @default default
+             */
+            server?: string;
+            /**
+             * Kind
+             * @default ollama
+             * @enum {string}
+             */
+            kind?: "ollama" | "openai_compatible";
         };
         /** VlmPreviewResponse */
         VlmPreviewResponse: {
@@ -3595,18 +5875,32 @@ export interface components {
             /** Total Time */
             total_time: number;
             /** Load Time */
-            load_time: number;
+            load_time: number | null;
             /** Prompt Tokens */
             prompt_tokens: number;
             /** Resp Tokens */
             resp_tokens: number;
             /** Tokens Per Sec */
-            tokens_per_sec: number;
+            tokens_per_sec: number | null;
             /**
              * Frames
              * @default []
              */
-            frames: components["schemas"]["PreviewFrame"][];
+            frames?: components["schemas"]["PreviewFrame"][];
+        };
+        /** YourDefaults */
+        YourDefaults: {
+            /**
+             * Config
+             * @description Settings by pipeline id; a pipeline left out keeps its own
+             */
+            config?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Updated At */
+            updated_at?: string | null;
         };
         /**
          * ConfigValidationRequest
@@ -3628,13 +5922,9 @@ export interface components {
             /** Valid */
             valid: boolean;
             /** Errors */
-            errors: {
-                [key: string]: unknown;
-            }[];
+            errors: components["schemas"]["PipelineFieldError"][];
             /** Warnings */
-            warnings: {
-                [key: string]: unknown;
-            }[];
+            warnings: components["schemas"]["PipelineFieldWarning"][];
             /** Message */
             message: string;
             /** Pipelines Validated */
@@ -3660,13 +5950,9 @@ export interface components {
             /** Valid */
             valid: boolean;
             /** Errors */
-            errors: {
-                [key: string]: unknown;
-            }[];
+            errors: components["schemas"]["FieldError"][];
             /** Warnings */
-            warnings: {
-                [key: string]: unknown;
-            }[];
+            warnings: components["schemas"]["FieldWarning"][];
             /** Message */
             message: string;
         };
@@ -4897,6 +7183,78 @@ export interface operations {
             };
         };
     };
+    add_dataset_videos_api_v1_datasets__dataset_id__videos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The saved dataset's id */
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetVideosRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_dataset_videos_api_v1_datasets__dataset_id__videos_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The saved dataset's id */
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetVideosRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     stored_videos_api_v1_datasets__dataset_id__stored_videos_get: {
         parameters: {
             query?: never;
@@ -5252,6 +7610,8 @@ export interface operations {
         parameters: {
             query?: {
                 base_url?: string | null;
+                /** @description A listed model server's id (spec 033); `default` if none */
+                server?: string | null;
             };
             header?: never;
             path?: never;
@@ -5299,6 +7659,1287 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VlmPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_videos_api_v1_videos_get: {
+        parameters: {
+            query?: {
+                /** @description A saved dataset's id */
+                project?: string | null;
+                /** @description A folder, or 'uploads' */
+                folder?: string | null;
+                recursive?: boolean;
+                not_in_project?: boolean;
+                /** @description A batch id, or a job id */
+                run?: string | null;
+                /** @description Names containing this, any case */
+                q?: string | null;
+                /** @description recent: last run first */
+                sort?: string;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideosResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_video_api_v1_videos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_video_api_v1_videos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoUploadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_settings_api_v1_videos_run_settings_get: {
+        parameters: {
+            query?: {
+                /** @description A saved dataset's id */
+                project?: string | null;
+                /** @description A saved preset's id */
+                workflow?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_your_defaults_api_v1_videos_run_settings_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YourDefaults"];
+                };
+            };
+        };
+    };
+    put_your_defaults_api_v1_videos_run_settings_defaults_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YourDefaults"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YourDefaults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_videos_api_v1_videos_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideosRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideosRunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_runs_api_v1_videos_all_runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_api_v1_videos_activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+        };
+    };
+    result_values_for_api_v1_videos_values_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValuesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValuesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    video_runs_api_v1_videos_runs_get: {
+        parameters: {
+            query?: {
+                /** @description The video's path on the server */
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoRunsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notes_api_v1_videos_notes_get: {
+        parameters: {
+            query?: {
+                /** @description The video's path on the server */
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_note_api_v1_videos_notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_note_api_v1_videos_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_note_api_v1_videos_notes__note_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_token_api_v1_videos_stream_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StreamTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamTokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_playable_copy_api_v1_videos_playable_copy_get: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayableCopyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_playable_copy_api_v1_videos_playable_copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayableCopyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayableCopyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_video_api_v1_videos_stream_get: {
+        parameters: {
+            query: {
+                path: string;
+                token: string;
+                /** @description Its playable copy, if one was made */
+                copy?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_try_api_v1_ask_tries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_entry_api_v1_ask_entries__entry_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_entry_api_v1_ask_entries__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_entry_api_v1_ask_entries__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_entries_api_v1_ask_entries_get: {
+        parameters: {
+            query?: {
+                video_path?: string | null;
+                mine?: boolean;
+                starred?: boolean | null;
+                limit?: number;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntriesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_draft_api_v1_ask_drafts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sample_frames_api_v1_ask_frames_get: {
+        parameters: {
+            query: {
+                path: string;
+                t: number;
+                interval?: number;
+                frames?: number;
+                spacing?: number | null;
+                /** @description A clip's frames instead */
+                clip_length?: number | null;
+                clip_fps?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FramesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_endpoint_api_v1_ask_endpoint_get: {
+        parameters: {
+            query?: {
+                base_url?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_endpoint_api_v1_ask_endpoints_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_run_api_v1_ask_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_answers_api_v1_ask_runs__job_id__answers_get: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunAnswers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_entry_table_api_v1_ask_entries__entry_id__export_table_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_entry_wide_api_v1_ask_entries__entry_id__export_wide_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_shape_api_v1_ask_suggest_shape_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestShapeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestShapeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ask_settings_api_v1_ask_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskSettings"];
+                };
+            };
+        };
+    };
+    put_ask_settings_api_v1_ask_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_servers_api_v1_model_servers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelServersResponse"];
+                };
+            };
+        };
+    };
+    add_server_api_v1_model_servers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelServerAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelServerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_api_v1_model_servers_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelServerSettings"];
+                };
+            };
+        };
+    };
+    put_settings_api_v1_model_servers_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelServerSettingsChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelServerSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_server_api_v1_model_servers__server_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_server_api_v1_model_servers__server_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelServerPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelServerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_v1_model_servers_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelServerCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelServerCheck"];
                 };
             };
             /** @description Validation Error */
@@ -5455,6 +9096,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    server_locations_api_v1_system_locations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerLocations"];
                 };
             };
         };
@@ -5770,6 +9431,36 @@ export interface operations {
             };
         };
     };
+    export_job_wide_api_v1_jobs__job_id__export_wide_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The job's id */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_batch_table_api_v1_batches__batch_id__export_table_get: {
         parameters: {
             query?: {
@@ -5947,6 +9638,101 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_videos_table_api_v1_videos_export_table_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideosExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    videos_methods_api_v1_videos_export_methods_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideosExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_videos_elan_api_v1_videos_export_elan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideosExportRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

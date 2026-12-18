@@ -48,6 +48,8 @@ describe('ConfigValidationPanel', () => {
         it('should show success message for valid config with no warnings', () => {
             const result: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [],
             };
@@ -64,16 +66,18 @@ describe('ConfigValidationPanel', () => {
         it('should display errors with field names and messages', () => {
             const result: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'scene_detection.threshold',
                         message: 'Threshold must be between 0 and 1',
-                        severity: 'error',
+                        code: 'INVALID', pipeline: 'test',
                     },
                     {
                         field: 'person_tracking.confidence',
                         message: 'Confidence must be positive',
-                        severity: 'error',
+                        code: 'INVALID', pipeline: 'test',
                     },
                 ],
                 warnings: [],
@@ -93,11 +97,13 @@ describe('ConfigValidationPanel', () => {
         it('should display error hints when available', () => {
             const result: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'scene_detection.threshold',
                         message: 'Threshold must be between 0 and 1',
-                        severity: 'error',
+                        code: 'INVALID', pipeline: 'test',
                         hint: 'Try a value like 0.3',
                     },
                 ],
@@ -114,12 +120,13 @@ describe('ConfigValidationPanel', () => {
         it('should display error codes when available', () => {
             const result: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'scene_detection.threshold',
                         message: 'Threshold must be between 0 and 1',
-                        severity: 'error',
-                        error_code: 'VALUE_OUT_OF_RANGE',
+                        code: 'VALUE_OUT_OF_RANGE', pipeline: 'test',
                     },
                 ],
                 warnings: [],
@@ -132,25 +139,27 @@ describe('ConfigValidationPanel', () => {
             expect(screen.getByText(/VALUE_OUT_OF_RANGE/i)).toBeInTheDocument();
         });
 
-        it('should display suggested values when available', () => {
+        it("should display a warning's suggestion", () => {
             const result: ConfigValidationResult = {
-                valid: false,
-                errors: [
+                valid: true,
+                message: '',
+                pipelines_validated: [],
+                errors: [],
+                warnings: [
                     {
                         field: 'scene_detection.threshold',
-                        message: 'Invalid threshold',
-                        severity: 'error',
-                        suggested_value: 0.3,
+                        message: 'Low threshold',
+                        pipeline: 'test',
+                        suggestion: 'Try 0.3',
                     },
                 ],
-                warnings: [],
             };
 
             render(
                 <ConfigValidationPanel validationResult={result} isValidating={false} />
             );
 
-            expect(screen.getByText(/0\.3/)).toBeInTheDocument();
+            expect(screen.getByText(/try 0\.3/i)).toBeInTheDocument();
         });
     });
 
@@ -158,12 +167,14 @@ describe('ConfigValidationPanel', () => {
         it('should display warnings with field names and messages', () => {
             const result: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [
                     {
                         field: 'scene_detection.min_scene_length',
                         message: 'Very short scenes may be noisy',
-                        severity: 'warning',
+                        pipeline: 'test',
                     },
                 ],
             };
@@ -180,18 +191,20 @@ describe('ConfigValidationPanel', () => {
         it('should show both errors and warnings', () => {
             const result: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'scene_detection.threshold',
                         message: 'Threshold invalid',
-                        severity: 'error',
+                        code: 'INVALID', pipeline: 'test',
                     },
                 ],
                 warnings: [
                     {
                         field: 'person_tracking.max_persons',
                         message: 'High value may impact performance',
-                        severity: 'warning',
+                        pipeline: 'test',
                     },
                 ],
             };
@@ -203,27 +216,45 @@ describe('ConfigValidationPanel', () => {
             expect(screen.getByText(/threshold invalid/i)).toBeInTheDocument();
             expect(screen.getByText(/high value may impact performance/i)).toBeInTheDocument();
         });
+
+        it('counts an error as an error, from the list it came in (the server sends no severity)', () => {
+            const result: ConfigValidationResult = {
+                valid: false,
+                message: '',
+                pipelines_validated: [],
+                errors: [{ field: 'scene_detection.threshold', message: 'Threshold invalid', code: 'INVALID', pipeline: 'scene_detection' }],
+                warnings: [{ field: 'scene_detection.min_scene_length', message: 'Short', pipeline: 'scene_detection' }],
+            };
+
+            render(<ConfigValidationPanel validationResult={result} isValidating={false} />);
+
+            expect(screen.getByText('1 error')).toBeInTheDocument();
+            expect(screen.getByText('1 warning')).toBeInTheDocument();
+            expect(screen.getByText('Threshold invalid').className).toContain('text-red');
+        });
     });
 
     describe('field grouping', () => {
         it('should group errors by parent field', () => {
             const result: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'scene_detection.threshold',
                         message: 'Threshold error',
-                        severity: 'error',
+                        code: 'INVALID', pipeline: 'test',
                     },
                     {
                         field: 'scene_detection.min_length',
                         message: 'Length error',
-                        severity: 'error',
+                        code: 'INVALID', pipeline: 'test',
                     },
                     {
                         field: 'person_tracking.confidence',
                         message: 'Confidence error',
-                        severity: 'error',
+                        code: 'INVALID', pipeline: 'test',
                     },
                 ],
                 warnings: [],
@@ -244,11 +275,13 @@ describe('ConfigValidationPanel', () => {
         it('should allow collapsing error sections', async () => {
             const result: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'scene_detection.threshold',
                         message: 'Threshold error',
-                        severity: 'error',
+                        code: 'INVALID', pipeline: 'test',
                     },
                 ],
                 warnings: [],
@@ -276,12 +309,13 @@ describe('ConfigValidationPanel', () => {
         it('should show additional details in dev mode', () => {
             const result: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'scene_detection.threshold',
                         message: 'Threshold error',
-                        severity: 'error',
-                        error_code: 'VALUE_OUT_OF_RANGE',
+                        code: 'VALUE_OUT_OF_RANGE', pipeline: 'test',
                     },
                 ],
                 warnings: [],
@@ -302,12 +336,13 @@ describe('ConfigValidationPanel', () => {
         it('should hide error codes in non-dev mode', () => {
             const result: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'scene_detection.threshold',
                         message: 'Threshold error',
-                        severity: 'error',
-                        error_code: 'VALUE_OUT_OF_RANGE',
+                        code: 'VALUE_OUT_OF_RANGE', pipeline: 'test',
                     },
                 ],
                 warnings: [],
@@ -330,11 +365,13 @@ describe('ConfigValidationPanel', () => {
         it('should use appropriate ARIA roles for errors', () => {
             const result: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'scene_detection.threshold',
                         message: 'Threshold error',
-                        severity: 'error',
+                        code: 'INVALID', pipeline: 'test',
                     },
                 ],
                 warnings: [],
@@ -352,18 +389,20 @@ describe('ConfigValidationPanel', () => {
         it('should provide clear visual distinction between errors and warnings', () => {
             const result: ConfigValidationResult = {
                 valid: false,
+                message: '',
+                pipelines_validated: [],
                 errors: [
                     {
                         field: 'field1',
                         message: 'Error message',
-                        severity: 'error',
+                        code: 'INVALID', pipeline: 'test',
                     },
                 ],
                 warnings: [
                     {
                         field: 'field2',
                         message: 'Warning message',
-                        severity: 'warning',
+                        pipeline: 'test',
                     },
                 ],
             };
@@ -382,6 +421,8 @@ describe('ConfigValidationPanel', () => {
         it('should handle empty errors array', () => {
             const result: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [],
             };
@@ -396,12 +437,14 @@ describe('ConfigValidationPanel', () => {
         it('should handle result with only warnings', () => {
             const result: ConfigValidationResult = {
                 valid: true,
+                message: '',
+                pipelines_validated: [],
                 errors: [],
                 warnings: [
                     {
                         field: 'test',
                         message: 'Warning message',
-                        severity: 'warning',
+                        pipeline: 'test',
                     },
                 ],
             };

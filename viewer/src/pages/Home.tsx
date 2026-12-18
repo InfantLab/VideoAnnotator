@@ -1,185 +1,114 @@
-import { useEffect, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  BookOpen,
-  Check,
-  Circle,
-  Database,
-  ExternalLink,
-  Eye,
-  Loader2,
-  MessageSquareText,
-  MonitorPlay,
-  Pencil,
-  Play,
-  RotateCcw,
-  Server,
-  Star,
-} from 'lucide-react';
+import { Check, ChevronRight, Circle, FolderKanban, FolderOpen, KeyRound, Play, Server, Sparkles } from 'lucide-react';
 
 import { apiClient } from '@/api/client';
-import type { JobResponse } from '@/api/client';
-import { Badge } from '@/components/ui/badge';
+import { KindIcons } from '@/components/runs/KindIcons';
+import { RunList } from '@/components/runs/RunRow';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { useServerCapabilitiesContext } from '@/contexts/ServerCapabilitiesContext';
+import { useConnection } from '@/hooks/useConnection';
 import { pipelineCatalogQueryOptions } from '@/hooks/usePipelineCatalog';
-import { parseApiError } from '@/lib/errorHandling';
-import { getJobDatasetIndex, getRootDirHandle } from '@/lib/localLibrary/libraryStore';
-import { settingsOf, wizardState } from '@/lib/wizardStart';
+import { useRuns } from '@/hooks/useRuns';
+import { DEMO_DATASET, DEMOS } from '@/lib/demos';
+import { hrefOf, videoLink } from '@/lib/videosScope';
+import { formatDay, formatWhen } from '@/lib/when';
 import type { PipelineDescriptor } from '@/types/pipelines';
+import type { RunListItem, VideoItem } from '@/types/videos';
 import { APP_NAME, GITHUB_URL, VERSION } from '@/utils/version';
 
 const SETUP_HIDDEN_KEY = 'vav.home.setupHidden';
 
-const videoName = (job: JobResponse) =>
-  job.video_filename || job.video_path?.split(/[\\/]/).pop() || job.id.slice(0, 8);
-
-const ago = (iso?: string | null) => {
-  if (!iso) return '';
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return new Date(iso).toLocaleDateString();
-};
+// "1.7.0-dev.0" (viewer) and "1.7.0.dev0" (server) are the same version (UAT #13).
+const sameVersion = (a: string, b: string) => a.replace(/[^a-z0-9]/gi, '') === b.replace(/[^a-z0-9]/gi, '');
 
 // Older servers send no readiness; then `available` is all there is.
-const isReady = (p: PipelineDescriptor) =>
-  p.readiness ? p.readiness.state === 'ready' : p.available !== false;
+const isReady = (p: PipelineDescriptor) => (p.readiness ? p.readiness.state === 'ready' : p.available !== false);
 
-const STATUS_STYLE: Record<string, string> = {
-  completed: 'bg-green-100 text-green-800 border-green-200 dark:bg-green-950 dark:text-green-200 dark:border-green-900',
-  failed: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-950 dark:text-red-200 dark:border-red-900',
-  running: 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:border-blue-900',
-  pending: 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-950 dark:text-yellow-200 dark:border-yellow-900',
-};
-
-const Step = ({ done, children }: { done: boolean; children: React.ReactNode }) => (
+const Step = ({ done, children }: { done: boolean; children: ReactNode }) => (
   <li className="flex items-start gap-2 text-sm">
-    {done ? (
-      <Check className="h-4 w-4 mt-0.5 text-green-600 shrink-0" />
-    ) : (
-      <Circle className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
-    )}
+    {done ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-600" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
     <span className={done ? 'text-muted-foreground line-through' : ''}>{children}</span>
   </li>
 );
 
-function RecentRun({ job }: { job: JobResponse }) {
-  const navigate = useNavigate();
-  const [problem, setProblem] = useState<string | null>(null);
-  const label = videoName(job);
-  const pipelines = job.selected_pipelines?.join(', ') || 'default pipelines';
-
-  const runAgain = async () => {
-    setProblem(null);
-    try {
-      const next = await apiClient.rerunJob(job.id);
-      navigate(`/jobs/${next.id}`);
-    } catch (e) {
-      setProblem(parseApiError(e).message);
-    }
-  };
-  const fixAndRerun = () =>
-    navigate('/jobs/new', { state: wizardState({ mode: 'rerun', jobId: job.id, label, ...settingsOf(job) }) });
-
+function StartPoint({ icon, title, about, onClick, disabled }: { icon: ReactNode; title: string; about: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <li className="p-3 space-y-1">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-48">
-          <Link to={`/jobs/${job.id}`} className="font-medium hover:underline truncate block">
-            {label}
+    <Button size="lg" variant="outline" className="h-auto min-w-0 justify-start gap-3 whitespace-normal py-5" onClick={onClick} disabled={disabled}>
+      {icon}
+      <span className="min-w-0 text-left">
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-xs font-normal text-muted-foreground">{about}</span>
+      </span>
+    </Button>
+  );
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const RECENT_VIDEOS = 5;
+const SHOWN_RUNS = 5;
+const SHOWN_PROJECTS = 6;
+
+/** Those going on and those finished in the last day; else the last one (viewer design: Home). */
+function runsToShow(runs: RunListItem[], now = Date.now()): { runs: RunListItem[]; quiet: boolean } {
+  const lately = runs.filter((r) => r.active || (r.finished_at && now - new Date(r.finished_at).getTime() < DAY_MS));
+  if (lately.length) return { runs: lately.slice(0, SHOWN_RUNS), quiet: false };
+  return { runs: runs.slice(0, 1), quiet: true };
+}
+
+function Section({ title, more, children }: { title: string; more?: { label: string; to: string }; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {more && (
+          <Link to={more.to} className="flex items-center gap-0.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+            {more.label} <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
-          <div className="text-xs text-muted-foreground truncate">
-            {pipelines} · {ago(job.completed_at ?? job.created_at)}
-            {job.batch_name ? ` · batch ${job.batch_name}` : ''}
-          </div>
-        </div>
-        <Badge variant="outline" className={STATUS_STYLE[job.status] ?? ''}>
-          {job.status === 'running' ? `running ${Math.round(job.progress_percentage)}%` : job.status}
-        </Badge>
-        <div className="flex gap-1 shrink-0">
-          {job.status === 'completed' && (
-            <>
-              <Button size="sm" asChild>
-                <Link to={`/view/${job.id}`}>
-                  <Eye className="h-4 w-4 mr-1" /> View
-                </Link>
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => void runAgain()} title="Run again with the same settings">
-                <RotateCcw className="h-4 w-4" />
-                <span className="sr-only">Run again</span>
-              </Button>
-            </>
-          )}
-          {(job.status === 'failed' || job.status === 'cancelled') && (
-            <Button size="sm" variant="outline" onClick={fixAndRerun}>
-              <Pencil className="h-4 w-4 mr-1" /> Fix &amp; rerun
-            </Button>
-          )}
-          {(job.status === 'pending' || job.status === 'running') && (
-            <Button size="sm" variant="outline" asChild>
-              <Link to={`/jobs/${job.id}`}>Open</Link>
-            </Button>
-          )}
-        </div>
+        )}
       </div>
-      {job.status === 'failed' && job.error_message && (
-        <p className="text-xs text-destructive line-clamp-2">{job.error_message}</p>
-      )}
-      {problem && <p className="text-xs text-destructive">{problem}</p>}
+      {children}
+    </section>
+  );
+}
+
+function RecentVideo({ video }: { video: VideoItem }) {
+  const found = Object.entries(video.results)
+    .filter(([, r]) => r.state === 'done')
+    .map(([name]) => name);
+  return (
+    <li>
+      <Link to={videoLink(video, { kind: 'all', id: '' })} className="flex min-w-0 items-center gap-3 px-3 py-2 hover:bg-muted/50" data-testid="recent-video">
+        <span className="min-w-0 flex-1 truncate font-medium" title={video.path}>
+          {video.name}
+        </span>
+        <KindIcons pipelines={found} />
+        <span className="w-32 shrink-0 text-right text-xs tabular-nums text-muted-foreground">ran {formatWhen(video.last_run_at)}</span>
+      </Link>
     </li>
   );
 }
 
-/**
- * The start page: is everything working, what happened lately, what to do next.
- * Results (what jobs produced, on this computer) and Datasets (videos to run,
- * on the server) are kept apart here as in the nav.
- */
+/** What's going on and where to start (viewer design: Home, D3): runs, recent videos, projects, start points, demos. */
 export default function Home() {
   const navigate = useNavigate();
-  const { capabilities, isLoading: connecting } = useServerCapabilitiesContext();
-  const connected = !!capabilities;
-
-  const jobs = useQuery({
-    queryKey: ['dashboardJobs', 'recent'],
-    queryFn: () => apiClient.getJobs(1, 20),
-    enabled: connected,
-    refetchInterval: 15000,
-  });
+  const connection = useConnection();
+  const connected = connection.state === 'connected';
+  const serverVersion = connection.version;
   const catalog = useQuery({ ...pipelineCatalogQueryOptions(), enabled: connected });
-  const datasets = useQuery({ queryKey: ['datasets'], queryFn: () => apiClient.listDatasets(), enabled: connected });
-  const prompts = useQuery({ queryKey: ['prompts', '', false], queryFn: () => apiClient.listPrompts(), enabled: connected });
-
-  const [resultsFolder, setResultsFolder] = useState<string | null>(null);
-  const [savedResults, setSavedResults] = useState(0);
-  useEffect(() => {
-    void (async () => {
-      setResultsFolder((await getRootDirHandle())?.name ?? null);
-      setSavedResults(Object.keys(await getJobDatasetIndex()).length);
-    })();
-  }, []);
-
-  const allJobs = jobs.data?.jobs ?? [];
-  const recent = allJobs.slice(0, 6);
-  const latestDone = allJobs.find((j) => j.status === 'completed');
+  const known = useQuery({
+    queryKey: ['videos', 'home'],
+    queryFn: () => apiClient.listVideos({ sort: 'recent', limit: RECENT_VIDEOS }),
+    enabled: connected,
+    retry: false,
+  });
+  const runList = useRuns(20, connected);
   const pipelines = catalog.data?.catalog.pipelines ?? [];
   const ready = pipelines.filter(isReady).length;
-  const recentDatasets = [...(datasets.data?.datasets ?? [])]
-    .sort((a, b) => (b.last_used_at ?? b.created_at).localeCompare(a.last_used_at ?? a.created_at))
-    .slice(0, 4);
-  const starred = (prompts.data?.prompts ?? []).filter((p) => p.starred).slice(0, 4);
+  const videos = known.data?.counts.all ?? 0;
 
-  const steps = {
-    connected,
-    pipelines: ready > 0,
-    ranJob: allJobs.length > 0,
-    sawResults: savedResults > 0,
-  };
+  const steps = { connected, pipelines: ready > 0, ran: videos > 0 };
   const [setupHidden, setSetupHidden] = useState(() => {
     try {
       return localStorage.getItem(SETUP_HIDDEN_KEY) === '1';
@@ -195,91 +124,70 @@ export default function Home() {
       /* private window: hidden for this visit only */
     }
   };
-  const showSetup = !setupHidden && !jobs.isLoading && !Object.values(steps).every(Boolean);
+  const showSetup = !setupHidden && !known.isLoading && !Object.values(steps).every(Boolean);
+  // Only when something needs doing (viewer design: Home).
+  const showStatus = !connected || (catalog.data !== undefined && ready === 0);
+  const shown = runsToShow(runList.data?.runs ?? []);
+  const lastRunOf = (project: string) => runList.data?.runs.find((r) => r.project?.id === project)?.started_at;
+  const projects = (known.data?.counts.projects ?? []).slice(0, SHOWN_PROJECTS);
 
   return (
-    <div className="container mx-auto px-6 py-8 max-w-6xl space-y-6">
-      <div className="flex items-baseline justify-between gap-4 flex-wrap">
+    <div className="container mx-auto max-w-5xl space-y-6 px-6 py-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
         <h1 className="text-3xl font-bold">{APP_NAME}</h1>
-        <div className="text-sm text-muted-foreground flex items-center gap-3">
-          <span className="font-mono">viewer v{VERSION}</span>
-          <a
-            href={`${GITHUB_URL}/blob/master/CHANGELOG.md`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline underline-offset-2 hover:text-foreground"
-          >
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <span className="font-mono">v{VERSION}</span>
+          <a href={`${GITHUB_URL}/blob/master/CHANGELOG.md`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
             Release notes
           </a>
         </div>
       </div>
-
-      {/* Status strip */}
-      <Card className="p-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+      {showStatus && <Card className="flex flex-wrap items-center gap-x-6 gap-y-2 p-3 text-sm">
         <Link to="/settings" className="flex items-center gap-2 hover:underline">
-          <Server className={`h-4 w-4 ${connected ? 'text-green-600' : 'text-muted-foreground'}`} />
-          {connecting ? 'Connecting to the server…' : connected ? 'Server connected' : 'No server connected'}
-          {capabilities?.version && <span className="font-mono text-muted-foreground">v{capabilities.version}</span>}
+          {connection.state === 'needs-key' || connection.state === 'key-refused' ? (
+            <KeyRound className="h-4 w-4 text-amber-500" />
+          ) : (
+            <Server className={`h-4 w-4 ${connected ? 'text-green-600' : 'text-muted-foreground'}`} />
+          )}
+          {
+            {
+              checking: 'Connecting to the server…',
+              connected: connection.user ? `Connected as ${connection.user.name}` : 'Server connected',
+              'needs-key': 'The server needs your key',
+              'key-refused': "The server didn't accept your key",
+              'no-server': 'No server connected',
+            }[connection.state]
+          }
+          {serverVersion && !sameVersion(serverVersion, VERSION) && (
+            <span className="font-mono text-muted-foreground">server v{serverVersion}</span>
+          )}
         </Link>
         {connected && catalog.data && (
           <span className="flex items-center gap-2">
             {ready} of {pipelines.length} pipelines ready
             {ready < pipelines.length && (
-              <Link to="/pipelines" className="underline underline-offset-2 text-primary">
+              <Link to="/pipelines" className="text-primary underline underline-offset-2">
                 set up the others
               </Link>
             )}
           </span>
         )}
-        <Link to="/results" className="flex items-center gap-2 hover:underline">
-          <BookOpen className="h-4 w-4" />
-          {resultsFolder
-            ? `${savedResults} result${savedResults === 1 ? '' : 's'} saved on this computer`
-            : 'No results folder chosen'}
-        </Link>
-        {!connected && !connecting && (
+        {!connected && connection.state !== 'checking' && (
           <Button size="sm" variant="outline" asChild className="ml-auto">
-            <Link to="/settings">Connect to a server</Link>
+            <Link to="/settings">{connection.state === 'no-server' ? 'Connect to a server' : 'Connect with your key'}</Link>
           </Button>
         )}
-      </Card>
+      </Card>}
 
-      {/* Primary actions */}
-      <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
-        <Button size="lg" className="h-auto py-4 justify-start gap-3" disabled={!connected} onClick={() => navigate('/jobs/new')}>
-          <Play className="h-5 w-5" />
-          <span className="text-left">
-            <span className="block font-semibold">Run pipelines on videos</span>
-            <span className="block text-xs opacity-80 font-normal">Start a new job on the server</span>
-          </span>
-        </Button>
-        <Button
-          size="lg"
-          variant="outline"
-          className="h-auto py-4 justify-start gap-3"
-          disabled={!latestDone}
-          onClick={() => latestDone && navigate(`/view/${latestDone.id}`)}
-        >
-          <Eye className="h-5 w-5" />
-          <span className="text-left min-w-0">
-            <span className="block font-semibold">Open latest results</span>
-            <span className="block text-xs text-muted-foreground font-normal truncate">
-              {latestDone ? videoName(latestDone) : 'No finished job yet'}
-            </span>
-          </span>
-        </Button>
-        <Button size="lg" variant="outline" className="h-auto py-4 justify-start gap-3" onClick={() => navigate('/viewer')}>
-          <MonitorPlay className="h-5 w-5" />
-          <span className="text-left">
-            <span className="block font-semibold">View files from this computer</span>
-            <span className="block text-xs text-muted-foreground font-normal">A video and its annotation files</span>
-          </span>
-        </Button>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-testid="start-points">
+        <StartPoint icon={<Sparkles className="h-5 w-5" />} title="Ask AI about a video" about="Try a question on a few moments, then the whole video" onClick={() => navigate('/ask')} disabled={!connected} />
+        <StartPoint icon={<Play className="h-5 w-5" />} title="Run pipelines on videos" about="Speech, faces, people, scenes: one table for a folder" onClick={() => navigate('/run')} disabled={!connected} />
+        <StartPoint icon={<FolderOpen className="h-5 w-5" />} title="Open files from your computer" about="A video and its result files, no server needed" onClick={() => navigate('/viewer')} />
       </div>
 
       {showSetup && (
-        <Card className="p-4 border-primary/30 bg-primary/5">
-          <div className="flex items-center justify-between mb-2">
+        <Card className="border-primary/30 bg-primary/5 p-4" data-testid="setup-checklist">
+          <div className="mb-2 flex items-center justify-between">
             <div className="font-semibold">Getting set up</div>
             <Button size="sm" variant="ghost" onClick={hideSetup}>
               Hide
@@ -287,153 +195,83 @@ export default function Home() {
           </div>
           <ol className="space-y-1.5">
             <Step done={steps.connected}>
-              Connect to a VideoAnnotator server (<Link className="underline" to="/settings">Settings</Link>)
+              Connect to a VideoAnnotator server with your key (<Link className="underline" to="/settings">Settings</Link>)
             </Step>
             <Step done={steps.pipelines}>
               Install at least one pipeline (on the <Link className="underline" to="/pipelines">Pipelines</Link> page)
             </Step>
-            <Step done={steps.ranJob}>Run your first job on a video</Step>
-            <Step done={steps.sawResults}>
-              Open its results; they are kept under <Link className="underline" to="/results">Results</Link> on this
-              computer
+            <Step done={steps.ran}>
+              Run pipelines on your first videos; they appear on <Link className="underline" to="/videos">Videos</Link>
             </Step>
           </ol>
-          <p className="text-xs text-muted-foreground mt-3">
-            No server yet? <Link className="underline" to="/results">Try the demos</Link> or read{' '}
-            <Link className="underline" to="/getting-started">Getting started</Link>.
+          <p className="mt-3 text-xs text-muted-foreground">
+            New here? <Link className="underline" to="/help">Help</Link> explains the words and where things are.
           </p>
         </Card>
       )}
 
-      <div className="grid gap-6 grid-cols-1 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <div className="flex items-center justify-between p-4 pb-2">
-            <div className="font-semibold">Recent runs</div>
-            <Link to="/jobs" className="text-sm underline underline-offset-2">
-              All jobs
-            </Link>
-          </div>
-          {!connected ? (
-            <p className="p-4 text-sm text-muted-foreground">Connect to a server to see its jobs.</p>
-          ) : jobs.isLoading ? (
-            <p className="p-4 text-sm text-muted-foreground flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading…
-            </p>
-          ) : jobs.error ? (
-            <p className="p-4 text-sm text-destructive">Couldn't load jobs: {parseApiError(jobs.error).message}</p>
-          ) : recent.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              No jobs yet. <Link className="underline" to="/jobs/new">Run pipelines on a video</Link> to start.
-            </p>
-          ) : (
-            <ul className="divide-y">
-              {recent.map((job) => (
-                <RecentRun key={job.id} job={job} />
-              ))}
-            </ul>
-          )}
-        </Card>
+      {connected && shown.runs.length > 0 && (
+        <Section title="Runs" more={{ label: 'All runs', to: '/runs' }}>
+          {shown.quiet && <p className="text-sm text-muted-foreground">Nothing running. Your last run:</p>}
+          <RunList runs={shown.runs} />
+        </Section>
+      )}
 
-        <div className="space-y-6">
-          <Card className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="font-semibold flex items-center gap-2">
-                <Database className="h-4 w-4" /> Datasets
-              </div>
-              <Link to="/datasets" className="text-sm underline underline-offset-2">
-                All
-              </Link>
-            </div>
-            <p className="text-xs text-muted-foreground">Named lists of videos to run jobs on, shared on the server.</p>
-            {recentDatasets.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                None yet. <Link className="underline" to="/datasets">Make one</Link> from a folder of videos.
-              </p>
-            ) : (
-              <ul className="space-y-1">
-                {recentDatasets.map((d) => (
-                  <li key={d.id} className="flex items-center gap-2 text-sm">
-                    <span className="truncate flex-1" title={d.name}>
-                      {d.name}
-                    </span>
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {d.video_manifest.length} video{d.video_manifest.length === 1 ? '' : 's'}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2"
-                      title={`Run pipelines on ${d.name}`}
-                      onClick={() =>
-                        navigate('/jobs/new', { state: wizardState({ mode: 'dataset', datasetId: d.id, name: d.name }) })
-                      }
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                      <span className="sr-only">Run {d.name}</span>
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+      {connected && (known.data?.videos.length ?? 0) > 0 && (
+        <Section title="Recent videos" more={{ label: `All ${videos} videos`, to: '/videos' }}>
+          <ul className="divide-y rounded-md border">
+            {known.data!.videos.map((video) => (
+              <RecentVideo key={video.path} video={video} />
+            ))}
+          </ul>
+        </Section>
+      )}
 
-          <Card className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="font-semibold flex items-center gap-2">
-                <MessageSquareText className="h-4 w-4" /> Starred prompts
-              </div>
-              <Link to="/prompts" className="text-sm underline underline-offset-2">
-                All
-              </Link>
-            </div>
-            {starred.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Star the VLM prompts you reuse on the <Link className="underline" to="/prompts">Prompts</Link> page;
-                try new ones in the <Link className="underline" to="/workbench">workbench</Link>.
-              </p>
-            ) : (
-              <ul className="space-y-1">
-                {starred.map((p) => (
-                  <li key={p.sha256} className="flex items-center gap-2 text-sm">
-                    <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-500 shrink-0" />
-                    <span className="truncate flex-1" title={p.text}>
-                      {p.name || p.text.trim().split('\n')[0]}
+      {connected && projects.length > 0 && (
+        <Section title="Projects">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {projects.map((project) => {
+              const last = lastRunOf(project.id);
+              return (
+                <li key={project.id}>
+                  <Link to={hrefOf({ project: project.id })} className="flex min-w-0 items-center gap-2 rounded-md border px-3 py-2 hover:bg-muted/50" data-testid="home-project">
+                    <FolderKanban className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate font-medium">{project.name}</span>
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                      {project.count} {project.count === 1 ? 'video' : 'videos'}
+                      {last ? ` · last run ${formatDay(last)}` : ''}
                     </span>
-                    <span className="text-xs text-muted-foreground shrink-0">{p.use_count}×</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )}
 
-          <Card className="p-4 text-sm space-y-1">
-            <div className="font-semibold flex items-center gap-2">
-              <BookOpen className="h-4 w-4" /> Results on this computer
-            </div>
-            <p className="text-muted-foreground">
-              {resultsFolder
-                ? `${savedResults} job${savedResults === 1 ? '' : 's'} kept in “${resultsFolder}”, opening without a download.`
-                : 'Opening a finished job keeps its results in a folder you choose.'}
-            </p>
-            <div className="flex gap-3">
-              <Link className="underline underline-offset-2" to="/results">
-                Open Results
+      <section className="space-y-2 border-t pt-6">
+        <h2 className="text-lg font-semibold">Try it on a demo clip</h2>
+        <p className="text-sm text-muted-foreground">
+          One family playing five games, with what the parent said afterwards: real results opened on the Video page,
+          no server needed. The clips are from{' '}
+          <a href={DEMO_DATASET.url} className="underline" target="_blank" rel="noreferrer">
+            {DEMO_DATASET.name}
+          </a>
+          , a public collection of babies watching their parents play ({DEMO_DATASET.licence}).
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {DEMOS.map((d) => (
+            <Button key={d.key} variant="secondary" className="h-auto whitespace-normal py-2 text-left" asChild>
+              <Link to={`/viewer?demo=${d.key}`}>
+                <span>
+                  <span className="font-semibold">{d.title}</span>
+                  <span className="font-normal text-muted-foreground">: {d.description}</span>
+                </span>
               </Link>
-              <Link className="underline underline-offset-2" to="/results">
-                Demos
-              </Link>
-              <a
-                className="underline underline-offset-2 inline-flex items-center gap-1"
-                href={`${GITHUB_URL}#readme`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Docs <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-          </Card>
+            </Button>
+          ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

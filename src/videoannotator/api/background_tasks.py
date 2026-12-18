@@ -106,9 +106,10 @@ class BackgroundJobManager:
                 if job is None:
                     continue
                 job.status = JobStatus.FAILED
+                # Shown in the viewer as the reason (UAT #81): say it plainly.
                 job.error_message = (
-                    "Job was still running when the server process stopped "
-                    "(crash or restart); marked failed on next startup."
+                    "The server stopped while this was running (a restart or "
+                    "a crash). Nothing is wrong with the video: run it again."
                 )
                 job.completed_at = datetime.fromtimestamp(time.time())
                 self.storage.save_job_metadata(job)

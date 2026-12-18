@@ -1,0 +1,179 @@
+# Survivors of the weekly mutation report judged harmless (spec 032 FR-021).
+#
+# A survivor listed here isn't reported again while its line is unchanged.
+# When the line's text changes, the entry stops applying and the report lists
+# it as stale: delete it, or record the new line if the change is still
+# harmless.
+#
+#   file      the source file, from the repository root
+#   line_sha  sha1 of the line's text, stripped: the report's `Was` column, e.g.
+#             python -c "import hashlib,sys;print(hashlib.sha1(sys.argv[1].encode()).hexdigest())" '<text>'
+#   mutation  the changed line, stripped: the report's `Became` column
+#   reason    why no researcher could tell the difference (required)
+#
+# [[harmless]]
+# file = "src/videoannotator/provenance.py"
+# line_sha = "..."
+# mutation = "..."
+# reason = "..."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# note = VTT_MARKER + json.dumps(record, separators=(",", ":")).replace(
+line_sha = "23cdd58b020fe0522e3909343e84b39cc8512583"
+mutation = "note = VTT_MARKER + json.dumps(record, ).replace("
+reason = "JSON separators: the same data, with or without spaces; readers decode both."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# "-->", "--\\u003e"
+line_sha = "292834eeee2df8f0d2f01fac1396f67cc4443232"
+mutation = "\"-->\", \"--\\\\u003E\""
+reason = "JSON's \\u escape is case-insensitive: \\u003E and \\u003e both decode to '>'."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# blocks = path.read_text(encoding="utf-8").split("\n\n")
+line_sha = "defba7e9864bc6bd860ebe52605e29072b201c53"
+mutation = "blocks = path.read_text(encoding=\"UTF-8\").split(\"\\n\\n\")"
+reason = "Codec names ignore case: UTF-8 and utf-8 are the same codec."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# path.write_text("\n\n".join(blocks), encoding="utf-8")
+line_sha = "94e96fee02b8cbca63f68a07d58f8b440180e01b"
+mutation = "path.write_text(\"\\n\\n\".join(blocks), encoding=\"UTF-8\")"
+reason = "Codec names ignore case: UTF-8 and utf-8 are the same codec."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# note = VTT_MARKER + json.dumps(record, separators=(",", ":")).replace(
+line_sha = "23cdd58b020fe0522e3909343e84b39cc8512583"
+mutation = "note = VTT_MARKER + json.dumps(record, separators=None).replace("
+reason = "JSON separators: the same data, with or without spaces; readers decode both."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# for chunk in iter(lambda: f.read(1024 * 1024), b""):
+line_sha = "8a495e6e45af3ab854def7857c20bc483a8f3cbb"
+mutation = "for chunk in iter(lambda: f.read(None), b\"\"):"
+reason = "Read chunk size: the hash of the file is the same however it is read."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# for chunk in iter(lambda: f.read(1024 * 1024), b""):
+line_sha = "8a495e6e45af3ab854def7857c20bc483a8f3cbb"
+mutation = "for chunk in iter(lambda: f.read(1025 * 1024), b\"\"):"
+reason = "Read chunk size: the hash of the file is the same however it is read."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# for chunk in iter(lambda: f.read(1024 * 1024), b""):
+line_sha = "8a495e6e45af3ab854def7857c20bc483a8f3cbb"
+mutation = "for chunk in iter(lambda: f.read(1024 * 1025), b\"\"):"
+reason = "Read chunk size: the hash of the file is the same however it is read."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# data = json.loads(path.read_text(encoding="utf-8"))
+line_sha = "5d87b4d7977b833c7c44ae76c78b5201207d3219"
+mutation = "data = json.loads(path.read_text(encoding=\"UTF-8\"))"
+reason = "Codec names ignore case: UTF-8 and utf-8 are the same codec."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# for block in path.read_text(encoding="utf-8").split("\n\n"):
+line_sha = "ca6b47443c28a847c4d0acdb68a822cc8f0f0863"
+mutation = "for block in path.read_text(encoding=\"UTF-8\").split(\"\\n\\n\"):"
+reason = "Codec names ignore case: UTF-8 and utf-8 are the same codec."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# return json.loads(companion.read_text(encoding="utf-8"))
+line_sha = "2fb6005786ea41a9a5a48e13cfd6fe8c1365d2fc"
+mutation = "return json.loads(companion.read_text(encoding=\"UTF-8\"))"
+reason = "Codec names ignore case: UTF-8 and utf-8 are the same codec."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# json.dumps(record, indent=2), encoding="utf-8"
+line_sha = "937f83ffe955bc9d2f1e2e275d36e1c8faa09b05"
+mutation = "json.dumps(record, indent=None), encoding=\"utf-8\""
+reason = "JSON indentation: the same data, laid out differently."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# json.dumps(record, indent=2), encoding="utf-8"
+line_sha = "937f83ffe955bc9d2f1e2e275d36e1c8faa09b05"
+mutation = "json.dumps(record, ), encoding=\"utf-8\""
+reason = "JSON indentation: the same data, laid out differently."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# json.dumps(record, indent=2), encoding="utf-8"
+line_sha = "937f83ffe955bc9d2f1e2e275d36e1c8faa09b05"
+mutation = "json.dumps(record, indent=3), encoding=\"utf-8\""
+reason = "JSON indentation: the same data, laid out differently."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# json.dumps(record, indent=2), encoding="utf-8"
+line_sha = "937f83ffe955bc9d2f1e2e275d36e1c8faa09b05"
+mutation = "json.dumps(record, indent=2), encoding=\"UTF-8\""
+reason = "Codec names ignore case: UTF-8 and utf-8 are the same codec."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+line_sha = "731a74f8cd987c3968479c7be90c88c261cd02e2"
+mutation = "path.write_text(json.dumps(data, indent=None), encoding=\"utf-8\")"
+reason = "JSON indentation: the same data, laid out differently."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+line_sha = "731a74f8cd987c3968479c7be90c88c261cd02e2"
+mutation = "path.write_text(json.dumps(data, ), encoding=\"utf-8\")"
+reason = "JSON indentation: the same data, laid out differently."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+line_sha = "731a74f8cd987c3968479c7be90c88c261cd02e2"
+mutation = "path.write_text(json.dumps(data, indent=3), encoding=\"utf-8\")"
+reason = "JSON indentation: the same data, laid out differently."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+line_sha = "731a74f8cd987c3968479c7be90c88c261cd02e2"
+mutation = "path.write_text(json.dumps(data, indent=2), encoding=\"UTF-8\")"
+reason = "Codec names ignore case: UTF-8 and utf-8 are the same codec."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# companion_path(path).write_text(json.dumps(record, indent=2), encoding="utf-8")
+line_sha = "445e18f11a93575d57adac36f7a823c3745f6c84"
+mutation = "companion_path(path).write_text(json.dumps(record, indent=None), encoding=\"utf-8\")"
+reason = "JSON indentation: the same data, laid out differently."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# companion_path(path).write_text(json.dumps(record, indent=2), encoding="utf-8")
+line_sha = "445e18f11a93575d57adac36f7a823c3745f6c84"
+mutation = "companion_path(path).write_text(json.dumps(record, ), encoding=\"utf-8\")"
+reason = "JSON indentation: the same data, laid out differently."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# companion_path(path).write_text(json.dumps(record, indent=2), encoding="utf-8")
+line_sha = "445e18f11a93575d57adac36f7a823c3745f6c84"
+mutation = "companion_path(path).write_text(json.dumps(record, indent=3), encoding=\"utf-8\")"
+reason = "JSON indentation: the same data, laid out differently."
+
+[[harmless]]
+file = "src/videoannotator/provenance.py"
+# companion_path(path).write_text(json.dumps(record, indent=2), encoding="utf-8")
+line_sha = "445e18f11a93575d57adac36f7a823c3745f6c84"
+mutation = "companion_path(path).write_text(json.dumps(record, indent=2), encoding=\"UTF-8\")"
+reason = "Codec names ignore case: UTF-8 and utf-8 are the same codec."

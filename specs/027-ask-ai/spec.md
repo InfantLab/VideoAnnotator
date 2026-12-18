@@ -1,8 +1,8 @@
 # Feature Specification: Ask AI
 
-**Feature Branch**: `027-ask-ai` (work lands on `1.6-dev`)
+**Feature Branch**: `027-ask-ai` (work lands on `1.7-dev`)
 **Created**: 2026-10-16
-**Status**: Draft
+**Status**: Built 2026-10-19 (walk-through with a vision model pending: [checks.md](checks.md))
 **Design**: [spec 023](../023-viewer-overhaul/spec.md) (Draft proposal: Ask AI; Decisions 1–8),
 journey 1 in [journeys.md](../023-viewer-overhaul/journeys.md)
 **Input**: User description: "A researcher new to AI video analysis gives it a video, asks
@@ -59,6 +59,21 @@ range, and answers only appear when a run finishes.
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+## Clarifications
+
+### Session 2026-10-18
+
+- Q: How does "Try on 10 moments" choose its moments? → A: Spread evenly over the current
+  sampling's sample points (every k-th sample in the start–end range), so they land where a run
+  would sample.
+- Q: What happens to a try while a run is using the same model? → A: The try goes ahead of the
+  run's remaining samples; the run pauses between samples and carries on afterwards.
+- Q: Does the history keep copies of the frames sent? → A: No. It keeps times and settings;
+  frames are extracted again from the video when shown.
+- Q: Whose history is it when several people share one server? → A: Shared on the server, like
+  the prompt library; each entry records who made it, filterable to "mine"; stars and names are
+  shared.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - First answer in under a minute (Priority: P1)
@@ -110,6 +125,8 @@ any one can be restored exactly.
    two table columns on the same moments.
 4. **Given** a try on another video, **When** the history is opened, **Then** tries are listed for
    all videos, filterable to this one.
+5. **Given** a server shared by several people, **When** the history is opened, **Then** everyone's
+   entries are listed with who made each, filterable to the user's own.
 
 ---
 
@@ -208,7 +225,8 @@ the question.
    **Then** the hint appears.
 3. **Given** a finished run, **When** the video's page (spec 028) is opened, **Then** its answers
    are a lane there, and the answer for the current moment is shown on the video, toggled like
-   any other overlay.
+   any other overlay. *Verified by spec 028 (FR-022); 027 makes the run's answers readable there
+   (T062).*
 
 ---
 
@@ -220,8 +238,13 @@ the question.
 - A model error on one sample shows as an error marker in the lane, distinct from an answer.
 - A burst that would reach before the start or past the end of the video uses the frames that
   exist and says how many were sent.
-- A video already in a project opens Ask AI with that project's current Ask AI settings (spec 029).
+- *(Built with spec 029.)* A video already in a project opens Ask AI with that project's current
+  Ask AI settings.
 - Standalone mode (no server): Ask AI says it needs a server and a model, and what to do.
+- A try started during a run on the same model is answered before the run's next sample; the
+  run's answers so far and its progress are unaffected.
+- A history entry whose video has been moved or deleted keeps its question, settings and answers,
+  and says its frames are unavailable; it can still be restored onto another video.
 - Very long videos: the estimate warns when a run would take more than an hour.
 
 ## Requirements *(mandatory)*
@@ -241,10 +264,16 @@ the question.
 
 **Trying and history**
 - **FR-005**: "Try on this frame" and "Try on N moments" MUST return answers in the window without
-  creating a run.
+  creating a run. The N moments (10) MUST be sample points of the current sampling, spread evenly
+  over them (every k-th sample within start and end; all of them when there are N or fewer), so
+  a try's answers fall on the same moments as a run's and a repeated try on the same settings
+  uses the same moments.
 - **FR-006**: Every try and run MUST be kept in a persistent history (question, model, sampling,
   moments, answers, time), restorable in one action, with star and name; the existing prompt
-  library's records MUST appear in it.
+  library's records MUST appear in it. It MUST NOT store frames or images from the video: frames
+  are extracted again from the video when shown. It MUST be shared by everyone on the server,
+  like the prompt library: each entry records who made it, the history can be filtered to the
+  current user's entries, and stars and names are shared.
 - **FR-007**: Any two history entries on the same video MUST be comparable as two lanes and two
   table columns.
 - **FR-008**: Ask AI MUST offer example questions, each stating the form of the answer.
@@ -273,6 +302,9 @@ the question.
 **Runs**
 - **FR-017**: "Run on whole video" MUST start a background run whose answers appear in the window
   as each sample is answered.
+- **FR-017a**: A try MUST NOT wait behind a run on the same model: the run's next sample waits
+  while the try is answered, and the run then carries on. The run's estimate and progress MUST
+  account for the pause.
 - **FR-018**: A run MUST be stoppable, keeping the answers so far and recording that it was
   stopped.
 - **FR-019**: A finished or stopped run MUST be a normal run: its results folder (spec 022),
@@ -289,7 +321,8 @@ the question.
 - **Try**: a question, model and sampling applied to some moments of a video, not a run; kept in
   the history.
 - **History entry**: a try or a run, with everything needed to restore or compare it; star and
-  name optional.
+  name optional, shared by everyone on the server. Records who made it; refers to its video and
+  moments by time; holds no frames.
 - **Sampling**: interval, start, end, listed moments, frames per sample, frame spacing.
 - **Endpoint**: the model server's address, its classification (local or remote), and whether
   remote use was confirmed.
@@ -308,15 +341,20 @@ the question.
   returning it.
 - **SC-005**: Shown the badge, users correctly say whether their video leaves the computer
   (target: all test users).
-- **SC-006**: Researchers can get from a working question to a run on a folder of videos in two
-  actions.
+- **SC-006**: From a working question, a run on a folder of videos takes three steps: Run on
+  more videos, choose the folder, start; the question and sampling are already filled in.
 
 ## Assumptions
 
 - The model server is Ollama today (spec 009); the local/remote rule is about the endpoint's
   address, so it holds for the OpenAI-compatible connector when it arrives.
-- Tries use the existing preview endpoint (spec 020), extended for the new sampling settings.
-- The history extends the prompt library (spec 020) rather than adding a separate store.
+- Tries are recorded and answered by the server (research R4), reusing the preview endpoint's
+  frame extraction and model call; the preview endpoint stays for other callers.
+- The history is its own record of tries and runs, pointing at the prompt library for the
+  question's text; every try is still recorded as a use in the library (research R11).
+- Any signed-in user may use any video the server can read (uploaded through Ask AI, from an
+  earlier run, or under the allowed folders): no admin step, so a small lab's first users aren't
+  blocked (2026-10-19). Picking a server folder in a file browser keeps its existing rules.
 - The timeline here is the one spec 028 builds for the Video page; whichever spec lands first
   builds it, the other reuses it.
 - "Private network address" means loopback, the RFC 1918 ranges and link-local; a host name is

@@ -1,0 +1,85 @@
+# Template metadata for a new pipeline. Goes in src/videoannotator/registry/metadata/,
+# named after `name`. tests/unit/registry/test_pipeline_guide.py checks every file there
+# against the rules in docs/development/contributing_a_pipeline.md.
+
+# The stable slug: in job configs, result file names and the results table. Never renamed.
+name: frame_brightness
+# Model first (decision D1): what runs, as a researcher would cite it.
+display_name: Frame brightness
+# Task second: what it tells you, in the field's words.
+title: "Light: how bright each moment is"
+# One or two sentences about behaviour, not implementation.
+summary: >-
+  Measures how bright each sampled frame is, from black to white, and marks frames too dark for the
+  other pipelines to see much.
+homepage: https://github.com/InfantLab/VideoAnnotator/blob/master/docs/development/contributing_a_pipeline.md
+# Published evaluations, quoted as published. `[]` means none is published, and then
+# quality_note says why.
+benchmarks: []
+quality_note: >-
+  A direct measurement, not a model, so there is nothing to evaluate. The mean depends on the
+  camera's exposure.
+description: Mean grey level of each sampled frame, with a dark flag (template pipeline).
+pipeline_family: light
+variant: opencv-mean
+module_path: videoannotator.pipelines.frame_brightness:FrameBrightnessPipeline
+# The pyproject.toml extras group(s) this needs. Until they're installed the pipeline is listed
+# as unavailable, with an install button for administrators. A new model gets its own group.
+requires_extras: [scene]
+tasks:
+  - image-statistics
+modalities:
+  - video
+capabilities:
+  - frame-level-analysis
+backends:
+  - opencv
+stability: experimental
+outputs:
+  - format: JSON
+    types: [frame_brightness]
+    # Written as <video stem>_frame_brightness.json; must match OUTPUT_FILE in the code.
+    file: frame_brightness.json
+# Every setting the code reads, and nothing else. `behavioural` settings change what is
+# measured and are shown first (at most five); `technical` ones change how it runs.
+config_schema:
+  frame_interval_sec:
+    group: behavioural
+    label: "Sample every"
+    unit: s
+    min: 0.04
+    type: float
+    default: 1.0
+    description: Seconds between sampled frames.
+  dark_below:
+    group: behavioural
+    label: "Dark below"
+    unit: grey level
+    min: 0
+    max: 255
+    type: integer
+    default: 40
+    description: Frames with a mean grey level under this are marked dark.
+examples:
+  - cli: videoannotator job submit demo.mp4 --pipelines frame_brightness
+    description: Measure brightness once a second
+version: 1
+# What the methods paragraph cites. A model's paper and its software both, where they exist.
+citations:
+  - key: bradski2000opencv
+    bibtex: |
+      @article{bradski2000opencv,
+        author = {Bradski, Gary},
+        title = {The {OpenCV} Library},
+        journal = {Dr. Dobb's Journal of Software Tools},
+        year = {2000}
+      }
+# The model card: plain words a researcher and an ethics board can read.
+model_card:
+  model: No model. OpenCV converts each sampled frame to grey and takes the mean.
+  trained_on: Nothing; it is a measurement, not a learnt model.
+  licence: Apache-2.0 (OpenCV).
+  known_failures:
+    - The camera's automatic exposure brightens dark rooms, so the same room can measure
+      differently from one recording to the next.
+    - A bright window or screen in view raises the mean while faces stay dark.

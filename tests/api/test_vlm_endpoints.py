@@ -52,6 +52,18 @@ def _upload_video() -> str:
 
 
 class TestListVlmModels:
+    @pytest.mark.parametrize(
+        "base_url", ["null", "api.main:app", "\x1f", "http://\x80"]
+    )
+    def test_an_address_that_isnt_one_is_422(self, base_url):
+        """Found by the API fuzzing (spec 032): these were 500s (and `null`
+        was looked up as a host name)."""
+        with patch(f"{_OLLAMA_CLIENT}.list_models") as list_models:
+            resp = client.get("/api/v1/vlm/models", params={"base_url": base_url})
+        assert resp.status_code == 422, resp.text
+        assert resp.json()["error"]["code"] == "INVALID_BASE_URL"
+        list_models.assert_not_called()
+
     def test_reachable_server_returns_models(self):
         """US2 acceptance scenario 1."""
         with patch(f"{_OLLAMA_CLIENT}.list_models", return_value=["qwen3.5:9b"]):
@@ -102,6 +114,24 @@ class TestVlmPreview:
         assert body["label"] == "TOUCH"
         assert body["reasoning"] == "the hand is touching"
         assert body["total_time"] == 1.2
+
+    def test_preview_against_a_stopped_server_fails_at_once(self):
+        """One attempt, no backoff: a run's retries kept a preview waiting
+        about 30 s to say Ollama wasn't running. Nothing listens on port 9."""
+        import time
+
+        start = time.monotonic()
+        resp = client.post(
+            "/api/v1/vlm/preview",
+            files={"image": ("frame.jpg", io.BytesIO(b"fake jpeg"), "image/jpeg")},
+            data={
+                "prompt": "Is there touch?",
+                "model": "qwen3.5:9b",
+                "base_url": "http://127.0.0.1:9",
+            },
+        )
+        assert resp.status_code == 502, resp.text
+        assert time.monotonic() - start < 5
 
     def test_preview_creates_no_job_or_annotation_record(self):
         """US1 acceptance scenario 1 / SC-001: zero side effects."""

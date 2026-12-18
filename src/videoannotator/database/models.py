@@ -8,6 +8,7 @@ from sqlalchemy import (
     Boolean,
     Column,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -318,6 +319,8 @@ class SavedDataset(Base):
     server_folder_recursive = Column(Boolean, nullable=False, default=False)
     # Spec 022: the manifest is a chosen subset of server_folder, not the folder.
     server_selection = Column(Boolean, nullable=False, default=False)
+    # Spec 029 R5: the settings a new run on the project starts from.
+    current_settings = Column(JSON, nullable=True)
     created_at = Column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -351,6 +354,10 @@ class SavedPipelinePreset(Base):
     selected_pipelines = Column(JSON, nullable=False, default=list)
     config = Column(JSON, nullable=False, default=dict)
     tags = Column(JSON, nullable=True, default=dict)
+    # Spec 029 R7: a workflow's table format, ELAN and methods choices, and
+    # the project or run it was saved from.
+    export_choices = Column(JSON, nullable=True)
+    source = Column(JSON, nullable=True)
     created_at = Column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -360,6 +367,21 @@ class SavedPipelinePreset(Base):
     def __repr__(self):
         """Return a concise representation of the SavedPipelinePreset."""
         return f"<SavedPipelinePreset(id={self.id}, name={self.name!r})>"
+
+
+class UserPreference(Base):
+    """A small per-user setting, such as the last run's settings (spec 029 R6).
+
+    `user_key` is the user's id, or `anonymous` when the server runs without
+    sign-in, so there is always a row to keep.
+    """
+
+    __tablename__ = "user_preferences"
+
+    user_key = Column(String(64), primary_key=True)
+    name = Column(String(100), primary_key=True)
+    value = Column(JSON, nullable=False)
+    updated_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class Prompt(Base):
@@ -383,6 +405,8 @@ class Prompt(Base):
     first_user_id = Column(String(64), nullable=True)
     updated_at = Column(DateTime(timezone=True), nullable=True)
     updated_by = Column(String(64), nullable=True)
+    # The last answer shape used with this text (spec 033 R9).
+    answer_shape = Column(JSON, nullable=True)
 
     uses = relationship(
         "PromptUse", back_populates="prompt", cascade="all, delete-orphan"
@@ -399,7 +423,7 @@ class PromptUse(Base):
         String(64), ForeignKey("prompts.sha256"), nullable=False, index=True
     )
     model = Column(String(200), nullable=False)
-    kind = Column(String(20), nullable=False)  # job | preview
+    kind = Column(String(20), nullable=False)  # job | preview | try
     job_id = Column(String(64), nullable=True, index=True)
     user_id = Column(String(64), nullable=True)
     used_at = Column(DateTime(timezone=True), nullable=False)
@@ -417,3 +441,108 @@ class ExtrasInstallJobStatus:
 
     ALL_STATUSES: ClassVar[list[str]] = [PENDING, RUNNING, COMPLETED, FAILED]
     ORPHANABLE_STATUSES: ClassVar[list[str]] = [PENDING, RUNNING]
+
+
+class AskEntry(Base):
+    """One try or run from Ask AI, kept for everyone on the server (spec 027).
+
+    The question's text lives once in `prompts`; a try's answers are kept
+    here, a run's are read from its results. No frames are stored.
+    """
+
+    __tablename__ = "ask_entries"
+
+    id = Column(GUID(), primary_key=True, default=uuid.uuid4)
+    kind = Column(String(8), nullable=False)  # try | run | draft
+    status = Column(String(12), nullable=False)  # running | done | stopped | failed
+    prompt_sha256 = Column(String(64), ForeignKey("prompts.sha256"), nullable=False)
+    model = Column(String(200), nullable=False)
+    base_url = Column(String(500), nullable=False)
+    endpoint_class = Column(String(8), nullable=False)  # local | remote
+    sampling = Column(JSON, nullable=False, default=dict)
+    think = Column(Boolean, nullable=False, default=False)
+    video_path = Column(String(1000), nullable=False, index=True)
+    video_name = Column(String(255), nullable=False)
+    video_sha256 = Column(String(64), nullable=True)
+    moments = Column(JSON, nullable=True)
+    answers = Column(JSON, nullable=True)
+    job_id = Column(String(64), nullable=True, index=True)
+    user_id = Column(String(64), nullable=True, index=True)
+    name = Column(String(200), nullable=True)
+    starred = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+    backend = Column(String(20), nullable=False, default="ollama")  # spec 033
+    answer_shape = Column(JSON, nullable=True)
+
+    prompt = relationship("Prompt")
+
+
+class EndpointConfirmation(Base):
+    """Someone agreed that frames may be sent to this remote model server."""
+
+    __tablename__ = "endpoint_confirmations"
+
+    base_url = Column(String(500), primary_key=True)
+    confirmed_by = Column(String(64), nullable=True)
+    confirmed_at = Column(DateTime(timezone=True), nullable=False)
+    # Confirmed before remote servers needed switching on (spec 033 R5): such
+    # an address stays usable with the switch off.
+    before_switch = Column(Boolean, nullable=False, default=False)
+
+
+class ModelServer(Base):
+    """A model server someone added in Settings (spec 033 R4).
+
+    The default Ollama server isn't a row. A stored key is kept apart, in
+    `model_server_keys.json`, never here; `api_key_env` names an environment
+    variable instead.
+    """
+
+    __tablename__ = "model_servers"
+
+    id = Column(GUID(), primary_key=True, default=uuid.uuid4)
+    name = Column(String(100), nullable=False)
+    kind = Column(String(20), nullable=False)  # ollama | openai_compatible
+    base_url = Column(String(500), nullable=False, unique=True)
+    api_key_env = Column(String(100), nullable=True)
+    # Learnt from the first shaped call; None until then.
+    structured_output = Column(Boolean, nullable=True)
+    video_models = Column(JSON, nullable=False, default=dict)
+    created_by = Column(String(64), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class ServerSetting(Base):
+    """A server-wide setting changed in Settings by an admin (spec 033 R5)."""
+
+    __tablename__ = "server_settings"
+
+    name = Column(String(64), primary_key=True)
+    value = Column(JSON, nullable=False)
+    updated_by = Column(String(64), nullable=True)
+    updated_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class VideoNote(Base):
+    """A researcher's note at a moment or over a span of one video (spec 028 R9).
+
+    Keyed to the video (its resolved server path), not a run, so notes survive
+    re-runs. Every signed-in user sees and may edit every note; each records who
+    wrote it and who last changed it. Never pipeline output: exports mark it.
+    """
+
+    __tablename__ = "video_notes"
+
+    id = Column(GUID(), primary_key=True, default=uuid.uuid4)
+    video_path = Column(String(1000), nullable=False, index=True)
+    video_name = Column(String(255), nullable=False)
+    video_sha256 = Column(String(64), nullable=True)
+    start_sec = Column(Float, nullable=False)
+    end_sec = Column(Float, nullable=True)
+    text = Column(Text, nullable=False)
+    author_id = Column(String(64), nullable=False)
+    author_name = Column(String(200), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    updated_at = Column(DateTime(timezone=True), nullable=True)
+    updated_by = Column(String(64), nullable=True)

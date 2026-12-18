@@ -18,7 +18,13 @@ New here? Start with **[Getting started](usage/GETTING_STARTED.md)**.
 
 ## Use
 
-- [Getting started](usage/GETTING_STARTED.md): start the server, open the viewer, run a first job.
+- [Getting started](usage/GETTING_STARTED.md): start the server, open the viewer, make a first run.
+- [Videos and projects](usage/videos_and_projects.md): the Videos page, folders, projects,
+  workflows, runs, and exporting any set of videos.
+- [The Video page](usage/video_page.md): one video's results on tracks, the values beside it, notes.
+- [Ask AI](usage/ask_ai.md): ask a vision model about moments of a video, then the whole video.
+- [Results out](usage/exporting_results.md): one table for R or Python, ELAN files, a methods
+  paragraph.
 - [Command-line examples](usage/demo_commands.md)
 - [Pipelines](usage/pipeline_specs.md): what each pipeline does and the files it writes.
 - [Getting your results](usage/accessing_results.md): downloading and reading the output files.
@@ -38,8 +44,8 @@ New here? Start with **[Getting started](usage/GETTING_STARTED.md)**.
 - [Contributing guide](../CONTRIBUTING.md)
 - [Development notes](development/README.md): conventions, output formats, the
   [pre-commit hooks](development/PRE_COMMIT_GUIDE.md).
-- [Testing overview](testing/testing_overview.md), [testing standards](testing/testing_standards.md)
-  and [coverage](testing/coverage_report.md)
+- [Testing overview](testing/testing_overview.md): what the tests check and when; how to run them
+  is in `tests/README.md`
 - [Roadmap for v1.6.0](development/roadmap_v1.6.0.md) (consolidation), then [v1.7.0](development/roadmap_v1.7.0.md)
   (public release), [v1.8.0](development/roadmap_v1.8.0.md) (plugins) and [v1.8 to v2.0](development/roadmap_v1.8_to_v2.0.md)
 - [Changelog](../CHANGELOG.md)
