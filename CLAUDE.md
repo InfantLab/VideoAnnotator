@@ -50,6 +50,8 @@ videoannotator pipelines list # CLI: list available pipelines
 videoannotator job submit <video> --pipelines <name>
 bash scripts/dev.sh           # API (auto-reload) + viewer dev server (hot reload) at http://127.0.0.1:19011
 bash scripts/build_viewer.sh  # rebuild viewer/ into viewer_static/ (commit the result; CI checks it)
+cd viewer && bun run e2e      # journeys: the viewer in Chromium against tests/e2e/serve.py (fake models)
+pytest -m fuzz tests/fuzz     # API fuzzing; every test layer and its command: tests/README.md
 cd viewer && bun run lint && bun run test:run  # viewer lint + unit tests
 ```
 
@@ -79,10 +81,13 @@ job, batch, dataset or preset (`viewer/src/test/vocabulary.test.tsx`). 033 (mode
 built 2026-10-24 (`specs/033-model-connectors/checks.md`: checked against fakes from the servers'
 docs; T055, the walk-through with real servers and SC-001/SC-003, still to do). Now (from 2026-10-26): UAT and
 refinement of the built viewer, fixes on `1.7-dev`, not new specs (`docs/development/uat_v1.7.0.md`);
-batches 0–5 done 2026-10-27, 6–8 next (`docs/development/handover_v1.7.0_uat.md`).
-Then, in the v1.7.0 roadmap: spec 032 (tests; planned 2026-12-10,
-`specs/032-test-strategy/plan.md`), docs, launch (target was the week of
-2026-11-23). Movement metrics go in a v1.7.x point release after it (2026-12-10). The pilot follows the public release, not before it (2026-11-23).
+all UAT batches done (`docs/development/handover_v1.7.0_uat.md`). Spec 032 (tests) built
+2026-12-11 to 2026-12-18 (`specs/032-test-strategy/checks.md`): journeys, release checks, types
+from the schema and API fuzzing on every push to `1.7-dev` (`journeys.yml`, ~3 min); CI/CD's
+coverage floor is 80% and may only go up; weekly mutation report (`mutation.yml`, first runs after
+the merge into `master`). Left for the release: the walk-throughs by a person (027 T068, 028 T062,
+033 T055, SC-001 with a first-time user), Phase 3 docs and tutorial, launch (target was the week
+of 2026-11-23). Movement metrics go in a v1.7.x point release after it (2026-12-10). The pilot follows the public release, not before it (2026-11-23).
 Spec 010's rest (label distribution, ELAN agreement) is deferred to v1.8.0 (2026-10-28).
 ## Recent Changes
 - 033-model-connectors: `backend: openai_compatible` (`pipelines/vlm_annotation/clients.py`,

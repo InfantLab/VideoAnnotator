@@ -21,8 +21,8 @@ systematic answers without help.
 person still to do (see Phase 1); movement metrics moved to a v1.7.x point release (2026-12-10). Phase 2 (connectors) built
 2026-10-24 (spec 033), checked against fake servers built from the servers' docs; walk-through with
 real servers still to do (`specs/033-model-connectors/checks.md`). UAT and refinement of the
-built viewer started 2026-10-26 ([`uat_v1.7.0.md`](uat_v1.7.0.md)). Phase 7: the audit's chores done bar the coverage gate;
-the rest is spec 032 (specified 2026-10-19, not yet planned).
+built viewer started 2026-10-26 ([`uat_v1.7.0.md`](uat_v1.7.0.md)). Phase 7 done 2026-12-18: the audit's chores, then spec 032
+(journeys, release checks, API fuzzing, the coverage floor at 80%, the weekly mutation report).
 **Prerequisites**: v1.6.0 tagged. Done 2026-10-18.
 
 ---
@@ -222,9 +222,13 @@ seam, API fuzzing, mutation reports, and the coverage gate.
       (Already so after spec 030; the audit names two hand-built YOLO results to revisit.)
 - [x] Slow or real-model tests carry their markers and stay out of the default run; record the
       default run's time before and after. (100 s before, 88 s after.)
-- [ ] Coverage stays at or above the constitution's 80%, measured on what's left, with the gaps
-      that matter (provenance, exporters, the job path) named. (Gaps named in the audit; the gate
-      and the route to 80% are spec 032 User Story 5.)
+- [x] Coverage stays at or above the constitution's 80%, measured on what's left, with the gaps
+      that matter (provenance, exporters, the job path) named. (80.71–80.78%, 2026-12-17; CI fails
+      below 80%; the route onward is in the audit.)
+- [x] Spec 032, built 2026-12-11 to 2026-12-18: seven journeys in a real browser and the release
+      checks on every push to `1.7-dev` (about 3 minutes), viewer types generated from the server's
+      schema, API fuzzing, the weekly mutation report, the testing docs rewritten. Outcomes per
+      story: the audit's "Spec 032" section and `specs/032-test-strategy/checks.md`.
 
 ---
 

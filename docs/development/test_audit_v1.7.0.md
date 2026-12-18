@@ -166,6 +166,24 @@ untested change would reach users:
 
 Each step raises the gate to the new measured floor.
 
+## Spec 032: what each story changed (2026-12-11 to 2026-12-18)
+
+The details and the checks behind each are in `specs/032-test-strategy/checks.md`.
+
+| Story | Outcome |
+|---|---|
+| US1 Journeys | Seven journeys (`viewer/e2e/`) drive the viewer in Chromium against a real server with fake models (`tests/e2e/serve.py`). They cover adding a video, asking the AI, running and stopping, reviewing, exporting, running again, and the hosted case. Any request that leaves the machine fails them. The journeys found UAT #90: the moment at a video's end was skipped. |
+| US2 Release checks | CLI parity (`tests/release/`): every viewer action has a command or a reviewed reason. The journeys, these checks, the types check and fuzzing run on every push to `1.7-dev` and every PR (`journeys.yml`), in 2.3–3.5 min over six runs. |
+| US3 Viewer and server agree | The viewer's API types are generated from the server's schema, and CI fails on any difference. Hand-written types that had drifted were removed. |
+| US4 API fuzzing | Schemathesis over every operation (`tests/fuzz/`). It found 5xx responses on unknown job ids, non-object job config, NUL bytes in paths, bad base URLs and a missing disk path; all are fixed. |
+| US5 Coverage and mutation | The two survivors the audit named are caught (`weights_ref`, Ask AI's answer table). CI fails below 80% (measured 80.71–80.78%). The route onward is above ("Measured again"). The weekly mutation report runs on three groups (`mutation.yml`). Its first provenance run found four gaps and a missing `encoding="utf-8"`. |
+| US6 Docs | `tests/README.md` and `docs/testing/testing_overview.md` were rewritten and followed from a fresh clone. The stale standards and coverage docs are archived, and the two recovery test files are one. |
+
+Turning on CI/CD for `1.7-dev` (it ran only for `master`) found five VLM tests that had been out of
+date since 2026-12-10. It also found three environment problems: a token reaching the journey
+server, an encoding on Windows, and a cold-start timing. The release gate didn't catch these,
+because it runs a narrower set of tests.
+
 ## Appendix: per-file inventory (before this pass)
 
 Time is the sum of each file's test durations in the baseline run. "Flagged" counts the scan's

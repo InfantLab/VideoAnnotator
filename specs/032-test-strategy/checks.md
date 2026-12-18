@@ -267,3 +267,12 @@ written without `encoding="utf-8"`. Fixed.
 
 A group takes 10 minutes or more on the dev container. Most of that is mutmut's first pass over
 every group's tests.
+
+## Polish (2026-12-18)
+
+**T048, the gate's time.** Six successful `journeys.yml` runs (5d8f247 to 4777e6e): 137–212 s from
+start to end. Its jobs run side by side: journeys 85–123 s, release checks 35–48 s, fuzzing
+130–206 s. The budget is 10 minutes (SC-003), so there is no need to shard or trim.
+
+**T047.** Each story's outcome is in `docs/development/test_audit_v1.7.0.md` ("Spec 032"). Phase 7
+of `docs/development/roadmap_v1.7.0.md` is ticked.

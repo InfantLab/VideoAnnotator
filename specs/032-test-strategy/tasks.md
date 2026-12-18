@@ -121,9 +121,9 @@ matching check fails and names it.
 
 ## Phase 9: Polish
 
-- [ ] T047 Record each story's outcome in `docs/development/test_audit_v1.7.0.md` and tick Phase 7 in `docs/development/roadmap_v1.7.0.md` (FR-027)
-- [ ] T048 Measure the journeys + release checks time in CI over five runs; if over 10 minutes, shard or trim (SC-003); record in `checks.md`
-- [ ] T049 Update CLAUDE.md's Current Plan: 032 built, what's left for the release
+- [x] T047 Record each story's outcome in `docs/development/test_audit_v1.7.0.md` and tick Phase 7 in `docs/development/roadmap_v1.7.0.md` (FR-027)
+- [x] T048 Measure the journeys + release checks time in CI over five runs; if over 10 minutes, shard or trim (SC-003); record in `checks.md`
+- [x] T049 Update CLAUDE.md's Current Plan: 032 built, what's left for the release
 
 ---
 
