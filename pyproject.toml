@@ -413,14 +413,33 @@ module = "scripts.*"
 ignore_errors = true
 
 [tool.mutmut]
-# Spec 032 FR-020: the weekly mutation report. One group at a time, e.g.
-# `uv run python tests/mutation/report.py --group provenance` (or `mutmut run`
-# with these defaults: the provenance group).
-paths_to_mutate = ["src/videoannotator/provenance.py"]
-tests_dir = [
+# Spec 032 FR-020: the weekly mutation report, one group at a time:
+# `uv run python tests/mutation/report.py --group provenance|exporters|jobpath`.
+# Every group's files and tests are here; the report picks a group's mutants
+# by name, and mutmut runs only the tests that reach each one.
+source_paths = [
+    # provenance
+    "src/videoannotator/provenance.py",
+    # exporters
+    "src/videoannotator/exporters/",
+    # jobpath
+    "src/videoannotator/api/background_tasks.py",
+    "src/videoannotator/worker/job_processor.py",
+    "src/videoannotator/storage/sqlite_backend.py",
+    "src/videoannotator/batch/batch_orchestrator.py",
+]
+pytest_add_cli_args_test_selection = [
     "tests/unit/test_provenance.py",
-    "tests/unit/batch/test_job_provenance.py",
     "tests/unit/pipelines/test_vlm_provenance.py",
+    "tests/unit/exporters/",
+    "tests/api/test_export_routes.py",
+    "tests/api/test_export_wide.py",
+    "tests/api/test_exports_notes.py",
+    "tests/api/test_videos_export_api.py",
+    "tests/unit/batch/",
+    "tests/unit/worker/",
+    "tests/unit/storage/",
+    "tests/integration/test_background_processing.py",
 ]
 also_copy = ["tests/", "src/videoannotator/"]
 pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]

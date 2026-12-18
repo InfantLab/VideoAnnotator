@@ -19,6 +19,7 @@ For the viewer's layers, also run `cd viewer && bun install` once.
 | Release checks (CLI parity, the e2e server) | `uv run pytest tests/release tests/integration/test_e2e_server.py tests/unit/test_e2e_egress.py` | < 1 min | yes |
 | API fuzzing | `uv run pytest -m fuzz tests/fuzz` | ~3 min | yes |
 | Launcher scripts | `bats tests/launcher/*.bats` (bats isn't in the dev container) | ~1 min | yes, on PRs into `master` |
+| Mutation report | `uv run python tests/mutation/report.py --group provenance` | 10 min or more per group | no; Mondays in CI |
 | Real models | `uv run pytest -m real_models` | minutes, downloads models | no; run before a release |
 
 `pre-commit run --all-files` runs ruff, ruff format, mypy and the file checks. Every commit runs it.
@@ -76,13 +77,16 @@ Set `VA_FUZZ_EXAMPLES` to change how many requests the fuzzer tries per operatio
 ## Mutation testing
 
 mutmut changes the code one small step at a time and runs the tests. A change the tests don't
-notice is a "survivor". To try one group:
+notice is a "survivor". The report runs one group (`provenance`, `exporters` or `jobpath`) and
+lists its survivors:
 
 ```bash
-uv run mutmut run "videoannotator.provenance*"
-uv run mutmut results
-uv run mutmut show <name>
+uv run python tests/mutation/report.py --group provenance   # 10 min or more
+uv run python tests/mutation/report.py --group provenance --no-run   # the last run again
+uv run mutmut show <mutant>                                  # one change in full
 ```
 
-The groups are set in `[tool.mutmut]` in `pyproject.toml`. The results go in `mutants/`, which git
-ignores.
+For each survivor, add a test that would notice the change. If no researcher could tell the
+difference (`"UTF-8"` for `"utf-8"`, JSON indentation), record it in
+`tests/mutation/harmless.toml` with the reason. The files and tests mutmut uses are in
+`[tool.mutmut]` in `pyproject.toml`. Its working copy goes in `mutants/`, which git ignores.

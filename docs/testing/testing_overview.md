@@ -25,6 +25,7 @@ layer guards one of the ways those can break.
 |---|---|---|
 | Release gate (`.github/workflows/journeys.yml`) | every push to `1.7-dev`, every PR into `master` or `1.7-dev` | journeys, CLI parity, the e2e server, viewer types and type check, API fuzzing |
 | CI/CD (`.github/workflows/ci-cd.yml`) | every push to and PR into `master`; Mondays; by hand | lint, format, mypy, the server tests with coverage on Linux, macOS and Windows with Python 3.12 and 3.13, the viewer, the launcher scripts |
+| Mutation report (`.github/workflows/mutation.yml`) | Mondays; by hand | each group's survivors, in the job summary and as an artifact; never fails |
 | pre-commit | every commit | ruff, ruff format, mypy, file checks |
 | By hand, before a release | | real models (`pytest tests/integration/test_output_baseline.py`) |
 

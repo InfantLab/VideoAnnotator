@@ -140,7 +140,9 @@ def stamp_file(path: str | Path, record: dict[str, Any]) -> None:
     if suffix == ".json":
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            companion_path(path).write_text(json.dumps(record, indent=2))
+            companion_path(path).write_text(
+                json.dumps(record, indent=2), encoding="utf-8"
+            )
             return
         data["provenance"] = record
         path.write_text(json.dumps(data, indent=2), encoding="utf-8")

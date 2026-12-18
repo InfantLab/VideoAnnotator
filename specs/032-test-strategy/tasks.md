@@ -104,9 +104,9 @@ matching check fails and names it.
 - [x] T037 [P] [US5] Test that Ask AI's answer table doesn't count skipped samples as answers and labels model errors as errors in `tests/api/test_ask_api.py`; confirm it kills the survivor (FR-022)
 - [x] T038 [US5] Measure coverage with CI's command on 3.13; set `--cov-fail-under` in `.github/workflows/ci-cd.yml` to its floor, with a comment that it may only go up (FR-023)
 - [x] T039 [US5] Record the route to 80% (job path modules, then `cli.py`, then pipelines) with today's figures in `docs/development/test_audit_v1.7.0.md` (FR-024)
-- [ ] T040 [P] [US5] Write `tests/mutation/report.py` and `tests/mutation/harmless.toml` per contracts/mutation.md; `--group provenance|exporters|jobpath`; mutmut config for paths and tests in `pyproject.toml` `[tool.mutmut]`
-- [ ] T041 [US5] Write `.github/workflows/mutation.yml`: Mondays and on demand, one job per group, step summary and artifact, `continue-on-error`
-- [ ] T042 [US5] Independent test: run the provenance group before and after T036, confirm the survivor disappears. Record in `checks.md`
+- [x] T040 [P] [US5] Write `tests/mutation/report.py` and `tests/mutation/harmless.toml` per contracts/mutation.md; `--group provenance|exporters|jobpath`; mutmut config for paths and tests in `pyproject.toml` `[tool.mutmut]`
+- [x] T041 [US5] Write `.github/workflows/mutation.yml`: Mondays and on demand, one job per group, step summary and artifact, `continue-on-error`
+- [x] T042 [US5] Independent test: run the provenance group before and after T036, confirm the survivor disappears. Record in `checks.md`
 
 ---
 

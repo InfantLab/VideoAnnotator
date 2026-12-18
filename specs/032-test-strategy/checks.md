@@ -235,3 +235,35 @@ The viewer unit tests failed 20–67 times when run beside the cold `uv sync`: t
 server inherited a Hugging Face token and called huggingface.co. CLI parity read a file in Windows'
 encoding. The thousand-file scan timed its cold first request. The journey server's clean-up was
 checked on Windows, where nothing can run it.
+
+## Step 7: the weekly mutation report (US5, 2026-12-18)
+
+`tests/mutation/report.py --group provenance|exporters|jobpath` runs mutmut on one group, then
+writes the report: per module, mutants, caught, survived, unreached and the share caught; then each
+survivor not in `tests/mutation/harmless.toml`, with its file, line (from mutmut's spans), the
+line's text and the change. `--no-run` reports on the last run. `[tool.mutmut]` now uses mutmut's
+current keys (`source_paths`, `pytest_add_cli_args_test_selection`) and lists every group's files
+and tests. The report picks a group by mutant name, so one config serves all three. Its own tests
+are in `tests/mutation/test_report.py`: the counts, a harmless survivor hidden, a stale entry
+flagged, an entry with no reason refused.
+
+`.github/workflows/mutation.yml` runs Mondays and by hand, one job per group, and never fails the
+workflow. The report goes in the job summary and in a `mutation-<group>` artifact. GitHub only
+dispatches a workflow that exists on the default branch, so its first run follows the merge into
+`master`.
+
+**T042, the provenance group.** 315 mutants before step 5's tests: 163 caught, 67 survived, all 19
+`weights_ref` mutants among them. After step 5 (`3b3fba3`), the `weights_ref` mutants were all
+caught. With the report: 47 survived. Five provenance tests were added or tightened. They cover a
+non-object JSON getting a companion, reading one back, paths in settings, a bare record's empty
+determinism, and two files of the same size and time. The JSON round trip now checks that the
+record is inside the file. Those tests caught 6 more. Then 24 changes no researcher could notice
+were recorded as harmless: codec-name case, JSON indentation and separators, `\u003E` for
+`\u003e`, and the hash's read-chunk size. **320 mutants: 198 caught, 37 survived, 24 of them
+harmless, 83 unreached** (`hub_ref` and `clip_ref`, which these tests don't run). The 13 left in
+the report all drop `encoding="utf-8"`. That matters only where the default encoding isn't UTF-8
+(Windows), so they stay listed. The tests found one real bug: a non-object JSON's companion was
+written without `encoding="utf-8"`. Fixed.
+
+A group takes 10 minutes or more on the dev container. Most of that is mutmut's first pass over
+every group's tests.
