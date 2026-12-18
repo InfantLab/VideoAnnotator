@@ -85,9 +85,10 @@ all UAT batches done (`docs/development/handover_v1.7.0_uat.md`). Spec 032 (test
 2026-12-11 to 2026-12-18 (`specs/032-test-strategy/checks.md`): journeys, release checks, types
 from the schema and API fuzzing on every push to `1.7-dev` (`journeys.yml`, ~3 min); CI/CD's
 coverage floor is 80% and may only go up; weekly mutation report (`mutation.yml`, first runs after
-the merge into `master`). Left for the release: the walk-throughs by a person (027 T068, 028 T062,
-033 T055, SC-001 with a first-time user), Phase 3 docs and tutorial, launch (target was the week
-of 2026-11-23). Movement metrics go in a v1.7.x point release after it (2026-12-10). The pilot follows the public release, not before it (2026-11-23).
+the merge into `master`). Walk-throughs: 027 T068 and 028 T062 done (rounds 1–2,
+2026-12-10; 027's SC-005 and 029's SC-001 go to the pilot); 033 T055 done with real Ollama, not
+yet with llama.cpp, a hosted key or vLLM (checked against recorded replies). Left for the release:
+Phase 3 docs and tutorial, launch (target was the week of 2026-11-23). Movement metrics go in a v1.7.x point release after it (2026-12-10). The pilot follows the public release, not before it (2026-11-23).
 Spec 010's rest (label distribution, ELAN agreement) is deferred to v1.8.0 (2026-10-28).
 ## Recent Changes
 - 033-model-connectors: `backend: openai_compatible` (`pipelines/vlm_annotation/clients.py`,

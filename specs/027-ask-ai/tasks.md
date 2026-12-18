@@ -182,7 +182,7 @@ git identity (`git -c user.name=… -c user.email=…`).
 - [X] T065 [P] `CHANGELOG.md` (Unreleased): Ask AI replaces Workbench and Prompts; new sampling keys; runs show answers as they come and can be stopped keeping answers; preview no longer blocks the server; `/videos` streaming
 - [X] T066 Bundle and build: `bash scripts/build_viewer.sh`; confirm the initial bundle stays within 300 KB gzipped (Ask AI in its own chunk); commit `src/videoannotator/viewer_static/`
 - [X] T067 Full gates: `pytest tests/`, `ruff check .`, `mypy src/videoannotator`, `pre-commit run --all-files` (known: `bats` missing locally), viewer lint/tsc/tests
-- [ ] T068 Walk through `quickstart.md` §1–§6 on the demo clip with a real Ollama model (GPU machine); record results, timings (SC-001 first answer, SC-004 lag), whether the badge was read correctly by anyone watching (SC-005; the full check is the researcher try-out and the pilot) and anything that didn't match in a new `specs/027-ask-ai/checks.md`
+- [x] T068 Walk through `quickstart.md` §1–§6 on the demo clip with a real Ollama model (GPU machine); record results, timings (SC-001 first answer, SC-004 lag), whether the badge was read correctly by anyone watching (SC-005; the full check is the researcher try-out and the pilot) and anything that didn't match in a new `specs/027-ask-ai/checks.md`
 - [X] T069 Update `docs/development/roadmap_v1.7.0.md` Phase 1 (027 done; link checks.md) and `CLAUDE.md` Current Plan; mark spec 027 Status "Built"
 
 ---

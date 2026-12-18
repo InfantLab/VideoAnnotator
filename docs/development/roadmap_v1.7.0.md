@@ -46,31 +46,31 @@ v1.6.0's principles, plus:
 Design: [`specs/023-viewer-overhaul`](../../specs/023-viewer-overhaul/spec.md) (inventory, comparable
 tools, decisions, journeys). Built by, in order:
 
-- [ ] [`specs/027-ask-ai`](../../specs/027-ask-ai/spec.md): the VLM window. First answer in under a
+- [x] [`specs/027-ask-ai`](../../specs/027-ask-ai/spec.md): the VLM window. First answer in under a
       minute, prompt history never lost, sampling shown on the timeline, a live local/remote
       badge; the pipeline gains frame spacing, ranges and answers as they come. Built 2026-10-19
-      ([checks](../../specs/027-ask-ai/checks.md)); the walk-through with a vision model is still
-      to do.
-- [ ] [`specs/028-video-page`](../../specs/028-video-page/spec.md): lanes as controls, one row per
+      ([checks](../../specs/027-ask-ai/checks.md)); walk-through with a vision model done
+      2026-12-10 (rounds 1–2); SC-001 and SC-005 with first-time users go to the pilot.
+- [x] [`specs/028-video-page`](../../specs/028-video-page/spec.md): lanes as controls, one row per
       person or speaker, zoom, the data table beside the video, the run per lane, notes;
       streamed, with no folder question. Built 2026-10-20
-      ([checks](../../specs/028-video-page/checks.md)); the browser walk-through (quickstart,
-      SC-001/003/004 measured) is still to do. The old player is gone (029 finished its T056).
-- [ ] [`specs/029-videos-and-projects`](../../specs/029-videos-and-projects/spec.md): one Videos page
+      ([checks](../../specs/028-video-page/checks.md)); the browser walk-through done
+      2026-12-10 (rounds 1–2). The old player is gone (029 finished its T056).
+- [x] [`specs/029-videos-and-projects`](../../specs/029-videos-and-projects/spec.md): one Videos page
       with folders and projects (from saved datasets), settings projects remember, workflows
       (from presets), the new nav, help in context. Takes over v1.6.0's Phase 6 (corpus
       overview). [`specs/010-corpus-analysis-foundations`](../../specs/010-corpus-analysis-foundations/spec.md)'s
       rest (label distribution, ELAN agreement) is deferred to v1.8.0 (2026-10-28). Built 2026-10-21
       ([checks](../../specs/029-videos-and-projects/checks.md): walk-through done in a browser;
-      SC-001 with a first-time user and the pilot journeys still to do).
+      SC-001 with a first-time user and the pilot journeys after the release).
 - [ ] Movement metrics, **in a v1.7.x point release, not v1.7.0** (decided 2026-12-10; spec to
       write; pulled forward from v1.8.0 Phase 3): simple
       per-person measures computed on the server, such as average frame-to-frame deltas of pose
       keypoints, added to the output additively and shown as numeric lanes on the Video page.
       Replaces the person-box-area lane as the movement view.
 - [ ] **UAT and refinement** (from 2026-10-26): Caspar uses the built viewer end to end; what
-      he finds is fixed as refinement on `1.7-dev`, not as new specs. Includes the walk-throughs
-      still open (027 T068, 028 T062, 033 T055). Log: [`uat_v1.7.0.md`](uat_v1.7.0.md).
+      he finds is fixed as refinement on `1.7-dev`, not as new specs. The walk-throughs are done
+      (027 T068, 028 T062, and 033 T055 with Ollama, 2026-12-10). Log: [`uat_v1.7.0.md`](uat_v1.7.0.md).
       The walk-throughs and 029 SC-001 as one checklist (2026-12-10):
       [`walkthrough_v1.7.0.md`](walkthrough_v1.7.0.md) (round 2; round 1, with its answers, in [`archive/`](archive/walkthrough_v1.7.0_round1.md)). The first-time-user check (029 SC-001) and llama.cpp, a hosted key and vLLM (033) come after the release (decided 2026-12-10).
 - Researchers try the design through pilot feedback after release, not before (spec 023,
