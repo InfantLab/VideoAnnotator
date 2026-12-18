@@ -113,9 +113,9 @@ matching check fails and names it.
 ## Phase 8: User Story 6 - The testing docs describe the suite as it is (P3)
 
 - [x] T043 [P] [US6] Merge `tests/integration/test_recovery_real.py` into `tests/unit/batch/test_recovery.py`, keeping the stronger assertions of each; delete the former (FR-026)
-- [ ] T044 [P] [US6] Rewrite `tests/README.md` from quickstart.md: the layers, how to run each, their times, which gate a merge
-- [ ] T045 [P] [US6] Rewrite `docs/testing/testing_overview.md` likewise; remove `TEST_INTEGRATION` and other variables nothing reads
-- [ ] T046 [US6] Follow both docs from a fresh clone in the dev container; fix every command that doesn't work as written
+- [x] T044 [P] [US6] Rewrite `tests/README.md` from quickstart.md: the layers, how to run each, their times, which gate a merge
+- [x] T045 [P] [US6] Rewrite `docs/testing/testing_overview.md` likewise; remove `TEST_INTEGRATION` and other variables nothing reads
+- [x] T046 [US6] Follow both docs from a fresh clone in the dev container; fix every command that doesn't work as written
 
 ---
 

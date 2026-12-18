@@ -142,7 +142,7 @@ class TestPipelineComponent:
 3. **Mock at Module Level**: Mock imports at the module level when possible
 
 ```python
-@patch('src.pipelines.scene_detection.cv2')
+@patch("src.pipelines.scene_detection.cv2")
 def test_video_processing(mock_cv2, sample_video):
     """Test video processing with mocked OpenCV."""
     # Test implementation
@@ -207,6 +207,7 @@ pytest --cov=src --cov-fail-under=80 tests/
 @pytest.mark.performance
 def test_pipeline_performance(benchmark, sample_video):
     """Benchmark pipeline performance."""
+
     def run_pipeline():
         return pipeline.process_video(sample_video)
 
@@ -289,6 +290,7 @@ def test_invalid_video_path(self):
     """Test handling of invalid video paths."""
     with pytest.raises(FileNotFoundError):
         pipeline.process_video("nonexistent_video.mp4")
+
 
 def test_invalid_configuration(self):
     """Test configuration validation."""

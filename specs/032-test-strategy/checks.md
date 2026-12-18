@@ -198,3 +198,40 @@ that won't decode instead.
 
 **(4) The route onward (T039)** is in `docs/development/test_audit_v1.7.0.md` ("Measured again"):
 the job path, then `cli.py`, then the pipelines through fake models.
+
+## Step 6: the testing docs, and one recovery file (US6, 2026-12-17/18)
+
+**T043.** `tests/integration/test_recovery_real.py` merged into `tests/unit/batch/test_recovery.py`:
+37 tests. Each value is checked exactly: the delay for each strategy, the cap, the permanent
+messages, which failures stop a job, what a retry clears. The checkpoint and the recovery report
+had no tests before; now they do.
+
+**T044/T045.** `tests/README.md` (how to run each layer, where a test goes, the rules) and
+`docs/testing/testing_overview.md` (what each layer guards, which workflow runs it, coverage) were
+rewritten. `TEST_INTEGRATION` and `TEST_DEEPFACE` are gone: nothing reads them. The testing
+standards and coverage documents described a flat `tests/` folder and per-module coverage
+thresholds that nothing enforces; they moved to `docs/archive/testing/`. The links in `mkdocs.yml`,
+`docs/README.md` and `CONTRIBUTING.md` (whose test section still named Python 3.8–3.11) were
+updated. `make test` now runs CI's command.
+
+**T046.** Both docs were followed from a fresh clone (`git clone`, `uv sync --dev --all-extras`,
+`bun install`) in the dev container:
+
+| Command | Result | Time |
+|---|---|---|
+| `uv sync --dev --all-extras` | ok | ~20 min, cold, with the dependency downloads |
+| Release checks | 65 passed | 1 min |
+| Viewer types match the server | no difference | 21 s |
+| Viewer lint, typecheck | ok | 1 min, 34 s |
+| Viewer unit tests | 1157 passed | 1 min 20 s |
+| Journeys (`bunx playwright install chromium && bun run e2e`) | 7 passed | 1.4 min |
+| API fuzzing, `VA_FUZZ_EXAMPLES=20` | 120 passed | 1 min |
+| `mutmut run "videoannotator.provenance*"`, `results`, `show` | ok | 36 s |
+| Server suite (CI's command) | not repeated: CI/CD ran it on all six OS/Python pairs the same day, 80.71–80.76% | ~5 min |
+
+The viewer unit tests failed 20–67 times when run beside the cold `uv sync`: they timed out at
+5 s, and one timing check failed. They passed once the machine was quiet. Running CI/CD on
+1.7-dev for the coverage floor found four more failures, fixed in e0a86c5 and 4a6006c. The journey
+server inherited a Hugging Face token and called huggingface.co. CLI parity read a file in Windows'
+encoding. The thousand-file scan timed its cold first request. The journey server's clean-up was
+checked on Windows, where nothing can run it.

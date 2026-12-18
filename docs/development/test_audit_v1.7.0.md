@@ -82,10 +82,12 @@ a copy, so the two should be merged rather than one deleted.
 
 ## Waiting
 
-- Merge `test_recovery_real.py` into `tests/unit/batch/test_recovery.py`.
-- `tests/README.md` describes a suite of "6 focused files" with a 94% pass rate, and
-  `docs/testing/testing_overview.md` still says to set `TEST_INTEGRATION`. Rewrite both from this
-  audit.
+- ~~Merge `test_recovery_real.py` into `tests/unit/batch/test_recovery.py`.~~ Done 2026-12-17
+  (spec 032 T043).
+- ~~`tests/README.md` describes a suite of "6 focused files" with a 94% pass rate, and
+  `docs/testing/testing_overview.md` still says to set `TEST_INTEGRATION`.~~ Both rewritten
+  2026-12-18 (spec 032 T044–T046). The stale standards and coverage documents moved to
+  `docs/archive/testing/`.
 
 ## Step 3: mocks at our boundary
 

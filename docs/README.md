@@ -44,8 +44,8 @@ New here? Start with **[Getting started](usage/GETTING_STARTED.md)**.
 - [Contributing guide](../CONTRIBUTING.md)
 - [Development notes](development/README.md): conventions, output formats, the
   [pre-commit hooks](development/PRE_COMMIT_GUIDE.md).
-- [Testing overview](testing/testing_overview.md), [testing standards](testing/testing_standards.md)
-  and [coverage](testing/coverage_report.md)
+- [Testing overview](testing/testing_overview.md): what the tests check and when; how to run them
+  is in `tests/README.md`
 - [Roadmap for v1.6.0](development/roadmap_v1.6.0.md) (consolidation), then [v1.7.0](development/roadmap_v1.7.0.md)
   (public release), [v1.8.0](development/roadmap_v1.8.0.md) (plugins) and [v1.8 to v2.0](development/roadmap_v1.8_to_v2.0.md)
 - [Changelog](../CHANGELOG.md)

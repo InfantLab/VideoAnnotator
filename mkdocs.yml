@@ -79,8 +79,6 @@ nav:
       - Development notes: development/README.md
       - Pre-commit hooks: development/PRE_COMMIT_GUIDE.md
       - Testing overview: testing/testing_overview.md
-      - Testing standards: testing/testing_standards.md
-      - Coverage: testing/coverage_report.md
       - Output naming: development/output_naming_conventions.md
       - Emotion output format: development/emotion_output_format.md
       - CORS and auth for frontends: development/CORS_AND_AUTH_PROTOCOL.md
