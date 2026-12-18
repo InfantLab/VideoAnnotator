@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Release candidate **1.7.0-rc1** (2026-12-18) is everything below: the new viewer (organised
-around videos, with Ask AI and the Video page), model servers, and the tests that gate a release.
+## [1.7.0] - 2026-12-18
+
+The public release: the new viewer, organised around videos, with Ask AI and the Video page;
+model servers; and the tests that gate a release.
 
 ### Added
 

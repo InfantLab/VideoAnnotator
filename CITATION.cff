@@ -28,8 +28,8 @@ authors:
     orcid: "https://orcid.org/0000-0001-5846-3444"
 license: "MIT"
 repository-code: "https://github.com/InfantLab/VideoAnnotator"
-version: "1.6.0"
-date-released: "2026-10-18"
+version: "1.7.0"
+date-released: "2026-12-18"
 doi: "10.5281/zenodo.16961751"
 identifiers:
   - type: doi
