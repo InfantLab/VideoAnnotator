@@ -1,5 +1,6 @@
 """Ask AI's API (spec 027) with a fake model server."""
 
+import json
 import threading
 import time
 from typing import Any, ClassVar
@@ -210,6 +211,29 @@ class TestTries:
         assert r.json()["error"]["details"]["field"] == "interval"
         r = _try(video, sampling={"frames": 12})
         assert r.json()["error"]["details"]["field"] == "frames"
+
+    @pytest.mark.parametrize("value", ["1e999", "Infinity", "NaN"])
+    @pytest.mark.parametrize("field", ["interval", "start", "end", "spacing"])
+    def test_sampling_numbers_must_be_finite(self, video, field, value):
+        # Python's JSON reader takes these, and the grid would never end.
+        body = json.dumps(
+            {
+                "video_path": video,
+                "prompt": "Is the adult touching the infant?",
+                "model": MODEL,
+                "base_url": LOCAL,
+                "at": 1.0,
+                "sampling": {field: "VALUE"},
+            }
+        ).replace('"VALUE"', value)
+        r = client.post(
+            "/api/v1/ask/tries",
+            content=body,
+            headers={"content-type": "application/json"},
+        )
+        assert r.status_code == 422, r.text
+        assert r.json()["error"]["code"] == "INVALID_SAMPLING"
+        assert r.json()["error"]["details"]["field"] == field
 
     def test_at_or_count_not_both(self, video):
         r = client.post(

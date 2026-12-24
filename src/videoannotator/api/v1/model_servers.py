@@ -257,7 +257,11 @@ class ModelServerCheckRequest(BaseModel):
     kind: Kind
     base_url: str
     api_key: str | None = None
-    id: str | None = Field(None, description="Use this listed server's key")
+    id: str | None = Field(
+        None,
+        description="The listed server being checked. A saved key only ever goes to "
+        "its own address, so this doesn't change which key is used",
+    )
     model: str | None = Field(
         None, description="Also ask whether this model takes video (a synthetic clip)"
     )
@@ -304,13 +308,9 @@ async def check(
         base_url = model_servers.check_base_url(body.base_url)
     except ModelServerError as e:
         raise _api_error(e) from e
-    api_key = body.api_key
-    if not api_key and body.id:
-        listed = model_servers.get(db, body.id)
-        if listed is not None:
-            api_key = model_servers.key_for(db, listed["base_url"])
-    if not api_key:
-        api_key = model_servers.key_for(db, base_url)
+    # By address, never by `body.id`: the caller chooses base_url, so an id's key
+    # could be sent to any server they name.
+    api_key = body.api_key or model_servers.key_for(db, base_url)
     state = endpoint_policy.endpoint_state(db, base_url)
     model = body.model if state["sendable"] else None
     result = await run_in_threadpool(check_server, body.kind, base_url, api_key, model)

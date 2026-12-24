@@ -1,6 +1,8 @@
 """The VLM sampling functions against the cases the viewer's twin also reads."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -59,6 +61,44 @@ def test_burst_offsets_for(frames, offsets):
 def test_interval_must_be_positive():
     with pytest.raises(ValueError):
         sampling.sample_points(10.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        "10.0, inf",
+        "10.0, nan",
+        "10.0, 5.0, nan",
+        "10.0, 5.0, -inf",
+        "10.0, 5.0, 0.0, nan",
+        "inf, 5.0",
+        "nan, 5.0",
+    ],
+)
+def test_a_grid_that_would_never_end_is_refused(args):
+    # In a process of its own: the failure is a loop that eats memory.
+    code = (
+        "from math import inf, nan\n"
+        "from videoannotator.pipelines.vlm_annotation.sampling import sample_points\n"
+        "try:\n"
+        f"    sample_points({args})\n"
+        "except ValueError:\n"
+        "    print('refused')\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=20
+    )
+    assert done.stdout.strip() == "refused", done.stderr
+
+
+def test_an_endless_end_means_the_videos_end():
+    assert sampling.sample_points(10.0, 5.0, 0.0, float("inf")) == [0.0, 5.0, 10.0]
+
+
+@pytest.mark.parametrize("spacing", [float("inf"), float("nan")])
+def test_burst_spacing_must_be_finite(spacing):
+    with pytest.raises(ValueError):
+        sampling.burst_times(5.0, [-1, 0, 1], spacing, 10.0)
 
 
 CLIP_CASES = [c for c in CASES if "clip" in c]

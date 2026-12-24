@@ -24,7 +24,10 @@ export function samplePoints(
     const kept = new Set(moments.filter((t) => t >= 0 && t <= duration + EPS).map(round3));
     return [...kept].sort((a, b) => a - b);
   }
-  if (!(interval > 0)) throw new Error('interval must be greater than 0');
+  // With an infinity or a NaN, `t > stop` below is never true.
+  if (!(Number.isFinite(interval) && interval > 0)) throw new Error('interval must be a number greater than 0');
+  if (!Number.isFinite(start) || !Number.isFinite(duration)) throw new Error('start and duration must be numbers');
+  if (Number.isNaN(end)) throw new Error('end must be a number');
   const stop = end === null ? duration : Math.min(end, duration);
   const points: number[] = [];
   for (let k = 0; ; k++) {
@@ -48,6 +51,7 @@ export function burstTimes(
   spacing: number,
   duration: number,
 ): Array<[number, number]> {
+  if (!Number.isFinite(spacing)) throw new Error('spacing must be a number');
   const out: Array<[number, number]> = [];
   for (const off of offsets) {
     const t = anchor + off * spacing;

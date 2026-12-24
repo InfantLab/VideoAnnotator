@@ -36,8 +36,13 @@ def sample_points(
     if moments is not None:
         kept = {_round3(t) for t in moments if 0 <= t <= duration + _EPS}
         return sorted(kept)
-    if interval <= 0:
-        raise ValueError("interval must be greater than 0")
+    # With an infinity or a NaN, `t > stop` below is never true.
+    if not (math.isfinite(interval) and interval > 0):
+        raise ValueError("interval must be a number greater than 0")
+    if not (math.isfinite(start) and math.isfinite(duration)):
+        raise ValueError("start and duration must be numbers")
+    if end is not None and math.isnan(end):
+        raise ValueError("end must be a number")
     stop = duration if end is None else min(end, duration)
     points: list[float] = []
     k = 0
@@ -61,6 +66,8 @@ def burst_times(
     anchor: float, offsets: list[int], spacing: float, duration: float
 ) -> list[tuple[int, float]]:
     """(offset, time) of each burst frame inside the video."""
+    if not math.isfinite(spacing):
+        raise ValueError("spacing must be a number")
     out: list[tuple[int, float]] = []
     for off in offsets:
         t = anchor + off * spacing

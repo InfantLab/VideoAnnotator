@@ -391,8 +391,8 @@ Models are downloaded automatically on first use. Ensure you have:
 ## Getting Help
 
 - 📖 **Documentation**: Check the `docs/` folder
-- 🐛 **Issues**: Report bugs on GitHub Issues
-- 💬 **Discussions**: Join GitHub Discussions for questions
+- 🐛 **Issues**: Report bugs and ask questions on
+  [GitHub Issues](https://github.com/InfantLab/VideoAnnotator/issues)
 - 📧 **Contact**: Email the development team
 
 ## Performance Tips

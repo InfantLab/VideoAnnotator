@@ -3,7 +3,7 @@
 [![CI](https://github.com/InfantLab/VideoAnnotator/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/InfantLab/VideoAnnotator/actions/workflows/ci-cd.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)](https://www.python.org/downloads/)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.16961751.svg)](https://doi.org/10.5281/zenodo.16961751)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.16961750.svg)](https://doi.org/10.5281/zenodo.16961750)
 
 **Automatic annotation of videos of people, for behavioural research.** VideoAnnotator finds the
 people, faces, speech and scenes in your videos, writes the results in standard formats, and shows
@@ -105,7 +105,7 @@ the details from [CITATION.cff](CITATION.cff)):
 
 ```
 Addyman, C. (2025). VideoAnnotator: Automated video analysis toolkit for human interaction research.
-Zenodo. https://doi.org/10.5281/zenodo.16961751
+Zenodo. https://doi.org/10.5281/zenodo.16961750
 ```
 
 Please also cite the models behind the pipelines you used; each output file names them.
@@ -115,8 +115,7 @@ Zenodo. https://doi.org/10.5281/zenodo.23913806 (CC BY 4.0). Please cite it if y
 
 ## Contributing and contact
 
-- Report a problem or ask for a feature: [GitHub Issues](https://github.com/InfantLab/VideoAnnotator/issues)
-- Questions and ideas: [GitHub Discussions](https://github.com/InfantLab/VideoAnnotator/discussions)
+- Report a problem, ask a question or suggest an idea: [GitHub Issues](https://github.com/InfantLab/VideoAnnotator/issues)
 - Contributing code: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Research collaborations: Caspar Addyman, infantologist@gmail.com
 

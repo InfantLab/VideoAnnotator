@@ -54,6 +54,21 @@ describe('sampling twin of the pipeline', () => {
     expect(clipTimes(t, c.clip!.length, c.clip!.fps, c.duration)).toEqual(c.expect.clip_times_at_first_point);
   });
 
+  it.each([
+    ['interval', () => samplePoints(10, Infinity)],
+    ['interval NaN', () => samplePoints(10, NaN)],
+    ['start', () => samplePoints(10, 5, NaN)],
+    ['end', () => samplePoints(10, 5, 0, NaN)],
+    ['duration', () => samplePoints(Infinity, 5)],
+    ['spacing', () => burstTimes(5, [-1, 0, 1], Infinity, 10)],
+  ] as const)('refuses a grid that would never end: %s', (_, make) => {
+    expect(make).toThrow();
+  });
+
+  it('takes an endless end as the end of the video', () => {
+    expect(samplePoints(10, 5, 0, Infinity)).toEqual([0, 5, 10]);
+  });
+
   it('centres burst offsets with one more before the anchor', () => {
     expect(burstOffsetsFor(4)).toEqual([-2, -1, 0, 1]);
     expect(burstOffsetsFor(1)).toEqual([0]);

@@ -149,6 +149,20 @@ class TestCheck:
         models_requests = [r for r in fake.requests if r.path == "/v1/models"]
         assert models_requests[-1].authorized
 
+    @pytest.mark.parametrize("from_env", [False, True])
+    def test_a_listed_servers_key_goes_only_to_its_own_address(
+        self, fake, monkeypatch, from_env
+    ):
+        if from_env:
+            monkeypatch.setenv("LAB_ENV_KEY", KEY)
+            server = _add(api_key_env="LAB_ENV_KEY").json()
+        else:
+            server = _add(api_key=KEY).json()
+        for elsewhere in ("http://127.0.0.1:9999/v1", "https://example.com/v1"):
+            self._check(id=server["id"], base_url=elsewhere)
+        assert fake.requests
+        assert not any(r.authorized for r in fake.requests)
+
     def test_video_probe_is_recorded(self, monkeypatch):
         server = FakeOpenAIServer("vllm")
         monkeypatch.setattr(openai_client, "DEFAULT_TRANSPORT", server.transport)

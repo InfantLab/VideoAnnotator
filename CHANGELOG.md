@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.1] - not yet released
+
+Four fixes to v1.7.0, one of them to do with security. Labs that share one server between several
+people and have saved a key for a model server should update.
+
+### Security
+
+- **A model server's saved key goes only to that server's own address.** Checking a model server
+  (`POST /api/v1/model-servers/check`) with a listed server's `id` and a different `base_url` sent
+  the listed server's key to that other address, so anyone who could sign in could have it sent
+  to a server of their choosing. The key is now looked up by the address being checked. `id` is
+  still accepted and no longer affects which key is used.
+
+### Fixed
+
+- **An endless loop when a sampling number isn't finite.** An infinite "sample every", or a "from"
+  that isn't a number, kept Ask AI or a `vlm_annotation` run adding sample points until memory ran
+  out. Such numbers are now refused, and the field is named. An infinite "seconds apart" is
+  refused too.
+- **The same loop in the viewer's own copy of the sampling code**, which draws the sample ticks.
+- **On Windows without Docker, a shared folder's count left out the videos in its subfolders**, and
+  its list left out any whose file has since gone. The check looked for `/` between folder names.
+  The root of a drive or file system had the same problem on every platform.
+- **The citation DOI is the one for all versions** (10.5281/zenodo.16961750), which leads to the
+  newest release. The README, `CITATION.cff` and the viewer's footer gave the DOI of one release
+  from 2025.
+- Questions go to GitHub Issues: the README linked to GitHub Discussions, which isn't switched on.
+
 ## [1.7.0] - 2026-12-18
 
 The public release: the new viewer, organised around videos, with Ask AI and the Video page;

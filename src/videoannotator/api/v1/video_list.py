@@ -14,6 +14,7 @@ A video is a group of paths (R1, `video_index`); a project is a saved dataset
 from __future__ import annotations
 
 import logging
+import os
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -213,7 +214,9 @@ def run_summary(run: Run, catalog: Catalog) -> RunSummary:
 def _in_folder(video: Video, folder: str, recursive: bool) -> bool:
     for path in video.paths:
         parent = str(Path(path).parent)
-        if parent == folder or (recursive and parent.startswith(folder + "/")):
+        if parent == folder or (
+            recursive and parent.startswith(os.path.join(folder, ""))
+        ):
             return True
     return False
 

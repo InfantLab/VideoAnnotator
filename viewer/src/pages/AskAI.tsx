@@ -376,6 +376,7 @@ const AskAI = () => {
   }, [videoPath]);
 
   const points = useMemo(() => {
+    if (![duration, sampling.interval, sampling.start ?? 0].every(Number.isFinite)) return [];
     if (!(duration > 0) || !((sampling.interval ?? 0) > 0)) return [];
     return samplePoints(duration, sampling.interval ?? 5, sampling.start ?? 0, sampling.end ?? null, sampling.moments ?? null);
   }, [duration, sampling]);
