@@ -198,8 +198,11 @@ def check_sampling(s: Sampling, duration: float) -> None:
         value = getattr(s, field)
         if value is not None and not math.isfinite(value):
             raise _invalid(field, "Give a number of seconds.")
-    if not s.interval > 0:
-        raise _invalid("interval", "Sample every must be more than 0 seconds.")
+    if not s.interval >= vlm_sampling.MIN_STEP:
+        raise _invalid(
+            "interval",
+            f"Sample every must be at least {vlm_sampling.MIN_STEP} seconds.",
+        )
     if s.start < 0 or s.start >= max(duration, _SLACK):
         raise _invalid(
             "start", f"From must be within the video (0 to {duration:.1f} s)."

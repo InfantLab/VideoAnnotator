@@ -22,10 +22,12 @@ people and have saved a key for a model server should update.
 
 ### Fixed
 
-- **An endless loop when a sampling number isn't finite.** An infinite "sample every", or a "from"
-  that isn't a number, kept Ask AI or a `vlm_annotation` run adding sample points until memory ran
-  out. Such numbers are now refused, and the field is named. An infinite "seconds apart" is
-  refused too.
+- **An endless loop on some sampling numbers.** An infinite or vanishingly small "sample every", or a
+  "from" that isn't a number, kept Ask AI or a `vlm_annotation` run adding sample points until
+  memory ran out. An infinite `clip_fps` did the same to a run that sends clips. Such numbers are
+  now refused, and Ask AI names the field. The shortest "sample every" is 0.001 seconds, which is
+  what times are rounded to; a run's "from" can't be below 0, and its `clip_fps` can't be above
+  1,000. An infinite "seconds apart" is refused too.
 - **The same loop in the viewer's own copy of the sampling code**, which draws the sample ticks.
 - **On Windows without Docker, a shared folder's count left out the videos in its subfolders**, and
   its list left out any whose file has since gone. The check looked for `/` between folder names.

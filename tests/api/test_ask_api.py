@@ -235,6 +235,11 @@ class TestTries:
         assert r.json()["error"]["code"] == "INVALID_SAMPLING"
         assert r.json()["error"]["details"]["field"] == field
 
+    def test_a_tiny_interval_is_refused(self, video):
+        r = _try(video, sampling={"interval": 1e-300})
+        assert r.status_code == 422, r.text
+        assert r.json()["error"]["details"]["field"] == "interval"
+
     def test_at_or_count_not_both(self, video):
         r = client.post(
             "/api/v1/ask/tries",

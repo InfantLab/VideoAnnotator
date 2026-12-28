@@ -7,6 +7,12 @@
 
 const EPS = 1e-9;
 
+/**
+ * The shortest step between two times. Times are rounded to this, so a finer
+ * step only repeats them, and a tiny one would never reach the end.
+ */
+export const MIN_STEP = 0.001;
+
 const round3 = (t: number): number => Math.round(t * 1000) / 1000;
 
 /** Round half up, as sampling.py does (Python's round() is half-to-even). */
@@ -24,9 +30,10 @@ export function samplePoints(
     const kept = new Set(moments.filter((t) => t >= 0 && t <= duration + EPS).map(round3));
     return [...kept].sort((a, b) => a - b);
   }
-  // With an infinity or a NaN, `t > stop` below is never true.
-  if (!(Number.isFinite(interval) && interval > 0)) throw new Error('interval must be a number greater than 0');
-  if (!Number.isFinite(start) || !Number.isFinite(duration)) throw new Error('start and duration must be numbers');
+  // Each check keeps the loop below finite: with an infinity or a NaN, `t > stop` is never true.
+  if (!(Number.isFinite(interval) && interval >= MIN_STEP)) throw new Error(`interval must be a number, at least ${MIN_STEP}`);
+  if (!(Number.isFinite(start) && start >= 0)) throw new Error('start must be a number, 0 or more');
+  if (!Number.isFinite(duration)) throw new Error('duration must be a number');
   if (Number.isNaN(end)) throw new Error('end must be a number');
   const stop = end === null ? duration : Math.min(end, duration);
   const points: number[] = [];
@@ -69,7 +76,9 @@ export function clipSpan(anchor: number, length: number, duration: number): [num
 
 /** A clip's frame times: from its start, `fps` a second, up to but not including its end. */
 export function clipTimes(anchor: number, length: number, fps: number, duration: number): number[] {
-  if (!(fps > 0)) throw new Error('fps must be greater than 0');
+  // With an infinite or huge fps, `k / fps` below never moves on.
+  if (!(fps > 0 && fps <= 1 / MIN_STEP)) throw new Error(`fps must be greater than 0, at most ${1 / MIN_STEP}`);
+  if (![anchor, length, duration].every(Number.isFinite)) throw new Error("a clip's moment, length and duration must be numbers");
   const [start, end] = clipSpan(anchor, length, duration);
   const times: number[] = [];
   for (let k = 0; start + k / fps <= end - EPS; k++) times.push(round3(start + k / fps));

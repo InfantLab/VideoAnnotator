@@ -64,24 +64,31 @@ def test_interval_must_be_positive():
 
 
 @pytest.mark.parametrize(
-    "args",
+    "call",
     [
-        "10.0, inf",
-        "10.0, nan",
-        "10.0, 5.0, nan",
-        "10.0, 5.0, -inf",
-        "10.0, 5.0, 0.0, nan",
-        "inf, 5.0",
-        "nan, 5.0",
+        "sample_points(10.0, inf)",
+        "sample_points(10.0, nan)",
+        "sample_points(10.0, 1e-300)",
+        "sample_points(10.0, 5.0, nan)",
+        "sample_points(10.0, 5.0, -inf)",
+        "sample_points(10.0, 5.0, -1e300)",
+        "sample_points(10.0, 5.0, 0.0, nan)",
+        "sample_points(inf, 5.0)",
+        "sample_points(nan, 5.0)",
+        "clip_times(5.0, 2.0, inf, 10.0)",
+        "clip_times(5.0, 2.0, nan, 10.0)",
+        "clip_times(5.0, 2.0, 1e300, 10.0)",
+        "clip_times(5.0, inf, 4.0, inf)",
+        "clip_times(nan, 2.0, 4.0, 10.0)",
     ],
 )
-def test_a_grid_that_would_never_end_is_refused(args):
+def test_sampling_that_would_never_end_is_refused(call):
     # In a process of its own: the failure is a loop that eats memory.
     code = (
         "from math import inf, nan\n"
-        "from videoannotator.pipelines.vlm_annotation.sampling import sample_points\n"
+        "from videoannotator.pipelines.vlm_annotation.sampling import *\n"
         "try:\n"
-        f"    sample_points({args})\n"
+        f"    {call}\n"
         "except ValueError:\n"
         "    print('refused')\n"
     )
@@ -89,6 +96,11 @@ def test_a_grid_that_would_never_end_is_refused(args):
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=20
     )
     assert done.stdout.strip() == "refused", done.stderr
+
+
+def test_the_finest_steps_are_a_thousandth_of_a_second():
+    assert sampling.sample_points(0.003, 0.001) == [0.0, 0.001, 0.002, 0.003]
+    assert sampling.clip_times(0.001, 0.002, 1000.0, 10.0) == [0.0, 0.001]
 
 
 def test_an_endless_end_means_the_videos_end():
