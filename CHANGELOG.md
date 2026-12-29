@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.7.1] - not yet released
+## [1.7.1] - 2026-12-29
 
 Four fixes to v1.7.0, one of them to do with security. Labs that share one server between several
 people and have saved a key for a model server should update.
