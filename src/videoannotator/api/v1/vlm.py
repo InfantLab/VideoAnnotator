@@ -118,7 +118,13 @@ def list_vlm_models(
 
     if kind == "ollama":
         try:
-            client = OllamaVLMClient(base_url=base_url, timeout=10)
+            client = make_client(
+                kind,
+                base_url,
+                10,
+                model_servers.key_for(db, base_url),
+                ollama_class=OllamaVLMClient,
+            )
             models = client.list_models()
         except OllamaUnavailableError as e:
             logger.info("Ollama unreachable at %s: %s", base_url, e)
@@ -241,7 +247,7 @@ async def preview_vlm_prompt(
     shape = valid_shape(shape_raw)
     base_url = resolve_base_url(backend, base_url)
     require_sendable(db, base_url)
-    api_key = _key(db, backend, base_url)
+    api_key = _key(db, base_url)
     # Browsers send every newline of a multipart form field as CRLF, so the
     # same prompt typed in the viewer would otherwise reach the model (and
     # the prompt library) as different text from the one a job runs.
@@ -334,12 +340,9 @@ def _answer_preview(
             base_url=base_url,
         )
 
-    if backend == "ollama":
-        client: Any = OllamaVLMClient(base_url=base_url, timeout=240)
-    else:
-        client = make_client(backend, base_url, 240, api_key)
+    client = make_client(backend, base_url, 240, api_key, ollama_class=OllamaVLMClient)
     default_config = VLMAnnotationPipeline({}).config
-    extra = {"schema": shapes.to_json_schema(shape)} if shape else {}
+    extra: dict[str, Any] = {"schema": shapes.to_json_schema(shape)} if shape else {}
     try:
         result = client.chat(
             model=model,
@@ -354,7 +357,7 @@ def _answer_preview(
         )
     except KeyRefusedError as e:
         raise APIError(
-            status_code=401, code="KEY_REFUSED", message=KEY_REFUSED_MESSAGE
+            status_code=502, code="KEY_REFUSED", message=KEY_REFUSED_MESSAGE
         ) from e
 
     if result.error:

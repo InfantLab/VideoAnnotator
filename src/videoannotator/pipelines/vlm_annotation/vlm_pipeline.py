@@ -228,7 +228,7 @@ class VLMAnnotationPipeline(BasePipeline):
             self.backend,
             base_url,
             int(self.config["request_timeout_sec"]),
-            _server_key(base_url) if self.backend != "ollama" else None,
+            _server_key(base_url),
             ollama_class=OllamaVLMClient,
         )
         self._client.preflight(self.config["model"])

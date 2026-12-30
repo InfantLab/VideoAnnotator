@@ -104,7 +104,7 @@ def test_server_down(video, fake):
 def test_key_refused(video, fake):
     fake.refuse_key = True
     r = client.post("/api/v1/ask/tries", json=_body(video, fake, at=1.0))
-    assert (r.status_code, r.json()["error"]["code"]) == (401, "KEY_REFUSED")
+    assert (r.status_code, r.json()["error"]["code"]) == (502, "KEY_REFUSED")
 
 
 def test_a_try_stops_at_a_refused_key(video, fake):

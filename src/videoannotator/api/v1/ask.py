@@ -348,18 +348,18 @@ def client_for(
     return client
 
 
-def _key(db: Session, backend: str, base_url: str) -> str | None:
-    return model_servers.key_for(db, base_url) if backend != "ollama" else None
+def _key(db: Session, base_url: str) -> str | None:
+    return model_servers.key_for(db, base_url)
 
 
 def require_model_list(db: Session | None, backend: str, base_url: str) -> list[str]:
     """An OpenAI-compatible server's models, or the API error saying why not."""
-    api_key = _key(db, backend, base_url) if db is not None else None
+    api_key = _key(db, base_url) if db is not None else None
     try:
         return client_for(backend, base_url, 10, api_key).list_models()
     except KeyRefusedError as e:
         raise APIError(
-            status_code=401,
+            status_code=502,
             code="KEY_REFUSED",
             message=KEY_REFUSED_MESSAGE,
             hint="Change the key in Settings → Model servers.",
@@ -384,7 +384,8 @@ def require_model(
     """One call to the model server: is it there, and is the model on it?"""
     if backend == "ollama":
         try:
-            models = OllamaVLMClient(base_url=base_url, timeout=10).list_models()
+            key = _key(db, base_url) if db is not None else None
+            models = client_for("ollama", base_url, 10, key).list_models()
         except OllamaUnavailableError as e:
             raise APIError(
                 status_code=503,
@@ -492,7 +493,7 @@ def _answer_try(
                 backend,
                 base_url,
                 int(defaults["request_timeout_sec"]),
-                _key(db, backend, base_url),
+                _key(db, base_url),
             )
             meta = vlm_frames.video_metadata(video_path)
             cap = cv2.VideoCapture(video_path)
@@ -1479,7 +1480,7 @@ def suggest_shape(
         body.backend,
         base_url,
         int(defaults["request_timeout_sec"]),
-        _key(db, body.backend, base_url),
+        _key(db, base_url),
     )
     try:
         with gate_for(base_url, body.model).acquire("try"):
@@ -1496,7 +1497,7 @@ def suggest_shape(
             )
     except KeyRefusedError as e:
         raise APIError(
-            status_code=401, code="KEY_REFUSED", message=KEY_REFUSED_MESSAGE
+            status_code=502, code="KEY_REFUSED", message=KEY_REFUSED_MESSAGE
         ) from e
     if result.error:
         raise APIError(

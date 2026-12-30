@@ -60,7 +60,7 @@ class OllamaVLMClient:
     """Wraps `ollama.Client` with the preflight/retry behaviour the touch-
     detection pipeline relies on in production."""
 
-    def __init__(self, base_url: str, timeout: int):
+    def __init__(self, base_url: str, timeout: int, api_key: str | None = None):
         client_class = _ollama_client_class()
         if client_class is None:
             raise OllamaUnavailableError(
@@ -68,7 +68,10 @@ class OllamaVLMClient:
                 "pip install videoannotator[llm]"
             )
         self.base_url = base_url
-        self._client = client_class(host=base_url, timeout=timeout)
+        extra: dict[str, Any] = (
+            {"headers": {"Authorization": f"Bearer {api_key}"}} if api_key else {}
+        )
+        self._client = client_class(host=base_url, timeout=timeout, **extra)
 
     def list_models(self) -> list[str]:
         """Return the names of models currently pulled on this server.

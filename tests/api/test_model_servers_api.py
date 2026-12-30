@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from tests.fixtures.fake_openai_server import FakeOpenAIServer
 from videoannotator import secrets_store
 from videoannotator.api.main import app
+from videoannotator.api.middleware.auth import validate_api_key
 from videoannotator.database import database as db_module
 from videoannotator.database.models import ModelServer, ServerSetting
 from videoannotator.pipelines.vlm_annotation import openai_client
@@ -40,6 +41,14 @@ def fake(monkeypatch):
     return server
 
 
+@pytest.fixture
+def as_admin():
+    """Naming an environment variable for a key is for administrators."""
+    app.dependency_overrides[validate_api_key] = lambda: {"id": "a", "is_admin": True}
+    yield
+    app.dependency_overrides.pop(validate_api_key, None)
+
+
 def _add(**kwargs):
     body = {"name": "workstation", "kind": "openai_compatible", "base_url": LAB}
     body.update(kwargs)
@@ -59,7 +68,7 @@ def test_lists_the_default_first():
     assert body["keys_file"].endswith("model_server_keys.json")
 
 
-def test_add_patch_delete():
+def test_add_patch_delete(as_admin):
     r = _add(api_key=KEY)
     assert r.status_code == 201, r.text
     server = r.json()
@@ -89,7 +98,7 @@ def test_add_patch_delete():
     assert client.delete("/api/v1/model-servers/default").status_code == 422
 
 
-def test_bad_env_name():
+def test_bad_env_name(as_admin):
     r = _add(api_key_env="not a name")
     assert (r.status_code, r.json()["error"]["code"]) == (422, "INVALID_ENV_NAME")
 
@@ -151,7 +160,7 @@ class TestCheck:
 
     @pytest.mark.parametrize("from_env", [False, True])
     def test_a_listed_servers_key_goes_only_to_its_own_address(
-        self, fake, monkeypatch, from_env
+        self, fake, monkeypatch, as_admin, from_env
     ):
         if from_env:
             monkeypatch.setenv("LAB_ENV_KEY", KEY)
@@ -174,7 +183,7 @@ class TestCheck:
         assert listed["video_models"] == {server.model: True, "text-only": False}
 
 
-def test_a_key_never_appears_in_any_response(fake, monkeypatch):
+def test_a_key_never_appears_in_any_response(fake, monkeypatch, as_admin):
     fake.key = KEY
     monkeypatch.setenv("LAB_ENV_KEY", "sk-env-key-abcdefghij")
     responses = [_add(api_key=KEY)]

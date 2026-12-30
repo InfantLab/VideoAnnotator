@@ -19,7 +19,7 @@ from ...database.database import get_db
 from ...model_servers import ModelServerError
 from ...pipelines.vlm_annotation.clients import check_server
 from ..errors import APIError
-from ..middleware.auth import require_admin, validate_api_key
+from ..middleware.auth import is_auth_required, require_admin, validate_api_key
 
 router = APIRouter()
 
@@ -130,6 +130,43 @@ def _user_id(user: dict[str, Any] | None) -> str | None:
     return str(user["id"]) if user and user.get("id") else None
 
 
+def _is_admin(user: dict[str, Any] | None) -> bool:
+    return bool(user and user.get("is_admin", False))
+
+
+def _require_admin_to_name_variable(user: dict[str, Any] | None) -> None:
+    """A named variable's value is sent to the server's address, so naming one
+    can send any secret in this server's environment anywhere. Like the other
+    secrets, for administrators even without sign-in."""
+    if not _is_admin(user):
+        raise APIError(
+            status_code=403,
+            code="ADMIN_REQUIRED",
+            message="Only an administrator can take a key from an environment "
+            "variable.",
+            hint="Enter the key itself, or on the server's computer run: "
+            "videoannotator model-servers add NAME ADDRESS --key-env VARIABLE",
+        )
+
+
+def _require_owner_or_admin(
+    db: Session, server_id: str, user: dict[str, Any] | None
+) -> None:
+    """Anyone signed in may add a server; changing or removing one is for
+    whoever added it or an administrator. Without sign-in there is one user."""
+    if not is_auth_required() or _is_admin(user):
+        return
+    if model_servers.get(db, server_id) is None or server_id == "default":
+        return  # reported as such by the change itself
+    if model_servers.added_by(db, server_id) != _user_id(user):
+        raise APIError(
+            status_code=403,
+            code="NOT_YOUR_SERVER",
+            message="Only the person who added this model server, or an "
+            "administrator, can change or remove it.",
+        )
+
+
 @router.post(
     "",
     response_model=ModelServerOut,
@@ -143,6 +180,8 @@ def add_server(
     db: Session = Depends(get_db),
     user: dict[str, Any] | None = Depends(validate_api_key),
 ) -> ModelServerOut:
+    if body.api_key_env:
+        _require_admin_to_name_variable(user)
     try:
         server = model_servers.add(
             db,
@@ -220,8 +259,11 @@ def update_server(
     server_id: str,
     body: ModelServerPatch,
     db: Session = Depends(get_db),
-    _user: dict[str, Any] | None = Depends(validate_api_key),
+    user: dict[str, Any] | None = Depends(validate_api_key),
 ) -> ModelServerOut:
+    _require_owner_or_admin(db, server_id, user)
+    if body.api_key_env:
+        _require_admin_to_name_variable(user)
     changes: dict[str, Any] = {
         "name": body.name,
         "api_key": body.api_key,
@@ -244,8 +286,9 @@ def update_server(
 def delete_server(
     server_id: str,
     db: Session = Depends(get_db),
-    _user: dict[str, Any] | None = Depends(validate_api_key),
+    user: dict[str, Any] | None = Depends(validate_api_key),
 ) -> Response:
+    _require_owner_or_admin(db, server_id, user)
     try:
         model_servers.remove(db, server_id)
     except ModelServerError as e:

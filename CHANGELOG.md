@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.7.1] - 2026-12-29
 
-Four fixes to v1.7.0, one of them to do with security. Labs that share one server between several
-people and have saved a key for a model server should update.
+Fixes to v1.7.0, three of them to do with security. Labs that share one server between several
+people should update.
 
 ### Security
 
@@ -19,9 +19,27 @@ people and have saved a key for a model server should update.
   the listed server's key to that other address, so anyone who could sign in could have it sent
   to a server of their choosing. The key is now looked up by the address being checked. `id` is
   still accepted and no longer affects which key is used.
+- **Only an administrator can have a model server's key come from an environment variable.** Anyone
+  who could use the server could name any variable in its environment, such as `HF_TOKEN`, and
+  have its value sent to an address of their choosing. Without sign-in, use
+  `videoannotator model-servers add … --key-env` on the server's computer. Servers already set up
+  this way keep working: check in Settings → Model servers that you recognise each one.
+- **A model server can be changed or removed only by whoever added it or an administrator.** Anyone
+  signed in could replace its key or remove it. Anyone signed in can still add a local one.
+- **A key from an environment variable is kept out of the logs after a restart too**, not only
+  until the server that added it stopped.
 
 ### Fixed
 
+- **A model server refusing its key no longer looks like VideoAnnotator refusing yours.** The API
+  answers 502 `KEY_REFUSED` instead of 401, which the viewer took to mean you had to sign in again.
+- **A key saved for an Ollama server is sent to it**, for Ollama behind a proxy that asks for one.
+  It was stored, shown as set, and never used.
+- **One malformed reply from an OpenAI-compatible server no longer ends the run**: it counts as one
+  failed sample, or as an answer if only its token counts were odd.
+- **Checking a server that lists its models but refuses the key for one** says so, instead of
+  failing with an internal error.
+- **`OLLAMA_BASE_URL` without `http://`**, such as `localhost:11434`, works in the viewer again.
 - **An endless loop on some sampling numbers.** An infinite or vanishingly small "sample every", or a
   "from" that isn't a number, kept Ask AI or a `vlm_annotation` run adding sample points until
   memory ran out. An infinite `clip_fps` did the same to a run that sends clips. Such numbers are
