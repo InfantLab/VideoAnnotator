@@ -14,7 +14,10 @@ It was built for studies of parent–child interaction, and suits any research t
 from video: developmental psychology, clinical observation, classroom and human–computer
 interaction studies.
 
-![The viewer showing pose, face boxes with emotion labels and a scene label over a video of a parent and infant, with a timeline of speech and speakers below](docs/imgs/viewer.png)
+![The Video page: a parent playing peekaboo with a baby, with the poses, faces and subtitles VideoAnnotator found drawn on the video, a table of results beside it, and a timeline of speech, speakers, people and faces below](docs/imgs/viewer.png)
+
+*A clip from the public [BabyJokes dataset](https://doi.org/10.5281/zenodo.23913806) (CC BY 4.0). It
+is one of the demos built into the viewer.*
 
 ## What it does
 
