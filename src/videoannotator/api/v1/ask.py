@@ -54,10 +54,10 @@ from ...pipelines.vlm_annotation.clients import (
 )
 from ...pipelines.vlm_annotation.gate import gate_for
 from ...pipelines.vlm_annotation.ollama_client import (
+    KEY_REFUSED_MESSAGE,
     OllamaUnavailableError,
     OllamaVLMClient,
 )
-from ...pipelines.vlm_annotation.openai_client import KEY_REFUSED_MESSAGE
 from ...pipelines.vlm_annotation.vlm_pipeline import (
     VLMAnnotationPipeline,
     _parse_label,
@@ -352,18 +352,23 @@ def _key(db: Session, base_url: str) -> str | None:
     return model_servers.key_for(db, base_url)
 
 
+def key_refused() -> APIError:
+    """Not a 401: that would say the caller's own key was refused."""
+    return APIError(
+        status_code=502,
+        code="KEY_REFUSED",
+        message=KEY_REFUSED_MESSAGE,
+        hint="Change the key in Settings → Model servers.",
+    )
+
+
 def require_model_list(db: Session | None, backend: str, base_url: str) -> list[str]:
     """An OpenAI-compatible server's models, or the API error saying why not."""
     api_key = _key(db, base_url) if db is not None else None
     try:
         return client_for(backend, base_url, 10, api_key).list_models()
     except KeyRefusedError as e:
-        raise APIError(
-            status_code=502,
-            code="KEY_REFUSED",
-            message=KEY_REFUSED_MESSAGE,
-            hint="Change the key in Settings → Model servers.",
-        ) from e
+        raise key_refused() from e
     except OllamaUnavailableError as e:
         hint = (
             "Check the address: an OpenAI-compatible server's usually ends in /v1."
@@ -386,6 +391,8 @@ def require_model(
         try:
             key = _key(db, base_url) if db is not None else None
             models = client_for("ollama", base_url, 10, key).list_models()
+        except KeyRefusedError as e:
+            raise key_refused() from e
         except OllamaUnavailableError as e:
             raise APIError(
                 status_code=503,
@@ -1496,9 +1503,7 @@ def suggest_shape(
                 schema=SUGGEST_SCHEMA,
             )
     except KeyRefusedError as e:
-        raise APIError(
-            status_code=502, code="KEY_REFUSED", message=KEY_REFUSED_MESSAGE
-        ) from e
+        raise key_refused() from e
     if result.error:
         raise APIError(
             status_code=502,

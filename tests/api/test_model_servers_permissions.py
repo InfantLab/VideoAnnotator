@@ -9,8 +9,10 @@ from fastapi.testclient import TestClient
 
 from tests.fixtures.fake_openai_server import FakeOpenAIServer
 from videoannotator import model_servers, secrets_store
+from videoannotator.api.errors import APIError
 from videoannotator.api.main import app
 from videoannotator.api.middleware.auth import validate_api_key
+from videoannotator.api.v1 import ask
 from videoannotator.api.v1 import vlm as vlm_module
 from videoannotator.database import database as db_module
 from videoannotator.database.models import ModelServer
@@ -183,6 +185,43 @@ class TestOllamaKeys:
         monkeypatch.setattr(clients, "_get", get)
         assert clients.check_server("ollama", self.BASE, KEY)["outcome"] == "models"
         assert clients.check_server("ollama", self.BASE)["outcome"] == "key_refused"
+
+    def test_a_refused_key_is_said_at_once(self, monkeypatch):
+        class Refused(Exception):
+            status_code = 401
+
+        calls = []
+
+        class Refusing:
+            def __init__(self, host, timeout, headers=None):
+                pass
+
+            def list(self):
+                raise Refused
+
+            def chat(self, **_kwargs):
+                calls.append(1)
+                raise Refused
+
+        monkeypatch.setattr(ollama_client, "_ollama_client_class", lambda: Refusing)
+        monkeypatch.setattr(vlm_module, "extras_available", lambda _extras: True)
+        _as(ANA)
+        assert _code(client.get("/api/v1/vlm/models")) == (502, "KEY_REFUSED")
+        with pytest.raises(APIError) as e:
+            ask.require_model(self.BASE, "m")
+        assert (e.value.status_code, e.value.code) == (502, "KEY_REFUSED")
+        with pytest.raises(ollama_client.KeyRefusedError):
+            ollama_client.OllamaVLMClient(self.BASE, 5).chat(
+                model="m",
+                prompt="p",
+                images=[],
+                think=False,
+                keep_alive="1h",
+                options={},
+                max_retries=3,
+                retry_backoff_sec=0,
+            )
+        assert len(calls) == 1
 
     def test_an_address_without_a_scheme(self, seen, monkeypatch):
         monkeypatch.setenv("OLLAMA_BASE_URL", "localhost:11434")

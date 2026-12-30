@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 
 from .clients import KeyRefusedError, ModelServerUnavailableError, WrongKindError
-from .ollama_client import VLMCallResult
+from .ollama_client import KEY_REFUSED_MESSAGE, VLMCallResult
 
 # Tests put a fake server's transport here; None means the network.
 DEFAULT_TRANSPORT: httpx.BaseTransport | None = None
@@ -35,7 +35,6 @@ _SCHEMA_REFUSED = re.compile(
 
 IMAGES_REFUSED_MESSAGE = "This model doesn't accept images."
 VIDEO_REFUSED_MESSAGE = "This model or server doesn't take video."
-KEY_REFUSED_MESSAGE = "The model server refused the key."
 # Internal: the server rejected `response_format`; chat() retries without it.
 _SCHEMA_REFUSED_ERROR = "response_format refused"
 

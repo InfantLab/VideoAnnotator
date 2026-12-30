@@ -9,14 +9,11 @@ from __future__ import annotations
 
 from typing import Any, Literal, Protocol
 
+from .ollama_client import KeyRefusedError as KeyRefusedError
 from .ollama_client import OllamaUnavailableError, VLMCallResult
 
 Backend = Literal["ollama", "openai_compatible"]
 BACKENDS: tuple[Backend, ...] = ("ollama", "openai_compatible")
-
-
-class KeyRefusedError(RuntimeError):
-    """The model server refused the key (401/403). Never retried: a run stops."""
 
 
 class ModelServerUnavailableError(OllamaUnavailableError):

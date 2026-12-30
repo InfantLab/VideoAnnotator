@@ -28,7 +28,6 @@ from ...pipelines.vlm_annotation.ollama_client import (
     OllamaUnavailableError,
     OllamaVLMClient,
 )
-from ...pipelines.vlm_annotation.openai_client import KEY_REFUSED_MESSAGE
 from ...pipelines.vlm_annotation.vlm_pipeline import (
     DEFAULT_PROMPT,
     VLMAnnotationPipeline,
@@ -94,7 +93,7 @@ def list_vlm_models(
     """List models pulled on the configured Ollama server, or on a listed one."""
     if not extras_available(VLM_REQUIRES_EXTRAS):
         raise PipelineUnavailableException("vlm_annotation", VLM_REQUIRES_EXTRAS)
-    from .ask import endpoint_state, require_model_list
+    from .ask import endpoint_state, key_refused, require_model_list
 
     kind = "ollama"
     server_id = "default"
@@ -126,6 +125,8 @@ def list_vlm_models(
                 ollama_class=OllamaVLMClient,
             )
             models = client.list_models()
+        except KeyRefusedError as e:
+            raise key_refused() from e
         except OllamaUnavailableError as e:
             logger.info("Ollama unreachable at %s: %s", base_url, e)
             raise APIError(
@@ -322,7 +323,7 @@ def _answer_preview(
     shape: list[shapes.Field] | None = None,
     api_key: str | None = None,
 ) -> VlmPreviewResponse:
-    from .ask import INTERACTIVE_RETRIES
+    from .ask import INTERACTIVE_RETRIES, key_refused
 
     images: list[bytes]
     frame_numbers: list[int | None]
@@ -356,9 +357,7 @@ def _answer_preview(
             **extra,
         )
     except KeyRefusedError as e:
-        raise APIError(
-            status_code=502, code="KEY_REFUSED", message=KEY_REFUSED_MESSAGE
-        ) from e
+        raise key_refused() from e
 
     if result.error:
         if backend == "ollama":

@@ -38,6 +38,19 @@ class OllamaUnavailableError(RuntimeError):
     """The configured Ollama server isn't reachable, or the model isn't pulled."""
 
 
+KEY_REFUSED_MESSAGE = "The model server refused the key."
+
+
+class KeyRefusedError(RuntimeError):
+    """The model server refused the key (401/403). Never retried: a run stops."""
+
+
+def _raise_if_key_refused(exc: Exception) -> None:
+    """Ollama itself takes no key, but a proxy in front of it may."""
+    if getattr(exc, "status_code", None) in (401, 403):
+        raise KeyRefusedError(KEY_REFUSED_MESSAGE) from exc
+
+
 @dataclass
 class VLMCallResult:
     raw_text: str
@@ -88,6 +101,7 @@ class OllamaVLMClient:
                 for m in self._client.list().get("models", [])
             ]
         except Exception as exc:
+            _raise_if_key_refused(exc)
             raise OllamaUnavailableError(
                 f"Cannot reach ollama server at {self.base_url} ({exc}). "
                 "Start it with 'ollama serve' and retry."
@@ -166,6 +180,7 @@ class OllamaVLMClient:
                     error=f"read timeout after {dt:.1f}s",
                 )
             except Exception as exc:
+                _raise_if_key_refused(exc)
                 last_exc = exc
                 if attempt < max_retries:
                     time.sleep(retry_backoff_sec * (2 ** (attempt - 1)))
