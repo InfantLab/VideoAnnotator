@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from types import SimpleNamespace
+
 from tests.fixtures.video_index import write_video
+from videoannotator.api.v1.video_list import _in_folder
 from videoannotator.projects import manifest_entry
 
 
@@ -193,6 +197,18 @@ def test_two_projects_with_one_name_carry_their_owners(api):
 
     assert [p["name"] for p in projects] == ["QS", "QS"]
     assert all("owner_name" in p for p in projects)
+
+
+def test_a_video_is_in_every_folder_above_it(tmp_path):
+    # str(Path) has backslashes on Windows, and a drive's root ends in one.
+    folder = tmp_path / "pk"
+    video = SimpleNamespace(paths=[str(folder / "day 1" / "p01.mp4")])
+
+    assert _in_folder(video, str(folder / "day 1"), False)
+    assert not _in_folder(video, str(folder), False)
+    assert _in_folder(video, str(folder), True)
+    assert _in_folder(video, str(Path(tmp_path.anchor)), True)
+    assert not _in_folder(video, str(tmp_path / "p"), True)
 
 
 def test_a_folder_names_its_subfolders_with_videos(api):

@@ -45,7 +45,7 @@ import { parseApiError } from '@/lib/errorHandling';
 import { estimate } from '@/lib/estimate';
 import { saveBlob, zipBlobs } from '@/lib/exports';
 import { formatClock, formatClockTenths } from '@/lib/lanes';
-import { chooseMoments, clipSettings, samplePoints, samplingToConfig } from '@/lib/sampling';
+import { chooseMoments, clipSettings, MIN_STEP, samplePoints, samplingToConfig } from '@/lib/sampling';
 import { askWizardStart } from '@/lib/wizardStart';
 import { runState } from '@/lib/runTarget';
 import { cleanShape, shapeProblem, withShapeSentence } from '@/lib/answerShape';
@@ -376,7 +376,9 @@ const AskAI = () => {
   }, [videoPath]);
 
   const points = useMemo(() => {
-    if (!(duration > 0) || !((sampling.interval ?? 0) > 0)) return [];
+    // Half-typed settings draw no ticks: samplePoints throws on what it can't sample.
+    if (![duration, sampling.interval, sampling.start ?? 0].every(Number.isFinite)) return [];
+    if (!(duration > 0) || !((sampling.interval ?? 0) >= MIN_STEP) || (sampling.start ?? 0) < 0) return [];
     return samplePoints(duration, sampling.interval ?? 5, sampling.start ?? 0, sampling.end ?? null, sampling.moments ?? null);
   }, [duration, sampling]);
   const tryMoments = useMemo(() => chooseMoments(points, TRY_COUNT), [points]);

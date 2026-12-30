@@ -27,7 +27,7 @@ describe('Footer', () => {
       ['Help', '/help'],
       ['Docs ', 'https://infantlab.github.io/VideoAnnotator/'],
       ['Source ', 'https://github.com/InfantLab/VideoAnnotator'],
-      ['How to cite ', 'https://doi.org/10.5281/zenodo.16961751'],
+      ['How to cite ', 'https://doi.org/10.5281/zenodo.16961750'],
     ]);
     expect(screen.queryByText(/Powered by/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Report a problem' })).toBeInTheDocument();

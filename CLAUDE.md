@@ -67,29 +67,18 @@ Backward Compatibility by Default). `/speckit-plan`'s Constitution Check gate ev
 against it.
 
 ## Current Plan
-v1.6.0 released 2026-10-18 (tag `v1.6.0`, Zenodo 10.5281/zenodo.23457429; PyPI upload still
-pending a `PYPI_API_TOKEN` secret, see `docs/development/handover_v1.6.0_release.md`). Work now
-on `1.7-dev` toward v1.7.0, the public release (`docs/development/roadmap_v1.7.0.md`): the viewer
-overhaul (design `specs/023-viewer-overhaul`, built by `027-ask-ai`, `028-video-page`,
-`029-videos-and-projects`), connectors, docs, pilot. 027 built 2026-10-19 (`specs/027-ask-ai/checks.md`:
-the walk-through with a vision model is still to do, T068). 028 built 2026-10-20
-(`specs/028-video-page/checks.md`: the browser walk-through, T062, is still to do). 029 built
-2026-10-21 (`specs/029-videos-and-projects/checks.md`: browser walk-through done; SC-001 with a
-first-time user and the pilot journeys still to do). The viewer is organised around videos
-(Videos, New run at `/run`, the Video page's Runs tab); old pages redirect; the viewer never says
-job, batch, dataset or preset (`viewer/src/test/vocabulary.test.tsx`). 033 (model connectors)
-built 2026-10-24 (`specs/033-model-connectors/checks.md`: checked against fakes from the servers'
-docs; T055, the walk-through with real servers and SC-001/SC-003, still to do). Now (from 2026-10-26): UAT and
-refinement of the built viewer, fixes on `1.7-dev`, not new specs (`docs/development/uat_v1.7.0.md`);
-all UAT batches done (`docs/development/handover_v1.7.0_uat.md`). Spec 032 (tests) built
-2026-12-11 to 2026-12-18 (`specs/032-test-strategy/checks.md`): journeys, release checks, types
-from the schema and API fuzzing on every push to `1.7-dev` (`journeys.yml`, ~3 min); CI/CD's
-coverage floor is 80% and may only go up; weekly mutation report (`mutation.yml`, first runs after
-the merge into `master`). Walk-throughs: 027 T068 and 028 T062 done (rounds 1–2,
-2026-12-10; 027's SC-005 and 029's SC-001 go to the pilot); 033 T055 done with real Ollama, not
-yet with llama.cpp, a hosted key or vLLM (checked against recorded replies). Left for the release:
-Phase 3 docs and tutorial, launch (target was the week of 2026-11-23). Movement metrics go in a v1.7.x point release after it (2026-12-10). The pilot follows the public release, not before it (2026-11-23).
-Spec 010's rest (label distribution, ELAN agreement) is deferred to v1.8.0 (2026-10-28).
+v1.7.0, the public release, released 2026-12-18 (PR #14 → `58f88e5`, tag `v1.7.0`, Zenodo
+10.5281/zenodo.25384839, image `ghcr.io/infantlab/videoannotator:1.7.0`). **PyPI refused the name
+`videoannotator`** ("too similar" to the unrelated `video-annotator`); until that is settled,
+install from GitHub (`pip install "videoannotator[all] @ git+https://github.com/InfantLab/VideoAnnotator@v1.7.0"`),
+and docs that say `pip install videoannotator[...]` are wrong. Work continues on `1.7-dev`
+(`docs/development/roadmap_v1.7.0.md`): announce; the screencast; the pilot (3–5 outside labs,
+after the release); first-time-user checks (027 SC-001/SC-005, 029 SC-001); llama.cpp, a hosted
+key and vLLM against real servers (033 T055); react-router 7 (a Trivy alert). Movement metrics
+go in a v1.7.x point release. Spec 010's rest (label distribution, ELAN agreement) is deferred to
+v1.8.0. Spec 032 (tests) built 2026-12-11 to 2026-12-18 (`specs/032-test-strategy/checks.md`):
+the release gate (`journeys.yml`) runs on every push to `1.7-dev`; CI/CD's coverage floor is 80%
+and may only go up; the weekly mutation report is `mutation.yml`.
 ## Recent Changes
 - 033-model-connectors: `backend: openai_compatible` (`pipelines/vlm_annotation/clients.py`,
   `openai_client.py`); answer shapes (`answer_shape.py`; `fields`/`fit`/`fit_problem`, wide CSV);

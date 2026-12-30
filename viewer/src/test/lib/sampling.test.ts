@@ -54,6 +54,28 @@ describe('sampling twin of the pipeline', () => {
     expect(clipTimes(t, c.clip!.length, c.clip!.fps, c.duration)).toEqual(c.expect.clip_times_at_first_point);
   });
 
+  it.each([
+    ['interval', () => samplePoints(10, Infinity)],
+    ['interval NaN', () => samplePoints(10, NaN)],
+    ['tiny interval', () => samplePoints(10, 1e-300)],
+    ['start', () => samplePoints(10, 5, NaN)],
+    ['far negative start', () => samplePoints(10, 5, -1e300)],
+    ['end', () => samplePoints(10, 5, 0, NaN)],
+    ['duration', () => samplePoints(Infinity, 5)],
+    ['spacing', () => burstTimes(5, [-1, 0, 1], Infinity, 10)],
+    ['clip fps', () => clipTimes(5, 2, Infinity, 10)],
+    ['clip fps NaN', () => clipTimes(5, 2, NaN, 10)],
+    ['huge clip fps', () => clipTimes(5, 2, 1e300, 10)],
+    ['clip length', () => clipTimes(5, Infinity, 4, Infinity)],
+    ['clip moment', () => clipTimes(NaN, 2, 4, 10)],
+  ] as const)('refuses a grid that would never end: %s', (_, make) => {
+    expect(make).toThrow();
+  });
+
+  it('takes an endless end as the end of the video', () => {
+    expect(samplePoints(10, 5, 0, Infinity)).toEqual([0, 5, 10]);
+  });
+
   it('centres burst offsets with one more before the anchor', () => {
     expect(burstOffsetsFor(4)).toEqual([-2, -1, 0, 1]);
     expect(burstOffsetsFor(1)).toEqual([0]);

@@ -181,7 +181,7 @@ Two worked notebooks, one in R and one in Python, are in
 ### Parquet
 
 Parquet keeps the column types and is smaller and faster for large runs. It needs an optional
-component on the server or computer doing the export: `pip install videoannotator[parquet]` (an
+component on the server or computer doing the export: `pip install "videoannotator[parquet] @ git+https://github.com/InfantLab/VideoAnnotator"` (an
 administrator can also install it from the viewer when Parquet is first asked for). The file's
 metadata holds the export summary, including every source file's provenance record.
 

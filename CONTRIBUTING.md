@@ -392,7 +392,7 @@ We follow semantic versioning (SemVer):
 
 ## Getting Help
 
-- **General Questions**: GitHub Discussions
+- **General Questions**: GitHub Issues
 - **Bug Reports**: GitHub Issues
 - **Feature Requests**: GitHub Issues
 - **Security Issues**: Email maintainers directly

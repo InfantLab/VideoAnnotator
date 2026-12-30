@@ -20,7 +20,7 @@ Open it from Home (**Ask AI about a video**) or from **Ask AI** in the menu.
   or a server your lab already runs: llama.cpp's `llama-server`, vLLM, LM
   Studio or SGLang (see [Model servers](#model-servers)).
 
-- The `llm` component on the server: `pip install "videoannotator[llm]"`
+- The `llm` component on the server: `pip install "videoannotator[llm] @ git+https://github.com/InfantLab/VideoAnnotator"`
   (or `uv sync --extra llm`).
 
 If something is missing, Ask AI says what and how to get it. The viewer's

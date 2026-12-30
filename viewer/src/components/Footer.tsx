@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { GITHUB_URL, VERSION, serverDiffers } from '@/utils/version';
 
 // The concept DOI: it always resolves to the latest version.
-export const CITE_URL = 'https://doi.org/10.5281/zenodo.16961751';
+export const CITE_URL = 'https://doi.org/10.5281/zenodo.16961750';
 
 const linkClass = 'inline-flex items-center gap-1 hover:text-foreground hover:underline';
 

@@ -14,6 +14,10 @@ import math
 # (0.1 + 0.2 > 0.3) is still sampled.
 _EPS = 1e-9
 
+# The shortest step between two times. Times are rounded to this, so a finer
+# step only repeats them, and a tiny one would never reach the end.
+MIN_STEP = 0.001
+
 
 def _round3(t: float) -> float:
     return round(t, 3)
@@ -36,8 +40,16 @@ def sample_points(
     if moments is not None:
         kept = {_round3(t) for t in moments if 0 <= t <= duration + _EPS}
         return sorted(kept)
-    if interval <= 0:
-        raise ValueError("interval must be greater than 0")
+    # Each check keeps the loop below finite: with an infinity or a NaN,
+    # `t > stop` is never true.
+    if not (math.isfinite(interval) and interval >= MIN_STEP):
+        raise ValueError(f"interval must be a number, at least {MIN_STEP}")
+    if not (math.isfinite(start) and start >= 0):
+        raise ValueError("start must be a number, 0 or more")
+    if not math.isfinite(duration):
+        raise ValueError("duration must be a number")
+    if end is not None and math.isnan(end):
+        raise ValueError("end must be a number")
     stop = duration if end is None else min(end, duration)
     points: list[float] = []
     k = 0
@@ -61,6 +73,8 @@ def burst_times(
     anchor: float, offsets: list[int], spacing: float, duration: float
 ) -> list[tuple[int, float]]:
     """(offset, time) of each burst frame inside the video."""
+    if not math.isfinite(spacing):
+        raise ValueError("spacing must be a number")
     out: list[tuple[int, float]] = []
     for off in offsets:
         t = anchor + off * spacing
@@ -94,8 +108,11 @@ def clip_times(
 ) -> list[float]:
     """The times of a clip's frames: from its start, `fps` a second, up to
     but not including its end; at least the start."""
-    if fps <= 0:
-        raise ValueError("fps must be greater than 0")
+    # With an infinite or huge fps, `k / fps` below never moves on.
+    if not 0 < fps <= 1 / MIN_STEP:
+        raise ValueError(f"fps must be greater than 0, at most {1 / MIN_STEP:g}")
+    if not all(math.isfinite(x) for x in (anchor, length, duration)):
+        raise ValueError("a clip's moment, length and duration must be numbers")
     start, end = clip_span(anchor, length, duration)
     times: list[float] = []
     k = 0

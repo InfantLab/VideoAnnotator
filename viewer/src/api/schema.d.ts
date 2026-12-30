@@ -4209,7 +4209,7 @@ export interface components {
             api_key?: string | null;
             /**
              * Id
-             * @description Use this listed server's key
+             * @description The listed server being checked. A saved key only ever goes to its own address, so this doesn't change which key is used
              */
             id?: string | null;
             /**

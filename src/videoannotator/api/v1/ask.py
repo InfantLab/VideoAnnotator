@@ -17,6 +17,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import math
 import threading
 import uuid
 from datetime import UTC, datetime
@@ -192,8 +193,16 @@ def _invalid(field: str, message: str) -> APIError:
 
 
 def check_sampling(s: Sampling, duration: float) -> None:
-    if not s.interval > 0:
-        raise _invalid("interval", "Sample every must be more than 0 seconds.")
+    # NaN passes the range checks below, and an infinite step never ends.
+    for field in ("interval", "start", "end", "spacing"):
+        value = getattr(s, field)
+        if value is not None and not math.isfinite(value):
+            raise _invalid(field, "Give a number of seconds.")
+    if not s.interval >= vlm_sampling.MIN_STEP:
+        raise _invalid(
+            "interval",
+            f"Sample every must be at least {vlm_sampling.MIN_STEP} seconds.",
+        )
     if s.start < 0 or s.start >= max(duration, _SLACK):
         raise _invalid(
             "start", f"From must be within the video (0 to {duration:.1f} s)."
@@ -205,7 +214,7 @@ def check_sampling(s: Sampling, duration: float) -> None:
     if s.moments is not None:
         if not s.moments:
             raise _invalid("moments", "List at least one moment.")
-        if any(t < 0 or t > duration + _SLACK for t in s.moments):
+        if not all(0 <= t <= duration + _SLACK for t in s.moments):
             raise _invalid(
                 "moments", f"Every moment must be within 0 to {duration:.1f} s."
             )
