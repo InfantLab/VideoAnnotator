@@ -46,10 +46,11 @@ DEFAULT_PROMPT = (
 )
 
 # A one-word answer from a categorical question (TOUCH, NO, ...) becomes the
-# label; anything longer is kept as text, so a description that happens to
-# contain "no" isn't read as the answer NO.
+# label, also after "Answer:" or the like; anything longer is kept as text, so
+# a description that happens to contain "no" isn't read as the answer NO.
 _LABEL_RE = re.compile(
-    r"^\W*(NO_TOUCH|TOUCH|MATERNAL_TOUCH|INFANT_TOUCH|BOTH_TOUCH|YES|NO)\W*$",
+    r"^\W*(?:(?:final\s+)?(?:answer|classification|label)\s*:)?"
+    r"\W*(NO_TOUCH|TOUCH|MATERNAL_TOUCH|INFANT_TOUCH|BOTH_TOUCH|YES|NO)\W*$",
     re.IGNORECASE,
 )
 

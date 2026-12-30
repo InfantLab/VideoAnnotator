@@ -287,7 +287,13 @@ def record_capabilities(
 
 
 def key_for(db: Session, base_url: str) -> str | None:
-    server = server_for_url(db, base_url)
+    try:
+        server = server_for_url(db, base_url)
+    except SQLAlchemyError:
+        # A database from before spec 033 that the server hasn't upgraded
+        # (`videoannotator process` without it): a stored key can still apply.
+        db.rollback()
+        server = None
     env = server.get("api_key_env") if server else None
     if env:
         # Before the key is first used, so no process can log it unredacted.
@@ -306,13 +312,8 @@ def _own_session() -> Session:
 
 def key_for_url(base_url: str) -> str | None:
     """`key_for` through a session of its own, for a run outside a request."""
-    try:
-        with _own_session() as db:
-            return key_for(db, base_url)
-    except SQLAlchemyError:
-        # A database from before spec 033 that the server hasn't upgraded
-        # (`videoannotator process` without it): a stored key can still apply.
-        return secrets_store.read_model_server_key(base_url)
+    with _own_session() as db:
+        return key_for(db, base_url)
 
 
 def capabilities_for_url(base_url: str) -> dict[str, Any] | None:

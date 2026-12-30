@@ -39,6 +39,10 @@ people should update.
   failed sample, or as an answer if only its token counts were odd.
 - **Checking a server that lists its models but refuses the key for one** says so, instead of
   failing with an internal error.
+- **"Answer: TOUCH" is the label TOUCH again**, as is a one-word answer after "Classification:",
+  "Label:" or "Final answer:". Since 1.7.0 only a bare one-word first line became the label, so that
+  "No people are visible" isn't read as NO; that hasn't changed. Runs made with 1.7.0 whose
+  model answers this way kept the whole reply as text: run them again to get labels.
 - **`OLLAMA_BASE_URL` without `http://`**, such as `localhost:11434`, works in the viewer again.
 - **An endless loop on some sampling numbers.** An infinite or vanishingly small "sample every", or a
   "from" that isn't a number, kept Ask AI or a `vlm_annotation` run adding sample points until
@@ -53,6 +57,11 @@ people should update.
 - **The citation DOI is the one for all versions** (10.5281/zenodo.16961750), which leads to the
   newest release. The README, `CITATION.cff` and the viewer's footer gave the DOI of one release
   from 2025.
+- **A note missing from 1.7.0: a remote `OLLAMA_BASE_URL` needs the remote-servers switch too.** If
+  the default Ollama server is outside this computer and the local network (Tailscale's 100.x
+  addresses count as outside), runs are refused until an administrator switches remote servers
+  on in Settings → Model servers and the address is confirmed in Ask AI. This is deliberate:
+  frames of participants shouldn't leave without someone deciding so.
 - Questions go to GitHub Issues: the README linked to GitHub Discussions, which isn't switched on.
 
 ## [1.7.0] - 2026-12-18
