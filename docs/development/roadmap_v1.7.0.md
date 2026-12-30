@@ -238,6 +238,8 @@ seam, API fuzzing, mutation reports, and the coverage gate.
 - [x] Tag `v1.7.0`, GitHub release, Zenodo DOI, `CITATION.cff` updated. Released 2026-12-18 (PR #14 →
       `58f88e5`; Zenodo 10.5281/zenodo.25384839; image `ghcr.io/infantlab/videoannotator:1.7.0`).
       PyPI refused the name `videoannotator` as too similar to `video-annotator`: still to settle.
+- [x] v1.7.1, security and review fixes, released 2026-12-30 (PRs #15 and #17 → `3e12302`; Zenodo
+      10.5281/zenodo.25792752).
 - [ ] Announce: mailing lists, webinar, conference tutorial.
 
 ---
