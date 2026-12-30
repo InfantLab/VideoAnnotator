@@ -349,7 +349,9 @@ def default_ollama_base_url() -> str:
     Not `OLLAMA_HOST`: that is Ollama's own *listen* address (commonly
     `0.0.0.0:11434` on the host), not something to connect to.
     """
-    return os.environ.get(OLLAMA_BASE_URL_ENV, "").strip() or DEFAULT_OLLAMA_BASE_URL
+    url = os.environ.get(OLLAMA_BASE_URL_ENV, "").strip() or DEFAULT_OLLAMA_BASE_URL
+    # The ollama client takes `host:port`; everything else here needs a scheme.
+    return url if "://" in url else f"http://{url}"
 
 
 def print_config() -> None:

@@ -9,14 +9,11 @@ from __future__ import annotations
 
 from typing import Any, Literal, Protocol
 
+from .ollama_client import KeyRefusedError as KeyRefusedError
 from .ollama_client import OllamaUnavailableError, VLMCallResult
 
 Backend = Literal["ollama", "openai_compatible"]
 BACKENDS: tuple[Backend, ...] = ("ollama", "openai_compatible")
-
-
-class KeyRefusedError(RuntimeError):
-    """The model server refused the key (401/403). Never retried: a run stops."""
 
 
 class ModelServerUnavailableError(OllamaUnavailableError):
@@ -80,7 +77,9 @@ def make_client(
         from .ollama_client import OllamaVLMClient
 
         ollama_class = OllamaVLMClient
-    client: VLMClient = ollama_class(base_url=base_url, timeout=timeout)
+    # Only when there is one: most Ollama servers have none.
+    key = {"api_key": api_key} if api_key else {}
+    client: VLMClient = ollama_class(base_url=base_url, timeout=timeout, **key)
     return client
 
 
@@ -141,6 +140,11 @@ def check_server(
     message and hint, and a better address or kind when one would work."""
     base = base_url.rstrip("/")
     root = _host_root(base)
+    refused = {
+        "outcome": "key_refused",
+        "message": "The server refused the key.",
+        "hint": "Check the key, or the environment variable named for it.",
+    }
     out: dict[str, Any] = {
         "outcome": "models",
         "message": "",
@@ -152,8 +156,11 @@ def check_server(
         "video": None,
     }
     if kind == "ollama":
-        status, body = _get(f"{base}/api/tags", None)
+        status, body = _get(f"{base}/api/tags", api_key)
         models = _ollama_models(status, body)
+        if status in (401, 403):
+            out.update(refused)
+            return out
         if models is None and status is not None:
             other = _openai_models(*_get(f"{base}/models", api_key))
             if other is None:
@@ -166,11 +173,7 @@ def check_server(
         status, body = _get(f"{base}/models", api_key)
         models = _openai_models(status, body)
         if status in (401, 403):
-            out.update(
-                outcome="key_refused",
-                message="The server refused the key.",
-                hint="Check the key, or the environment variable named for it.",
-            )
+            out.update(refused)
             return out
         if models is None and status is not None:
             if not base.endswith("/v1"):
@@ -225,6 +228,16 @@ def check_server(
     if model and kind == "openai_compatible":
         from .openai_client import OpenAICompatibleVLMClient
 
-        takes_video, _ = OpenAICompatibleVLMClient(base, 30, api_key).probe_video(model)
+        try:
+            takes_video, _ = OpenAICompatibleVLMClient(base, 30, api_key).probe_video(
+                model
+            )
+        except KeyRefusedError:
+            # Some servers list their models to anyone, or limit a key to some.
+            out.update(
+                refused,
+                message=f"The server lists its models, but refused the key for {model}.",
+            )
+            return out
         out["video"] = takes_video
     return out

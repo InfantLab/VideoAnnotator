@@ -29,7 +29,7 @@ authors:
 license: "MIT"
 repository-code: "https://github.com/InfantLab/VideoAnnotator"
 version: "1.7.1"
-date-released: "2026-12-29"
+date-released: "2026-12-30"
 doi: "10.5281/zenodo.16961750"
 identifiers:
   - type: doi

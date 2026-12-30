@@ -77,7 +77,8 @@ is set. Response includes the warning text the viewer shows (one source for the 
   `REMOTE_NOT_CONFIRMED`.
 - `require_model` uses the backend's client. Ollama keeps its codes (503 `OLLAMA_UNREACHABLE`,
   422 `MODEL_NOT_PULLED`, Principle V); OpenAI-compatible servers give 503
-  `MODEL_SERVER_UNREACHABLE`, 422 `MODEL_NOT_FOUND` ("The server lists: …"), 401 `KEY_REFUSED`.
+  `MODEL_SERVER_UNREACHABLE`, 422 `MODEL_NOT_FOUND` ("The server lists: …"), 502 `KEY_REFUSED` (401 until
+  v1.7.1, which the viewer read as its own key being refused).
 - `GET /ask/endpoint?base_url=` unchanged, plus `sendable` and `before_switch`.
 
 ### `POST /api/v1/ask/suggest-shape`

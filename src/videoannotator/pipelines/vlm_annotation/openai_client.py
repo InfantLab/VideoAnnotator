@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 
 from .clients import KeyRefusedError, ModelServerUnavailableError, WrongKindError
-from .ollama_client import VLMCallResult
+from .ollama_client import KEY_REFUSED_MESSAGE, VLMCallResult
 
 # Tests put a fake server's transport here; None means the network.
 DEFAULT_TRANSPORT: httpx.BaseTransport | None = None
@@ -35,7 +35,6 @@ _SCHEMA_REFUSED = re.compile(
 
 IMAGES_REFUSED_MESSAGE = "This model doesn't accept images."
 VIDEO_REFUSED_MESSAGE = "This model or server doesn't take video."
-KEY_REFUSED_MESSAGE = "The model server refused the key."
 # Internal: the server rejected `response_format`; chat() retries without it.
 _SCHEMA_REFUSED_ERROR = "response_format refused"
 
@@ -328,13 +327,17 @@ class OpenAICompatibleVLMClient:
             body = response.json()
             message = body["choices"][0]["message"]
         except (ValueError, KeyError, IndexError, TypeError):
+            message = None
+        if not isinstance(message, dict):
             return _failed("the model server's reply had no answer in it", dt)
         content = message.get("content")
         if isinstance(content, list):
-            content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
+            content = "".join(
+                str(p.get("text") or "") for p in content if isinstance(p, dict)
+            )
         reasoning = message.get("reasoning_content") or message.get("reasoning")
-        usage = body.get("usage") or {}
-        timings = body.get("timings") or {}
+        usage = _dict(body.get("usage"))
+        timings = _dict(body.get("timings"))
         tokens_per_sec = timings.get("predicted_per_second")
         fingerprint = body.get("system_fingerprint")
         return VLMCallResult(
@@ -342,14 +345,26 @@ class OpenAICompatibleVLMClient:
             thinking=str(reasoning or ""),
             total_time=dt,
             load_time=None,
-            prompt_tokens=int(usage.get("prompt_tokens") or 0),
-            resp_tokens=int(usage.get("completion_tokens") or 0),
+            prompt_tokens=_count(usage.get("prompt_tokens")),
+            resp_tokens=_count(usage.get("completion_tokens")),
             tokens_per_sec=float(tokens_per_sec)
             if isinstance(tokens_per_sec, int | float)
             else None,
             error=None,
             system_fingerprint=str(fingerprint) if fingerprint else None,
         )
+
+
+def _dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _count(value: Any) -> int:
+    """A token count, or 0: a server's odd bookkeeping mustn't lose its answer."""
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 def _grey_jpeg() -> bytes:

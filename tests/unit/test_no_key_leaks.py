@@ -14,6 +14,7 @@ from tests.fixtures.synthetic_video import SyntheticVideoSpec, write_synthetic_v
 from videoannotator import secrets_store
 from videoannotator.api.database import get_storage_backend, reset_storage_backend
 from videoannotator.api.main import app
+from videoannotator.api.middleware.auth import validate_api_key
 from videoannotator.batch.job_execution import run_job_pipelines
 from videoannotator.batch.result_files import job_folder
 from videoannotator.database import database as db_module
@@ -79,7 +80,12 @@ def test_the_key_goes_nowhere_but_the_header(source, video, monkeypatch, caplog)
         monkeypatch.setenv("LAB_GPU_KEY", key)
         add["api_key_env"] = "LAB_GPU_KEY"
 
-    responses = [client.post("/api/v1/model-servers", json=add)]
+    # Naming a variable is for administrators.
+    app.dependency_overrides[validate_api_key] = lambda: {"id": "a", "is_admin": True}
+    try:
+        responses = [client.post("/api/v1/model-servers", json=add)]
+    finally:
+        app.dependency_overrides.pop(validate_api_key, None)
     server_id = responses[0].json()["id"]
     body = {
         "video_path": video,

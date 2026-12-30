@@ -7,10 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.7.1] - 2026-12-29
+## [1.7.1] - 2026-12-30
 
-Four fixes to v1.7.0, one of them to do with security. Labs that share one server between several
-people and have saved a key for a model server should update.
+Fixes to v1.7.0, four of them to do with security. Labs that share one server between several
+people should update.
 
 ### Security
 
@@ -19,9 +19,31 @@ people and have saved a key for a model server should update.
   the listed server's key to that other address, so anyone who could sign in could have it sent
   to a server of their choosing. The key is now looked up by the address being checked. `id` is
   still accepted and no longer affects which key is used.
+- **Only an administrator can have a model server's key come from an environment variable.** Anyone
+  who could use the server could name any variable in its environment, such as `HF_TOKEN`, and
+  have its value sent to an address of their choosing. Without sign-in, use
+  `videoannotator model-servers add … --key-env` on the server's computer. Servers already set up
+  this way keep working: check in Settings → Model servers that you recognise each one.
+- **A model server can be changed or removed only by whoever added it or an administrator.** Anyone
+  signed in could replace its key or remove it. Anyone signed in can still add a local one.
+- **A key from an environment variable is kept out of the logs after a restart too**, not only
+  until the server that added it stopped.
 
 ### Fixed
 
+- **A model server refusing its key no longer looks like VideoAnnotator refusing yours.** The API
+  answers 502 `KEY_REFUSED` instead of 401, which the viewer took to mean you had to sign in again.
+- **A key saved for an Ollama server is sent to it**, for Ollama behind a proxy that asks for one.
+  It was stored, shown as set, and never used.
+- **One malformed reply from an OpenAI-compatible server no longer ends the run**: it counts as one
+  failed sample, or as an answer if only its token counts were odd.
+- **Checking a server that lists its models but refuses the key for one** says so, instead of
+  failing with an internal error.
+- **"Answer: TOUCH" is the label TOUCH again**, as is a one-word answer after "Classification:",
+  "Label:" or "Final answer:". Since 1.7.0 only a bare one-word first line became the label, so that
+  "No people are visible" isn't read as NO; that hasn't changed. Runs made with 1.7.0 whose
+  model answers this way kept the whole reply as text: run them again to get labels.
+- **`OLLAMA_BASE_URL` without `http://`**, such as `localhost:11434`, works in the viewer again.
 - **An endless loop on some sampling numbers.** An infinite or vanishingly small "sample every", or a
   "from" that isn't a number, kept Ask AI or a `vlm_annotation` run adding sample points until
   memory ran out. An infinite `clip_fps` did the same to a run that sends clips. Such numbers are
@@ -35,6 +57,11 @@ people and have saved a key for a model server should update.
 - **The citation DOI is the one for all versions** (10.5281/zenodo.16961750), which leads to the
   newest release. The README, `CITATION.cff` and the viewer's footer gave the DOI of one release
   from 2025.
+- **A note missing from 1.7.0: a remote `OLLAMA_BASE_URL` needs the remote-servers switch too.** If
+  the default Ollama server is outside this computer and the local network (Tailscale's 100.x
+  addresses count as outside), runs are refused until an administrator switches remote servers
+  on in Settings → Model servers and the address is confirmed in Ask AI. This is deliberate:
+  frames of participants shouldn't leave without someone deciding so.
 - Questions go to GitHub Issues: the README linked to GitHub Discussions, which isn't switched on.
 
 ## [1.7.0] - 2026-12-18
