@@ -25,7 +25,7 @@ function Write-Step {
     if (-not $script:Silent) { Write-Host $Text }
 }
 
-if ($release -eq '@VERSION@') {
+if ($release.StartsWith('@')) {
     $base = "https://github.com/$github/releases/latest/download"
 } elseif ($release.StartsWith('v')) {
     $base = "https://github.com/$github/releases/download/$release"

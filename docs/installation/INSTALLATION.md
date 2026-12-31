@@ -77,6 +77,9 @@ videoannotator-start update           # the newest version; folders, results, mo
 videoannotator-start logs             # VideoAnnotator's recent log, for a bug report
 ```
 
+If it says "development launcher" when it starts, the launcher is from before 1.7.3 and can't update
+itself: run the one-line installer above once more. Everything is kept.
+
 Settings in the viewer lists the shared folders too, with **Stop sharing** (it takes effect the next
 time VideoAnnotator starts). If videos are being processed when a change needs a restart, it asks
 whether to wait for them.

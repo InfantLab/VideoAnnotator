@@ -242,9 +242,10 @@ seam, API fuzzing, mutation reports, and the coverage gate.
       10.5281/zenodo.25792752).
 - [x] v1.7.2, fixes from filming the tutorial, released 2026-12-31 (PR #18 → `357cfa6`; Zenodo
       10.5281/zenodo.25841208).
-- [ ] The released launcher thinks it is a development copy: the release job's `sed` replaces
-      `@VERSION@` in its comparisons too. It runs `:latest` instead of its own version, says
-      "development launcher", and `update` never updates the launcher itself. In every release so far.
+- [x] v1.7.3, the launcher runs its own version and updates itself. Up to v1.7.2 the release job's
+      `sed` replaced `@VERSION@` in the launcher's comparisons too, so it took itself for a
+      development copy. Tested now on the stamped files (`launcher/stamp.sh`,
+      `tests/launcher/stamped.bats`).
 - [ ] Announce: mailing lists, webinar, conference tutorial.
 
 ---

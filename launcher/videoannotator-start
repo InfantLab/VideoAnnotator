@@ -598,7 +598,8 @@ va_http() {
         if [ -n "${2:-}" ]; then
             curl -fsS --max-time 10 -H "Authorization: Bearer $2" "$1" 2>/dev/null
         else
-            curl -fsS --max-time 10 "$1" 2>/dev/null
+            # -L: GitHub redirects its release downloads.
+            curl -fsSL --max-time 10 "$1" 2>/dev/null
         fi
     else
         if [ -n "${2:-}" ]; then
@@ -740,10 +741,15 @@ va_restart() {
 # Commands
 # ---------------------------------------------------------------------------
 
+# Whether this is a source checkout's launcher. Never compared with the whole
+# placeholder: release CI replaces that everywhere, here too, and then every
+# released launcher took itself for a development one (up to 1.7.2).
+va_is_development() { case "$VA_VERSION" in @*) return 0 ;; *) return 1 ;; esac; }
+
 va_image_default() {
     if [ -n "${VA_OPT_IMAGE:-}" ]; then
         VA_IMAGE=$VA_OPT_IMAGE
-    elif [ "$VA_VERSION" = "@VERSION@" ]; then
+    elif va_is_development; then
         VA_IMAGE=${VA_S_IMAGE:-$VA_IMAGE_REPO:latest}
     else
         # Pinned to the launcher's own version: the two always move together.
@@ -753,7 +759,7 @@ va_image_default() {
 
 # Pull, start, wait, connect, save. Uses the settings as they are.
 va_launch() {
-    if [ "$VA_VERSION" = "@VERSION@" ] && [ -z "${VA_OPT_IMAGE:-}" ]; then
+    if va_is_development && [ -z "${VA_OPT_IMAGE:-}" ]; then
         va_say "(development launcher: running $VA_IMAGE)"
     fi
     va_split_shares
@@ -965,6 +971,7 @@ va_latest_release() {
 va_install_release() {
     va_installer="${TMPDIR:-/tmp}/videoannotator-install.$$.sh"
     va_http "https://github.com/$VA_GITHUB/releases/download/$1/install.sh" > "$va_installer" || return 1
+    [ -s "$va_installer" ] || return 1
     VA_RELEASE=$1 sh "$va_installer" --no-shortcut --quiet
     va_rc=$?
     rm -f "$va_installer"
@@ -973,7 +980,7 @@ va_install_release() {
 
 va_cmd_update() {
     va_engine_detect || exit 1
-    if [ "${1:-}" != --continue ] && [ "$VA_VERSION" != "@VERSION@" ]; then
+    if [ "${1:-}" != --continue ] && ! va_is_development; then
         va_latest=$(va_latest_release || true)
         if [ -n "$va_latest" ] && va_newer "$va_latest" "$VA_VERSION"; then
             va_say "Updating the start-up program to $va_latest..."
