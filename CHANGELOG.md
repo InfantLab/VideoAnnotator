@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Starting a run on a large folder is faster**, most of all on Windows. The run's `run.json` is
+  written once for the whole run, not once for every video. If it can't be written (a full disk,
+  say), the run is refused with the reason, instead of being created with no videos.
+
 ## [1.7.1] - 2026-12-30
 
 Fixes to v1.7.0, four of them to do with security. Labs that share one server between several
