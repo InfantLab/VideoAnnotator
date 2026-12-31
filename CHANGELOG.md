@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Speaker turns work straight after installing them from the viewer.** They failed on every video
+  with "pyannote.core required for RTTM export" until the server was restarted.
 - **Starting a run on a large folder is faster**, most of all on Windows. The run's `run.json` is
   written once for the whole run, not once for every video. If it can't be written (a full disk,
   say), the run is refused with the reason, instead of being created with no videos.

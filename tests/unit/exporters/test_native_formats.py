@@ -1,6 +1,8 @@
 """Unit tests for native format exporters (COCO, WebVTT, RTTM, TextGrid)."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -331,6 +333,47 @@ class TestExportRTTMDiarization:
         assert "SPEAKER_01" in content
         assert "SPEAKER_02" in content
         assert "SPEAKER" in content  # RTTM format keyword
+
+    def test_works_when_pyannote_is_installed_after_import(self, tmp_path):
+        """The audio extra can be installed while the server runs, after the
+        exporters were loaded without it. A subprocess, so that the module is
+        first loaded with pyannote.core missing."""
+        script = """
+import sys, types
+
+sys.modules["pyannote.core"] = None  # import raises ImportError
+from videoannotator.exporters import native_formats as nf
+
+segments = [{"start": 0.0, "end": 1.0, "speaker_id": "SPK1"}]
+try:
+    nf.export_rttm_diarization(segments, sys.argv[1])
+except ImportError as e:
+    assert "pyannote.core required" in str(e)
+else:
+    raise AssertionError("expected ImportError without pyannote.core")
+
+
+class Annotation(dict):
+    def __init__(self, uri):
+        super().__init__()
+
+    def write_rttm(self, f):
+        f.write(" ".join(self.values()))
+
+
+core = types.ModuleType("pyannote.core")
+core.Annotation = Annotation
+core.Segment = lambda start, end: (start, end)
+sys.modules.setdefault("pyannote", types.ModuleType("pyannote"))
+sys.modules["pyannote.core"] = core
+nf.export_rttm_diarization(segments, sys.argv[1])
+"""
+        out = tmp_path / "out.rttm"
+        done = subprocess.run(
+            [sys.executable, "-c", script, str(out)], capture_output=True, text=True
+        )
+        assert done.returncode == 0, done.stderr
+        assert out.read_text() == "SPK1"
 
 
 # ---------------------------------------------------------------------------
