@@ -1,9 +1,10 @@
 import { AlertTriangle, Shuffle } from 'lucide-react';
-import { readJson, reasoningOf } from '@/lib/answerColours';
+import { readJson, reasoningOf, valueWords } from '@/lib/answerColours';
 import { alignRows, framesSentNote, repeatsDiffer } from '@/lib/ask';
 import { formatClock } from '@/lib/lanes';
 import { cn } from '@/lib/utils';
 import type { AskAnswer } from '@/types/ask';
+import { Misfit } from './Misfit';
 
 export interface AnswerColumn {
   key: string;
@@ -44,20 +45,12 @@ function AnswerCell({ answers, frames, colour }: { answers: AskAnswer[]; frames:
           skipped
         </span>
       ) : last.fit === false ? (
-        <span className="text-amber-700 dark:text-amber-400" data-testid="misfit">
-          Didn't fit: {last.fit_problem}
-          {last.raw_response && (
-            <details className="text-xs text-muted-foreground" onClick={(e) => e.stopPropagation()}>
-              <summary className="cursor-pointer">the reply</summary>
-              <span className="whitespace-pre-wrap">{last.raw_response}</span>
-            </details>
-          )}
-        </span>
+        <Misfit answer={last} />
       ) : fields ? (
         <span className="flex flex-col" data-testid="answer-fields">
           {Object.entries(fields).map(([name, value]) => (
             <span key={name} className="text-xs">
-              <span className="text-muted-foreground">{name}</span> <span className="font-medium">{String(value)}</span>
+              <span className="text-muted-foreground">{name}</span> <span className="font-medium">{valueWords(value)}</span>
             </span>
           ))}
           {read && (

@@ -27,7 +27,7 @@ the video: play, the time, a seek bar, previous and next event, and speed.
 
 There is one track per kind of result the video has, and none for results it hasn't: Speech,
 Speakers (a row per speaker), People (a row per tracked person, with the label the pipeline gave),
-Faces (when faces were seen, and a **count** row: faces per sampled frame), Emotion, Scenes, Ask
+Faces (when faces were seen, and a **count** row: faces per sampled frame), Emotion (a row per person, each emotion a labelled block in its own colour), Scenes, Ask
 AI, Action units, Head pose, Gaze, and **People · box area (not movement)**. A result the viewer
 has no track for gets a track named after its pipeline and measure, never dropped. Hover a track's or
 a row's name to see what it shows and which pipeline made it.

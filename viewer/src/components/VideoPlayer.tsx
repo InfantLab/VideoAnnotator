@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useRef, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StandardAnnotationData, OverlaySettings, COCOPersonAnnotation, WebVTTCue, RTTMSegment, SceneAnnotation, LAIONFaceAnnotation, COCO_SKELETON_CONNECTIONS, YOLO_POSE_PALETTE, YOLO_LIMB_COLORS, YOLO_KEYPOINT_COLORS, OpenFace3ActionUnit, OpenFace3ActionUnits } from '@/types/annotations';
+import { emotionColour } from '@/lib/emotionColours';
 import { getDominantEmotion } from '@/lib/parsers/face';
 import { sampledAtTime } from '@/lib/sampledAtTime';
 import { kindColour, RESULT_KINDS, trackColours } from '@/lib/resultKinds';
@@ -340,8 +341,9 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
         const scaledY = y * scaleY;
         const scaledHeight = height * scaleY;
         
-        // Position emotion label below face box
-        const labelY = scaledY + scaledHeight + 25;
+        // Position emotion label below face box,
+        // but never past the bottom of the picture.
+        const labelY = Math.min(scaledY + scaledHeight + 25, ctx.canvas.height - 4);
         const emotionText = `${dominantEmotion.emotion}: ${(dominantEmotion.score * 100).toFixed(1)}%`;
         
         // Measure text width for background
@@ -350,9 +352,9 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
 
         // Draw background
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
-        ctx.fillRect(scaledX, labelY - 15, textWidth + 8, 18);
+        ctx.fillRect(scaledX, labelY - 15, textWidth + 22, 18);
 
-        // Draw emotion text with color based on emotion type
+        // The word in white, beside the emotion's colour on the timeline
         const emotionColors: Record<string, string> = {
           'pleasure_ecstasy': 'hsl(60, 70%, 60%)',  // Yellow
           'astonishment_surprise': 'hsl(30, 70%, 60%)', // Orange
@@ -364,8 +366,10 @@ export const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
           'embarrassment': 'hsl(15, 70%, 60%)' // Red-orange
         };
 
-        ctx.fillStyle = emotionColors[dominantEmotion.emotion] || 'hsl(180, 70%, 60%)';
-        ctx.fillText(emotionText, scaledX + 4, labelY - 3);
+        ctx.fillStyle = emotionColour(dominantEmotion.emotion) ?? emotionColors[dominantEmotion.emotion] ?? 'hsl(180, 70%, 60%)';
+        ctx.fillRect(scaledX + 4, labelY - 11, 10, 10);
+        ctx.fillStyle = 'white';
+        ctx.fillText(emotionText, scaledX + 18, labelY - 3);
       });
     }, [overlaySettings.emotions, getCurrentFaceData, dimensions]);
 

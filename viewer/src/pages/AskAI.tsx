@@ -49,6 +49,8 @@ import { chooseMoments, clipSettings, MIN_STEP, samplePoints, samplingToConfig }
 import { askWizardStart } from '@/lib/wizardStart';
 import { runState } from '@/lib/runTarget';
 import { cleanShape, shapeProblem, withShapeSentence } from '@/lib/answerShape';
+import type { ExampleQuestion } from '@/lib/askExamples';
+import { Misfit } from '@/components/ask/Misfit';
 import { KIND_SHORT, MODEL_SERVERS_QUERY_KEY } from '@/lib/modelServers';
 import {
   DEFAULT_SAMPLING,
@@ -217,6 +219,12 @@ const AskAI = () => {
   const changeShape = (next: AnswerShape | null) => {
     setQuestion((q) => withShapeSentence(q, answerShape, next));
     setAnswerShape(next);
+  };
+  /** An example brings its own fields: the last question's would be checked against it. */
+  const insertExample = (example: ExampleQuestion) => {
+    const shape = example.shape ?? null;
+    setQuestion(withShapeSentence(example.text, null, shape));
+    setAnswerShape(shape);
   };
   const [samplingKey, setSamplingKey] = useState(0);
   const [restoredId, setRestoredId] = useState<string | null>(null);
@@ -758,6 +766,7 @@ const AskAI = () => {
               <QuestionPanel
                 question={question}
                 onQuestion={setQuestion}
+                onExample={insertExample}
                 model={model}
                 onModel={setModel}
                 servers={servers}
@@ -957,7 +966,7 @@ const AskAI = () => {
                   <p className="text-sm">
                     <span className="text-muted-foreground tabular-nums">{formatClock(featured.answer.t)} </span>
                     {featured.answer.status === 'answered' && featured.answer.fit === false ? (
-                      <span className="text-amber-700 dark:text-amber-400">Didn't fit: {featured.answer.fit_problem}</span>
+                      <Misfit answer={featured.answer} />
                     ) : featured.answer.status === 'answered' && featured.answer.fields ? (
                       <span className="font-semibold">
                         {Object.entries(featured.answer.fields)

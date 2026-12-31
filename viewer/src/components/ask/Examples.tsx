@@ -16,7 +16,8 @@ import { EXAMPLE_QUESTIONS, type ExampleQuestion } from '@/lib/askExamples';
 
 interface ExamplesProps {
   current: string;
-  onInsert: (text: string) => void;
+  /** Sets the question and its fields together. */
+  onInsert: (example: ExampleQuestion) => void;
 }
 
 /** Example questions; replacing a question you've written asks first. */
@@ -27,7 +28,7 @@ export function Examples({ current, onInsert }: ExamplesProps) {
   const choose = (example: ExampleQuestion) => {
     setOpen(false);
     if (current.trim() && current.trim() !== example.text) setPending(example);
-    else onInsert(example.text);
+    else onInsert(example);
   };
 
   return (
@@ -48,7 +49,10 @@ export function Examples({ current, onInsert }: ExamplesProps) {
                   onClick={() => choose(example)}
                 >
                   <span className="font-medium">{example.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{example.text.split('\n').pop()}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{example.text}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {example.shape ? `Fields: ${example.shape.map((f) => f.name).join(', ')}` : 'Free text'}
+                  </span>
                 </button>
               </li>
             ))}
@@ -60,14 +64,14 @@ export function Examples({ current, onInsert }: ExamplesProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Replace your question?</AlertDialogTitle>
             <AlertDialogDescription>
-              The example “{pending?.title}” will replace what you've written. Your earlier tries stay in the history.
+              The example “{pending?.title}” will replace what you've written, and its fields. Your earlier tries stay in the history.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep mine</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (pending) onInsert(pending.text);
+                if (pending) onInsert(pending);
                 setPending(null);
               }}
             >

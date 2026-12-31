@@ -5,12 +5,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { VlmModelPicker } from '@/components/VlmModelPicker';
 import type { ModelServer } from '@/types/ask';
+import type { ExampleQuestion } from '@/lib/askExamples';
 import { Examples } from './Examples';
 import { ServerPicker } from './ServerPicker';
 
 interface QuestionPanelProps {
   question: string;
   onQuestion: (text: string) => void;
+  onExample: (example: ExampleQuestion) => void;
   model: string;
   onModel: (model: string) => void;
   servers: ModelServer[];
@@ -41,7 +43,7 @@ export function QuestionPanel(props: QuestionPanelProps) {
       <div className="space-y-1">
         <div className="flex items-center justify-between">
           <Label htmlFor="ask-question">Question</Label>
-          <Examples current={question} onInsert={props.onQuestion} />
+          <Examples current={question} onInsert={props.onExample} />
         </div>
         <Textarea
           id="ask-question"

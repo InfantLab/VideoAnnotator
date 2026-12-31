@@ -42,6 +42,7 @@ function Values({ field, onChange, label }: { field: AnswerShapeField; onChange:
   };
   return (
     <div className="flex flex-wrap items-center gap-1">
+      <span className="text-xs text-muted-foreground">The answer is one of:</span>
       {values.map((v) => (
         <span key={v} className="inline-flex items-center gap-0.5 rounded-full border bg-muted px-2 py-0.5 text-xs">
           {v}
@@ -53,7 +54,7 @@ function Values({ field, onChange, label }: { field: AnswerShapeField; onChange:
       <Input
         aria-label={label}
         className="h-7 w-36 text-xs"
-        placeholder="add a value"
+        placeholder="add an answer"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={add}

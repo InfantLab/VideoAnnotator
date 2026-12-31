@@ -24,6 +24,17 @@ describe('misfits', () => {
     expect(screen.getByText('TOUCH')).toBeInTheDocument();
   });
 
+  it("shows what the model said when it answers with parts, and what to do", () => {
+    const parts = {
+      ...misfit,
+      fit_problem: 'person: [{"age": "adult"}] is not one of age, action',
+      raw_response: '```json\n{"scene": "a living room", "person": [{"age": "adult", "action": "smiling"}, {"age": "infant", "action": "held"}]}\n```',
+    };
+    render(<AnswersTable columns={[{ key: 'e', title: 'q', subtitle: '', answers: [parts], frames: 1 }]} highlight={null} onSeek={() => undefined} />);
+    expect(screen.getByTestId('misfit-reply')).toHaveTextContent('person age adult, action smiling; age infant, action held');
+    expect(screen.getByTestId('misfit')).toHaveTextContent('a field holds one answer');
+  });
+
   it('the tally counts misfits apart from the values', () => {
     render(<Tally answers={[fits, misfit, misfit]} />);
     // Field by field (UAT #24).

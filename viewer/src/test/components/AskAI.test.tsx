@@ -205,7 +205,26 @@ describe('Ask AI', () => {
       await userEvent.click(screen.getByRole('button', { name: /Examples/ }));
       await userEvent.click(await screen.findByText('Touch'));
       await userEvent.click(await screen.findByRole('button', { name: 'Replace' }));
-      expect((question as HTMLTextAreaElement).value).toContain('touching, not touching');
+      expect((question as HTMLTextAreaElement).value).toContain('Answer as JSON with "Touching": "yes" or "no".');
+      expect((question as HTMLTextAreaElement).value).not.toContain('at the caregiver');
+    });
+
+    it("an example brings its own fields, never leaving the last question's", async () => {
+      renderAsk();
+      await screen.findByLabelText('Question');
+      const pick = async (title: string) => {
+        await userEvent.click(screen.getByRole('button', { name: /Examples/ }));
+        await userEvent.click(await screen.findByText(title));
+      };
+      await pick('Scene and people');
+      expect(screen.getAllByTestId('shape-field')).toHaveLength(4);
+      await pick('Gaze');
+      await userEvent.click(await screen.findByRole('button', { name: 'Replace' }));
+      expect(screen.getAllByTestId('shape-field')).toHaveLength(1);
+      expect(screen.getByLabelText('Field 1 name')).toHaveValue('Infant gaze');
+      await pick('Describe');
+      await userEvent.click(await screen.findByRole('button', { name: 'Replace' }));
+      expect(screen.queryAllByTestId('shape-field')).toHaveLength(0);
     });
   });
 

@@ -12,6 +12,7 @@ import { RunMenu, type RunControls } from '@/components/lanes/RunMenu';
 import { TimeAxis } from '@/components/lanes/TimeAxis';
 import {
   LANE_HEADER_WIDTH,
+  ROW_HEIGHT,
   ZOOM_STEP,
   eventAt,
   formatClockTenths,
@@ -70,7 +71,8 @@ function rowAt(lane: Lane, y: number): LaneRow | null {
 
 function HoverCard({ hover }: { hover: Hover }) {
   const { lane, row, event } = hover;
-  const end = event.end !== null && event.end !== event.start ? `–${formatClockTenths(event.end)}` : '';
+  // A category block is held to the next sample; what was measured is its start.
+  const end = row.form !== 'category' && event.end !== null && event.end !== event.start ? `–${formatClockTenths(event.end)}` : '';
   return (
     <div
       role="tooltip"
@@ -334,7 +336,24 @@ export function LaneTimeline({
                   ) : collapsed ? (
                     <div style={{ height: laneHeight(lane, true) }} />
                   ) : (
-                    <LaneCanvas lane={lane} view={view} width={width} selectedRow={selectedRow} />
+                    <>
+                      <LaneCanvas lane={lane} view={view} width={width} selectedRow={selectedRow} />
+                      {lane.legend && (
+                        <ul
+                          className="flex items-center gap-3 overflow-hidden px-1 text-[10px] text-muted-foreground"
+                          style={{ height: ROW_HEIGHT }}
+                          aria-label={`${lane.label} colours`}
+                          data-testid="lane-legend"
+                        >
+                          {lane.legend.map(({ label, colour }) => (
+                            <li key={label} className="flex shrink-0 items-center gap-1">
+                              <span className="h-2 w-2 rounded-sm" style={{ background: colour }} aria-hidden="true" />
+                              {label}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The emotion timeline can be read at a glance.** Each person has a row, and each emotion is a
+  labelled block in its own colour, with a legend; the label on the video uses the same colour.
+  A row is empty where that person's face wasn't analysed.
+- **An Ask AI answer that doesn't fit its fields shows what the model said first**, then why it
+  didn't fit. When the model gives several parts for one field, it says to make a field for each.
+
 ### Fixed
 
+- **Ask AI's examples fill in the fields**, not only the question. The previous question's fields
+  used to stay, and the new answers were checked against them.
 - **Speaker turns work straight after installing them from the viewer.** They failed on every video
   with "pyannote.core required for RTTM export" until the server was restarted.
 - **DeepFace's emotion labels show on the video again.** With Emotion switched on they were never
