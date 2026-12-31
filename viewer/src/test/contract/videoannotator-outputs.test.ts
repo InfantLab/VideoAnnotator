@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseElanFile } from '@/lib/parsers/elan';
 import { detectFileType, mergeAnnotationData } from '@/lib/parsers/merger';
+import { getDominantEmotion } from '@/lib/parsers/face';
 
 const CURRENT = path.resolve(__dirname, '../../../../tests/fixtures/viewer_contract');
 // The same outputs as made before spec 017 added provenance records.
@@ -119,6 +120,16 @@ describe.each([
     expect(data.speech_recognition?.length).toBeGreaterThan(0);
     expect(data.speaker_diarization?.length).toBeGreaterThan(0);
     expect(data.vlm_annotations?.length).toBeGreaterThan(0);
+  });
+
+  it('finds the emotion to write on the video for each DeepFace face', async () => {
+    const { data } = await loadLikeArtifactsZip();
+    const annotated = JSON.parse(
+      readFileSync(path.join(FIXTURES, 'demo_clip_face_detections.json'), 'utf8'),
+    ).annotations.map((a: { emotion: string }) => a.emotion);
+
+    expect(annotated[0]).toBeTruthy();
+    expect(data.face_analysis!.map((face) => getDominantEmotion(face)?.emotion)).toEqual(annotated);
   });
 
   it('parses timestamps and boxes into the shapes the overlays draw', async () => {
