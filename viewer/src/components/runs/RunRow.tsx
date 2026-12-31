@@ -57,6 +57,12 @@ function RunActions({ run }: { run: RunListItem }) {
               <RotateCcw className="mr-2 h-4 w-4" /> Retry failed videos
             </DropdownMenuItem>
           )}
+          {!run.active && !!run.partly_failed && (
+            // The run's page runs just the failed pipeline again, on just those videos.
+            <DropdownMenuItem onSelect={() => navigate(hrefOf({ run: run.id }))}>
+              <RotateCcw className="mr-2 h-4 w-4" /> What failed, and run it again…
+            </DropdownMenuItem>
+          )}
           {run.active && (
             <DropdownMenuItem onSelect={() => cancel.mutate()}>
               <Square className="mr-2 h-4 w-4" /> Stop

@@ -1,5 +1,6 @@
 /** Shared by the lane timeline (spec 027 R15; spec 028 extends it). */
 import { kindColour, kindOfLane } from '@/lib/resultKinds';
+import { emotionColour } from '@/lib/emotionColours';
 import { kindOf, laneKind, overlayKey, pipelineShortName, type LaneForm, type LaneKind } from '@/lib/laneKinds';
 import type { Row } from '@/lib/table/rows';
 
@@ -106,6 +107,8 @@ export interface LaneEvent {
   row: number;
   /** Samples joined into one presence bar. */
   samples?: number;
+  /** This event's own colour, in a `category` row. */
+  colour?: string;
 }
 
 export interface LaneRow {
@@ -136,6 +139,8 @@ export interface Lane {
   run: RunRef | null;
   form: LaneForm;
   rows: LaneRow[];
+  /** What a `category` lane's colours mean, for blocks too narrow to name. */
+  legend?: { label: string; colour: string }[];
   status: LaneStatus;
   error?: string;
   overlay: string | null;
@@ -240,6 +245,53 @@ interface Group {
   files: Set<string>;
 }
 
+/**
+ * One row per person, holding each sampled expression until the next sample
+ * (or for one interval, where samples are missing). Faces not linked to a
+ * person are told apart only by their place in the frame, so that's how their
+ * rows are named.
+ */
+function emotionRows(group: Group, interval: number | null): LaneRow[] {
+  const kind = kindOfLane(group.kind, group.pipeline);
+  const samples = group.rows.filter(({ row }) => row.measure === 'emotion' && row.label);
+  const times = [...new Set(samples.map(({ row }) => row.start))].sort((a, b) => a - b);
+  const endOf = new Map(
+    times.map((t, i) => [t, withinInterval(times[i + 1] - t, interval) ? times[i + 1] : interval === null ? null : t + interval]),
+  );
+  const others = [...new Set(samples.map(({ row }) => row.label!))].filter((l) => !emotionColour(l)).sort();
+  const colourOf = (label: string) => emotionColour(label) ?? kindColour(kind, others.indexOf(label));
+
+  const unlinked = new Map<number, typeof samples>();
+  for (const s of samples) if (!s.row.track) unlinked.set(s.row.start, [...(unlinked.get(s.row.start) ?? []), s]);
+  const place = new Map<number, number>();
+  let most = 0;
+  for (const faces of unlinked.values()) {
+    faces.sort((a, b) => (a.row.x ?? 0) - (b.row.x ?? 0)).forEach((s, i) => place.set(s.index, i + 1));
+    most = Math.max(most, faces.length);
+  }
+
+  const byKey = new Map<string, LaneEvent[]>();
+  for (const { row, index } of samples) {
+    const key = row.track || `face:${place.get(index)}`;
+    const event = { ...eventOf(row, index), end: endOf.get(row.start) ?? null, colour: colourOf(row.label!) };
+    byKey.set(key, [...(byKey.get(key) ?? []), event]);
+  }
+  return [...byKey]
+    .sort(([a], [b]) => Number(a.startsWith('face:')) - Number(b.startsWith('face:')) || a.localeCompare(b, undefined, { numeric: true }))
+    .map(([key, events], shade) => {
+      const n = key.startsWith('face:') ? key.slice(5) : null;
+      return finishRow({
+        key,
+        label: n === null ? rowLabel('people', key, new Set()) : most > 1 ? `face ${n} from left` : 'face',
+        description: n === null ? undefined : 'Faces not linked to a tracked person, by their place in each frame, so a row can change person',
+        colour: kindColour(kind, shade),
+        form: 'category',
+        events,
+        interval,
+      });
+    });
+}
+
 function buildRows(group: Group): LaneRow[] {
   const { spec } = group;
   // One hue per kind of result; tracks are its shades (UAT #48: every lane's first row was red).
@@ -262,16 +314,16 @@ function buildRows(group: Group): LaneRow[] {
   }
 
   const keyOf = (row: Row): string => {
-    if (group.kind === 'emotion') return row.measure === 'emotion' ? row.label ?? '' : row.measure;
+    if (group.kind === 'emotion') return row.measure;
     if (spec.rowsBy === 'track') return row.track;
     if (spec.rowsBy === 'label') return row.label ?? '';
     return '';
   };
-  const formOf = (key: string): LaneForm =>
-    group.kind === 'emotion' && (key === 'valence' || key === 'arousal') ? 'numeric' : spec.form;
+  const formOf = (): LaneForm => (group.kind === 'emotion' ? 'numeric' : spec.form);
 
   const byKey = new Map<string, { events: LaneEvent[]; labels: Set<string> }>();
   for (const { row, index } of group.rows) {
+    if (group.kind === 'emotion' && row.measure === 'emotion') continue;
     const key = keyOf(row);
     const entry = byKey.get(key) ?? { events: [], labels: new Set<string>() };
     entry.events.push(eventOf(row, index));
@@ -281,7 +333,7 @@ function buildRows(group: Group): LaneRow[] {
   const rows = [...byKey]
     .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
     .map(([key, { events, labels }], shade) => {
-      const form = formOf(key);
+      const form = formOf();
       return finishRow({
         key,
         label: rowLabel(group.kind, key, labels) || spec.label,
@@ -292,6 +344,8 @@ function buildRows(group: Group): LaneRow[] {
         unit: form === 'numeric' ? spec.unit : undefined,
       });
     });
+
+  if (group.kind === 'emotion') return [...emotionRows(group, interval), ...rows];
 
   if (group.kind === 'faces') {
     const counts = new Map<number, { count: number; index: number }>();
@@ -368,6 +422,19 @@ export function buildLanes(
       source: [...group.files],
     };
   });
+
+  for (const lane of lanes) {
+    if (lane.kind !== 'emotion') continue;
+    const colours = new Map<string, string>();
+    for (const r of lane.rows) for (const e of r.events) if (e.colour && e.label) colours.set(e.label, e.colour);
+    if (colours.size) lane.legend = [...colours].sort(([a], [b]) => a.localeCompare(b)).map(([label, colour]) => ({ label, colour }));
+    // A person keeps the name and colour of their People row.
+    const people = lanes.find((l) => l.kind === 'people' && l.run?.id === lane.run?.id);
+    for (const r of lane.rows) {
+      const person = people?.rows.find((p) => p.key === r.key);
+      if (person) Object.assign(r, { label: person.label, colour: person.colour });
+    }
+  }
 
   for (const f of failed) {
     if (lanes.some((l) => l.pipeline === f.pipeline && (l.run?.id ?? '') === f.run)) continue;
@@ -477,7 +544,8 @@ export const rowHeight = (row: Pick<LaneRow, 'form'>): number => (row.form === '
 
 /** More events in view than pixel columns: drawn as density, and labelled so. */
 export function showsDensity(row: LaneRow, view: ViewRange, width: number): boolean {
-  if (row.form === 'numeric' || width <= 0) return false;
+  // A count would hide which label it was, the one thing a category row shows.
+  if (row.form === 'numeric' || row.form === 'category' || width <= 0) return false;
   const [from, to] = visibleSlice(row.events, view, row.maxDuration);
   return to - from > width;
 }
@@ -572,5 +640,7 @@ export function frameRateFromRows(rows: Pick<Row, 'frame' | 'start'>[]): number 
 }
 
 /** A collapsed lane is its label row only (spec 028 US2.1). */
-export const laneHeight = (lane: Pick<Lane, 'rows'>, collapsed = false): number =>
-  collapsed ? ROW_HEIGHT : Math.max(ROW_HEIGHT, lane.rows.reduce((sum, row) => sum + rowHeight(row), 0));
+export const laneHeight = (lane: Pick<Lane, 'rows' | 'legend'>, collapsed = false): number =>
+  collapsed
+    ? ROW_HEIGHT
+    : Math.max(ROW_HEIGHT, lane.rows.reduce((sum, row) => sum + rowHeight(row), lane.legend ? ROW_HEIGHT : 0));

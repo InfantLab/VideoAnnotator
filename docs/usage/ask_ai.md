@@ -71,7 +71,8 @@ vllm serve Qwen/Qwen3-VL-8B-Instruct --limit-mm-per-prompt '{"image": 8, "video"
 
 ## Trying a question
 
-Write the question on the left, or start from an **Example**. Without one, Ask AI
+Write the question on the left, or start from an **Example**, which sets the question and its
+fields together. Without one, Ask AI
 asks a general question: describe the scene, then list each person with an
 approximate age (infant, child or adult) and gender. Say what form the
 answer should take ("Answer with one word: touching or not_touching."): the
@@ -93,9 +94,15 @@ Under the question, **Answer shape** says what the answer is made of:
   (with an optional range) or **short text**. For example `touch` (yes or no)
   and `initiator` (one of adult, child, both, none).
 
+A field holds **one answer**, and the values of **one of a list** are the answers to choose from,
+not parts of an answer. To ask about two people, make a field for each thing you want to know:
+`Adult action` (short text), `Infant action` (short text), `Infant age` (one of a list: under 1,
+1 to 3, older). A single `person` field with the values `age` and `action` tells the model to
+answer with the word "age" or the word "action".
+
 With fields, the model server is asked to answer in exactly that shape, and
 every answer is checked here too. An answer that doesn't fit is shown as
-**Didn't fit**, with the reason and the model's reply; it is counted apart and
+**Didn't fit**, with the model's reply and the reason; it is counted apart and
 drawn in its own mark, never as a value. Each answer's fields become columns
 when you download it.
 
@@ -219,7 +226,8 @@ then **Run Ask AI again on these videos…** reruns just Ask AI, with the run's 
 
 ## Answers out
 
-The panel beside the table counts the distinct answers. Errors and skipped
+The line above the table counts the distinct answers. Short-text fields aren't
+counted, because the model words them afresh each time. Errors and skipped
 samples are counted apart: they are not answers. More than ten different
 answers usually means the question doesn't say which answers are allowed; Ask
 AI suggests saying so.

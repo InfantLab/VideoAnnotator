@@ -121,14 +121,14 @@ export function SamplingControls({ sampling, onChange, count, estimate, video, a
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1">
-          <Label htmlFor="ask-frames" className="text-xs">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="ask-frames" className="shrink-0 text-xs">
             Frames per moment
           </Label>
           <select
             id="ask-frames"
-            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+            className="h-9 min-w-24 max-w-[60%] rounded-md border border-input bg-background px-2 text-sm"
             value={clip ? 'clip' : frames}
             onChange={(e) =>
               e.target.value === 'clip'

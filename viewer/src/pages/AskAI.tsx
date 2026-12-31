@@ -40,7 +40,7 @@ import { useServerCapabilitiesContext } from '@/contexts/ServerCapabilitiesConte
 import { useVlmModels } from '@/hooks/useVlmModels';
 import { useRunAnswers } from '@/hooks/useRunAnswers';
 import { entryLabel, entryTitle, framesSentNote, fullSampling, MAX_SHOWN, nearest, samplingSummary } from '@/lib/ask';
-import { answerColours, colourOf, reasoningOf } from '@/lib/answerColours';
+import { answerColours, colourOf, reasoningOf, valueWords } from '@/lib/answerColours';
 import { parseApiError } from '@/lib/errorHandling';
 import { estimate } from '@/lib/estimate';
 import { saveBlob, zipBlobs } from '@/lib/exports';
@@ -48,7 +48,9 @@ import { formatClock, formatClockTenths } from '@/lib/lanes';
 import { chooseMoments, clipSettings, MIN_STEP, samplePoints, samplingToConfig } from '@/lib/sampling';
 import { askWizardStart } from '@/lib/wizardStart';
 import { runState } from '@/lib/runTarget';
-import { cleanShape, shapeProblem, withShapeSentence } from '@/lib/answerShape';
+import { cleanShape, countedField, shapeProblem, withShapeSentence } from '@/lib/answerShape';
+import type { ExampleQuestion } from '@/lib/askExamples';
+import { Misfit } from '@/components/ask/Misfit';
 import { KIND_SHORT, MODEL_SERVERS_QUERY_KEY } from '@/lib/modelServers';
 import {
   DEFAULT_SAMPLING,
@@ -196,6 +198,11 @@ function NoModel({ unreachable, detail, server }: { unreachable: boolean; detail
  * kept in a history shared on the server, then run on the whole video with
  * answers arriving as they come.
  */
+/** The answer as it is coloured: by its first field that can be counted, not a description. */
+function byCounted<A extends Pick<AskAnswer, 'label' | 'fields'>>(answer: A, shape: AnswerShape | null): A {
+  const name = countedField(shape);
+  return name && answer.fields && name in answer.fields ? { ...answer, fields: { [name]: answer.fields[name] } } : answer;
+}
 const LEGEND_SHOWN = 16;
 
 const AskAI = () => {
@@ -218,6 +225,12 @@ const AskAI = () => {
     setQuestion((q) => withShapeSentence(q, answerShape, next));
     setAnswerShape(next);
   };
+  /** An example brings its own fields: the last question's would be checked against it. */
+  const insertExample = (example: ExampleQuestion) => {
+    const shape = example.shape ?? null;
+    setQuestion(withShapeSentence(example.text, null, shape));
+    setAnswerShape(shape);
+  };
   const [samplingKey, setSamplingKey] = useState(0);
   const [restoredId, setRestoredId] = useState<string | null>(null);
   const [shown, setShown] = useState<string[]>([]);
@@ -233,7 +246,7 @@ const AskAI = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [hovered, setHovered] = useState<Featured | null>(null);
-  const [selected, setSelected] = useState<Featured | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pressed, setPressed] = useState<'here' | 'moments' | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -369,7 +382,7 @@ const AskAI = () => {
 
   useEffect(() => {
     setShown([]);
-    setSelected(null);
+    setSelectedId(null);
     setCantPlay(false);
     setUseCopy(false);
     setMediaDuration(0);
@@ -390,14 +403,18 @@ const AskAI = () => {
       entry.kind === 'run' && entry.job_id ? runAnswers[entry.job_id]?.answers ?? [] : entry.answers ?? [],
     [runAnswers],
   );
+  const shapeOf = (entry: AskEntry) => (entry.answer_shape as unknown as AnswerShape | null | undefined) ?? null;
   // One colour per answer, kept across every try and run of a question (UAT #23).
   const colours = useMemo(() => {
     const byQuestion = new Map<string, AskAnswer[]>();
-    for (const entry of shownEntries) byQuestion.set(entry.prompt, [...(byQuestion.get(entry.prompt) ?? []), ...answersOf(entry)]);
+    for (const entry of shownEntries) byQuestion.set(entry.prompt, [
+        ...(byQuestion.get(entry.prompt) ?? []),
+        ...answersOf(entry).map((a) => byCounted(a, shapeOf(entry))),
+      ]);
     return new Map([...byQuestion].map(([prompt, answers]) => [prompt, answerColours(prompt, answers)]));
   }, [shownEntries, answersOf]);
   const colourFor = (entry: AskEntry) => (answer: Pick<AskAnswer, 'label' | 'fields'>) =>
-    colours.get(entry.prompt)?.colour(answer) ?? colourOf(undefined);
+    colours.get(entry.prompt)?.colour(byCounted(answer, shapeOf(entry))) ?? colourOf(undefined);
   const columns: AnswerColumn[] = shownEntries.map((entry) => ({
     key: entry.id,
     title: entryLabel(entry),
@@ -405,6 +422,7 @@ const AskAI = () => {
     answers: answersOf(entry),
     frames: entry.sampling.frames ?? 1,
     colour: colourFor(entry),
+    shape: shapeOf(entry),
   }));
   const shownAnswers = columns.flatMap((c) => c.answers);
   // The tally counts one try or run at a time, never a frame try into a run (UAT #50).
@@ -431,14 +449,24 @@ const AskAI = () => {
   const anyTryRunning = Boolean(runningTry);
   const trying = runningTry ? ((runningTry.moments?.length ?? 1) > 1 ? 'moments' : 'here') : pressed;
 
-  const latest = (() => {
+  // The answer card follows the player: the answer nearest its moment, of the try or run last chosen if several tie.
+  const atPlayhead = (() => {
+    let best: Featured | null = null;
+    let bestScore = Infinity;
     for (const entry of shownEntries) {
       const answers = answersOf(entry);
-      if (answers.length) return { answer: answers[answers.length - 1], sampling: fullSampling(entry.sampling), entry };
+      const t = nearest(answers.map((a) => a.t), time);
+      const answer = answers.find((a) => a.t === t);
+      if (t === null || !answer) continue;
+      const score = Math.abs(t - time) - (entry.id === selectedId ? 1e-3 : 0);
+      if (score < bestScore) {
+        best = { answer, sampling: fullSampling(entry.sampling), entry };
+        bestScore = score;
+      }
     }
-    return null;
-  })();
-  const featured = hovered ?? selected ?? latest;
+    return best;
+  })() as Featured | null;
+  const featured = hovered ?? atPlayhead;
   // A try on several moments: which one the card shows, so the rest aren't missed.
   const featuredOf = (() => {
     const entry = featured?.entry;
@@ -467,7 +495,7 @@ const AskAI = () => {
   };
 
   const select = (entry: AskEntry, answer: AskAnswer) => {
-    setSelected({ answer, sampling: fullSampling(entry.sampling), entry });
+    setSelectedId(entry.id);
     seek(answer.t);
   };
 
@@ -753,11 +781,12 @@ const AskAI = () => {
         />
       ) : (
         <>
-          <div className="grid gap-4 lg:grid-cols-[minmax(320px,420px)_1fr]">
-            <Card className="space-y-5 p-4">
+          <div className="grid gap-4 items-start lg:grid-cols-[minmax(340px,400px)_1fr]">
+            <Card className="space-y-4 p-4">
               <QuestionPanel
                 question={question}
                 onQuestion={setQuestion}
+                onExample={insertExample}
                 model={model}
                 onModel={setModel}
                 servers={servers}
@@ -845,239 +874,253 @@ const AskAI = () => {
               </div>
             </Card>
 
-            <div className="space-y-3">
-              {stream.data ? (
-                <video
-                  ref={videoRef}
-                  data-testid="ask-video"
-                  className="max-h-[60vh] w-full cursor-pointer rounded bg-black"
-                  src={apiClient.streamUrl(videoPath, stream.data.token, useCopy)}
-                  preload="metadata"
-                  onClick={playPause}
-                  onPlay={() => setIsPlaying(true)}
-                  onPause={() => setIsPlaying(false)}
-                  onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-                  onSeeked={(e) => setTime(e.currentTarget.currentTime)}
-                  onLoadedMetadata={(e) => {
-                    const v = e.currentTarget;
-                    if (Number.isFinite(v.duration)) setMediaDuration(v.duration);
-                    if (v.videoWidth === 0) setCantPlay(true);
-                  }}
-                  onError={() => setCantPlay(true)}
-                />
-              ) : stream.isError ? (
-                <Alert variant="destructive" data-testid="stream-error">
-                  <AlertDescription>Can't open this video: {userMessage(stream.error)}</AlertDescription>
-                </Alert>
-              ) : (
-                <div className="flex aspect-video items-center justify-center rounded bg-muted">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              )}
-              {stream.data && (
-                <div className="rounded border bg-card px-2 py-1">
-                  <PlayerBar
-                    isPlaying={isPlaying}
-                    currentTime={time}
-                    duration={duration}
-                    playbackRate={playbackRate}
-                    frameRate={stream.data.fps ?? null}
-                    selectedLane={points.length ? 'the sampled moments' : null}
-                    onPlayPause={playPause}
-                    onStep={(seconds) => seek(time + seconds)}
-                    onFrameStep={(direction) => seek(time + direction / (stream.data?.fps || 25))}
-                    onPreviousEvent={() => stepSample(-1)}
-                    onNextEvent={() => stepSample(1)}
-                    onSeek={seek}
-                    onPlaybackRateChange={(rate) => {
-                      setPlaybackRate(rate);
-                      if (videoRef.current) videoRef.current.playbackRate = rate;
-                    }}
-                  />
-                </div>
-              )}
-              {cantPlay && (
-                <Alert data-testid="cant-play">
-                  <AlertTriangle className="h-4 w-4" />
-                  <AlertDescription className="space-y-2">
-                    <p>
-                      This browser can't show this video: its format (often H.265) isn't supported here. Questions and runs
-                      still work, because the server reads the video itself.
-                    </p>
-                    <PlayableCopyOffer
-                      path={videoPath}
-                      onReady={() => {
-                        setCantPlay(false);
-                        setUseCopy(true);
+            <div className="min-w-0 space-y-3">
+              {/* What was asked about and what was answered, side by side where there's room. */}
+              <div className="grid items-start gap-3 xl:grid-cols-[3fr_2fr]">
+                <div className="min-w-0 space-y-3">
+                  {stream.data ? (
+                    <video
+                      ref={videoRef}
+                      data-testid="ask-video"
+                      className="max-h-[45vh] w-full cursor-pointer rounded bg-black"
+                      src={apiClient.streamUrl(videoPath, stream.data.token, useCopy)}
+                      preload="metadata"
+                      onClick={playPause}
+                      onPlay={() => setIsPlaying(true)}
+                      onPause={() => setIsPlaying(false)}
+                      onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+                      onSeeked={(e) => setTime(e.currentTarget.currentTime)}
+                      onLoadedMetadata={(e) => {
+                        const v = e.currentTarget;
+                        if (Number.isFinite(v.duration)) setMediaDuration(v.duration);
+                        if (v.videoWidth === 0) setCantPlay(true);
                       }}
+                      onError={() => setCantPlay(true)}
                     />
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              {((sampling.frames ?? 1) > 1 || sampling.clip) && (
-                <div>
-                  <p className="text-xs text-muted-foreground">
-                    The frames the sample at {debouncedSample !== null ? formatClock(debouncedSample) : '…'} sends:
-                  </p>
-                  <FrameStrip path={videoPath} t={debouncedSample} sampling={sampling} />
-                </div>
-              )}
-
-              {featured && (
-                <Card className="space-y-2 p-3" data-testid="featured-answer">
-                  {featuredOf && featuredOf.answers.length > 1 && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="featured-step">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 px-2"
-                        aria-label="Previous moment"
-                        disabled={featuredOf.index <= 0}
-                        onClick={() => select(featuredOf.entry, featuredOf.answers[featuredOf.index - 1])}
-                      >
-                        ‹
-                      </Button>
-                      <span className="tabular-nums">
-                        Moment {featuredOf.index + 1} of {featuredOf.answers.length}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 px-2"
-                        aria-label="Next moment"
-                        disabled={featuredOf.index >= featuredOf.answers.length - 1}
-                        onClick={() => select(featuredOf.entry, featuredOf.answers[featuredOf.index + 1])}
-                      >
-                        ›
-                      </Button>
-                      <span>· all of them are in the table below</span>
+                  ) : stream.isError ? (
+                    <Alert variant="destructive" data-testid="stream-error">
+                      <AlertDescription>Can't open this video: {userMessage(stream.error)}</AlertDescription>
+                    </Alert>
+                  ) : (
+                    <div className="flex aspect-video items-center justify-center rounded bg-muted">
+                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                     </div>
                   )}
-                  <p className="text-sm">
-                    <span className="text-muted-foreground tabular-nums">{formatClock(featured.answer.t)} </span>
-                    {featured.answer.status === 'answered' && featured.answer.fit === false ? (
-                      <span className="text-amber-700 dark:text-amber-400">Didn't fit: {featured.answer.fit_problem}</span>
-                    ) : featured.answer.status === 'answered' && featured.answer.fields ? (
-                      <span className="font-semibold">
-                        {Object.entries(featured.answer.fields)
-                          .map(([name, value]) => `${name}: ${String(value)}`)
-                          .join(' · ')}
-                      </span>
-                    ) : featured.answer.status === 'answered' ? (
-                      <span className="font-semibold">{featured.answer.label}</span>
-                    ) : featured.answer.status === 'error' ? (
-                      <span className="text-destructive">No answer: {featured.answer.error}</span>
-                    ) : (
-                      <span className="italic text-muted-foreground">Skipped: no readable frame here</span>
-                    )}
-                    {framesSentNote(featured.answer, featured.sampling.frames ?? 1) && (
-                      <span className="text-xs text-muted-foreground"> ({framesSentNote(featured.answer, featured.sampling.frames ?? 1)})</span>
-                    )}
-                  </p>
-                  {reasoningOf(featured.answer) && (
-                    <p className="whitespace-pre-wrap text-xs text-muted-foreground">{reasoningOf(featured.answer)}</p>
+                  {stream.data && (
+                    <div className="rounded border bg-card px-2 py-1">
+                      <PlayerBar
+                        isPlaying={isPlaying}
+                        currentTime={time}
+                        duration={duration}
+                        playbackRate={playbackRate}
+                        frameRate={stream.data.fps ?? null}
+                        selectedLane={points.length ? 'the sampled moments' : null}
+                        onPlayPause={playPause}
+                        onStep={(seconds) => seek(time + seconds)}
+                        onFrameStep={(direction) => seek(time + direction / (stream.data?.fps || 25))}
+                        onPreviousEvent={() => stepSample(-1)}
+                        onNextEvent={() => stepSample(1)}
+                        onSeek={seek}
+                        onPlaybackRateChange={(rate) => {
+                          setPlaybackRate(rate);
+                          if (videoRef.current) videoRef.current.playbackRate = rate;
+                        }}
+                      />
+                    </div>
                   )}
-                  {featured.answer.status !== 'skipped' && (
-                    <FrameStrip path={videoPath} t={featured.answer.t} sampling={featured.sampling} />
+                  {cantPlay && (
+                    <Alert data-testid="cant-play">
+                      <AlertTriangle className="h-4 w-4" />
+                      <AlertDescription className="space-y-2">
+                        <p>
+                          This browser can't show this video: its format (often H.265) isn't supported here. Questions and runs
+                          still work, because the server reads the video itself.
+                        </p>
+                        <PlayableCopyOffer
+                          path={videoPath}
+                          onReady={() => {
+                            setCantPlay(false);
+                            setUseCopy(true);
+                          }}
+                        />
+                      </AlertDescription>
+                    </Alert>
                   )}
-                </Card>
-              )}
-            </div>
-          </div>
 
-          <Card className="space-y-2 p-3">
-            <div className="grid grid-cols-[minmax(120px,200px)_1fr] items-center gap-x-3 gap-y-1">
-              <span />
-              <TimeAxis duration={duration} />
-              <span className="text-xs text-muted-foreground">
-                {points.length} sample{points.length === 1 ? '' : 's'}
-              </span>
-              <div className="relative">
-                <SampleTicks times={points} duration={duration} highlight={nearestSample} onSeek={seek} />
-                <Playhead time={time} duration={duration} />
-              </div>
-              {shownEntries.map((entry) => (
-                <div key={entry.id} className="contents">
-                  <LaneLabel title={entryLabel(entry)} subtitle={entryTitle(entry)} />
-                  <div className="relative">
-                    <AnswerLane<AskAnswer>
-                      markers={answersOf(entry)}
-                      duration={duration}
-                      colourOf={colourFor(entry)}
-                      highlight={nearestAnswer}
-                      onSeek={(t) => {
-                        const answer = answersOf(entry).find((a) => Math.abs(a.t - t) < 1e-6);
-                        if (answer) select(entry, answer);
-                        else seek(t);
-                      }}
-                      onHover={(m) => setHovered(m ? { answer: m, sampling: fullSampling(entry.sampling), entry } : null)}
-                    />
-                    <Playhead time={time} duration={duration} />
-                  </div>
+                  {((sampling.frames ?? 1) > 1 || sampling.clip) && (
+                    <div>
+                      <p className="text-xs text-muted-foreground">
+                        The frames the sample at {debouncedSample !== null ? formatClock(debouncedSample) : '…'} sends:
+                      </p>
+                      <FrameStrip path={videoPath} t={debouncedSample} sampling={sampling} />
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
-            {!shownEntries.length && (
-              <p className="text-xs text-muted-foreground">Answers appear here as tracks, one per try or run you show.</p>
-            )}
-            {[...colours].map(([prompt, { legend }]) => {
-              const field = shownEntries.find((e) => e.prompt === prompt)?.answer_shape?.[0]?.name;
-              return (
-                legend.length > 0 && (
-                  <div key={prompt} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-testid="answer-legend">
-                    {(field || colours.size > 1) && (
-                      <span className="text-muted-foreground">{field ? `${field}:` : `${entryTitle({ name: null, prompt })}:`}</span>
+                {featured && (
+                  <Card className="space-y-2 p-3" data-testid="featured-answer">
+                    {featuredOf && featuredOf.answers.length > 1 && (
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="featured-step">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2"
+                          aria-label="Previous moment"
+                          disabled={featuredOf.index <= 0}
+                          onClick={() => select(featuredOf.entry, featuredOf.answers[featuredOf.index - 1])}
+                        >
+                          ‹
+                        </Button>
+                        <span className="tabular-nums">
+                          Moment {featuredOf.index + 1} of {featuredOf.answers.length}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2"
+                          aria-label="Next moment"
+                          disabled={featuredOf.index >= featuredOf.answers.length - 1}
+                          onClick={() => select(featuredOf.entry, featuredOf.answers[featuredOf.index + 1])}
+                        >
+                          ›
+                        </Button>
+                        <span>· all of them are in the table below</span>
+                      </div>
                     )}
-                    {legend.slice(0, LEGEND_SHOWN).map((item) => (
-                      <span key={item.key} className="inline-flex max-w-[16rem] items-center gap-1" title={`${item.label}: ${item.count}`}>
-                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: item.colour }} aria-hidden="true" />
-                        <span className="truncate">{item.label || '(empty)'}</span>
-                      </span>
-                    ))}
-                    {legend.length > LEGEND_SHOWN && <span className="text-muted-foreground">and {legend.length - LEGEND_SHOWN} more</span>}
-                  </div>
-                )
-              );
-            })}
-          </Card>
-
-          <div className="grid gap-4 lg:grid-cols-[1fr_minmax(240px,320px)]">
-            <AnswersTable columns={columns} highlight={nearestAnswer} onSeek={seek} />
-            <Card className="space-y-3 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">Answers so far</h2>
-                {shownEntries.length > 1 && tallyEntry && (
-                  <select
-                    aria-label="Count the answers of"
-                    className="h-7 max-w-full rounded-md border border-input bg-background px-1 text-xs"
-                    value={tallyEntry.id}
-                    onChange={(e) => setTallyId(e.target.value)}
-                  >
-                    {shownEntries.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {entryLabel(e)}
-                      </option>
-                    ))}
-                  </select>
+                    <div className="text-sm">
+                      <span className="text-muted-foreground tabular-nums">{formatClock(featured.answer.t)} </span>
+                      {featured.answer.status === 'answered' && featured.answer.fit === false ? (
+                        <Misfit answer={featured.answer} />
+                      ) : featured.answer.status === 'answered' && featured.answer.fields ? (
+                        <span className="mt-1 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1" data-testid="featured-fields">
+                          {Object.entries(featured.answer.fields).map(([name, value]) => (
+                            <span key={name} className="contents">
+                              <span className="text-muted-foreground">{name}</span>
+                              <span className="font-semibold">{valueWords(value)}</span>
+                            </span>
+                          ))}
+                        </span>
+                      ) : featured.answer.status === 'answered' ? (
+                        <span className="font-semibold">{featured.answer.label}</span>
+                      ) : featured.answer.status === 'error' ? (
+                        <span className="text-destructive">No answer: {featured.answer.error}</span>
+                      ) : (
+                        <span className="italic text-muted-foreground">Skipped: no readable frame here</span>
+                      )}
+                      {framesSentNote(featured.answer, featured.sampling.frames ?? 1) && (
+                        <span className="text-xs text-muted-foreground"> ({framesSentNote(featured.answer, featured.sampling.frames ?? 1)})</span>
+                      )}
+                    </div>
+                    {reasoningOf(featured.answer) && (
+                      <p className="whitespace-pre-wrap text-xs text-muted-foreground">{reasoningOf(featured.answer)}</p>
+                    )}
+                    {/* One frame is already the picture in the player; show it only if that can't. */}
+                    {featured.answer.status !== 'skipped' && (cantPlay || (featured.sampling.frames ?? 1) > 1 || featured.sampling.clip) && (
+                      <FrameStrip path={videoPath} t={featured.answer.t} sampling={featured.sampling} />
+                    )}
+                  </Card>
+                )}
+                {!featured && (
+                  <Card className="flex items-center justify-center p-4 text-center text-sm text-muted-foreground">
+                    Try the question on a frame: the answer appears here.
+                  </Card>
                 )}
               </div>
-              {tallyEntry && (
-                <Tally
-                  answers={answersOf(tallyEntry)}
-                  colour={colourFor(tallyEntry)}
-                  selected={answersOf(tallyEntry).find((a) => nearestAnswer !== null && Math.abs(a.t - nearestAnswer) < 1e-3) ?? null}
-                />
-              )}
-              <Button variant="outline" size="sm" className="gap-1" disabled={!shownEntries.length} onClick={() => void exportShown()}>
-                <Download className="h-4 w-4" /> Export table
-              </Button>
-              {shapedShown.length > 0 && (
-                <Button variant="outline" size="sm" className="gap-1" onClick={() => void exportWide()}>
-                  <Download className="h-4 w-4" /> Answers, one column per field (CSV)
-                </Button>
-              )}
-            </Card>
+              <Card className="space-y-2 p-3">
+                <div className="grid grid-cols-[minmax(120px,200px)_1fr] items-center gap-x-3 gap-y-1">
+                  <span />
+                  <TimeAxis duration={duration} />
+                  <span className="text-xs text-muted-foreground">
+                    {points.length} sample{points.length === 1 ? '' : 's'}
+                  </span>
+                  <div className="relative">
+                    <SampleTicks times={points} duration={duration} highlight={nearestSample} onSeek={seek} />
+                    <Playhead time={time} duration={duration} />
+                  </div>
+                  {shownEntries.map((entry) => (
+                    <div key={entry.id} className="contents">
+                      <LaneLabel title={entryLabel(entry)} subtitle={entryTitle(entry)} />
+                      <div className="relative">
+                        <AnswerLane<AskAnswer>
+                          markers={answersOf(entry)}
+                          duration={duration}
+                          colourOf={colourFor(entry)}
+                          highlight={nearestAnswer}
+                          onSeek={(t) => {
+                            const answer = answersOf(entry).find((a) => Math.abs(a.t - t) < 1e-6);
+                            if (answer) select(entry, answer);
+                            else seek(t);
+                          }}
+                          onHover={(m) => setHovered(m ? { answer: m, sampling: fullSampling(entry.sampling), entry } : null)}
+                        />
+                        <Playhead time={time} duration={duration} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {!shownEntries.length && (
+                  <p className="text-xs text-muted-foreground">Answers appear here as tracks, one per try or run you show.</p>
+                )}
+                {[...colours].map(([prompt, { legend }]) => {
+                  const entry = shownEntries.find((e) => e.prompt === prompt);
+                  const shape = entry ? shapeOf(entry) : null;
+                  const field = countedField(shape);
+                  // Descriptions differ every time: a key to them says nothing the table doesn't.
+                  if (shape && !field) return null;
+                  return (
+                    legend.length > 0 && (
+                      <div key={prompt} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-testid="answer-legend">
+                        {(field || colours.size > 1) && (
+                          <span className="text-muted-foreground">{field ? `${field}:` : `${entryTitle({ name: null, prompt })}:`}</span>
+                        )}
+                        {legend.slice(0, LEGEND_SHOWN).map((item) => (
+                          <span key={item.key} className="inline-flex max-w-[16rem] items-center gap-1" title={`${item.label}: ${item.count}`}>
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: item.colour }} aria-hidden="true" />
+                            <span className="truncate">{item.label || '(empty)'}</span>
+                          </span>
+                        ))}
+                        {legend.length > LEGEND_SHOWN && <span className="text-muted-foreground">and {legend.length - LEGEND_SHOWN} more</span>}
+                      </div>
+                    )
+                  );
+                })}
+              </Card>
+              <Card className="space-y-3 p-3" data-testid="answers">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="mr-auto text-sm font-semibold">Answers</h2>
+                  {shownEntries.length > 1 && tallyEntry && (
+                    <select
+                      aria-label="Count the answers of"
+                      className="h-7 max-w-full rounded-md border border-input bg-background px-1 text-xs"
+                      value={tallyEntry.id}
+                      onChange={(e) => setTallyId(e.target.value)}
+                    >
+                      {shownEntries.map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {entryLabel(e)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <Button variant="outline" size="sm" className="gap-1" disabled={!shownEntries.length} onClick={() => void exportShown()}>
+                    <Download className="h-4 w-4" /> Export table
+                  </Button>
+                  {shapedShown.length > 0 && (
+                    <Button variant="outline" size="sm" className="gap-1" onClick={() => void exportWide()}>
+                      <Download className="h-4 w-4" /> Answers, one column per field (CSV)
+                    </Button>
+                  )}
+                </div>
+                {tallyEntry && (
+                  <Tally
+                    answers={answersOf(tallyEntry)}
+                    colour={colourFor(tallyEntry)}
+                    shape={shapeOf(tallyEntry)}
+                    selected={answersOf(tallyEntry).find((a) => nearestAnswer !== null && Math.abs(a.t - nearestAnswer) < 1e-3) ?? null}
+                  />
+                )}
+                <AnswersTable columns={columns} highlight={nearestAnswer} onSeek={seek} />
+              </Card>
+            </div>
           </div>
         </>
       )}

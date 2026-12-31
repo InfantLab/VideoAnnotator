@@ -63,15 +63,6 @@ except ImportError:
     logger.warning("webvtt-py not available. Install with: pip install webvtt-py")
 
 try:
-    from pyannote.core import Annotation, Segment
-
-    PYANNOTE_CORE_AVAILABLE = True
-except ImportError:
-    PYANNOTE_CORE_AVAILABLE = False
-    # Normal on an install without the audio extra, which brings it.
-    logger.debug("pyannote.core not installed (comes with the audio extra)")
-
-try:
     from praatio import textgrid as praatio_textgrid
 
     PRAATIO_AVAILABLE = True
@@ -392,8 +383,12 @@ def export_rttm_diarization(
         output_path: Path to save RTTM file
         uri: URI identifier for the recording
     """
-    if not PYANNOTE_CORE_AVAILABLE:
-        raise ImportError("pyannote.core required for RTTM export")
+    # Imported here, not at the top: it comes with the audio extra, which can be
+    # installed while the server runs, after this module has been loaded.
+    try:
+        from pyannote.core import Annotation, Segment
+    except ImportError as e:
+        raise ImportError("pyannote.core required for RTTM export") from e
 
     # Create Annotation using native pyannote.core
     diarization = Annotation(uri=uri)

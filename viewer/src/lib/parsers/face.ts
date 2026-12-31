@@ -160,7 +160,10 @@ export function getDominantEmotion(face: LAIONFaceAnnotation): {
     score: number;
     rank: number;
 } | null {
-    if (!face.attributes?.emotions) return null;
+    if (!face.attributes?.emotions) {
+        const [top] = Object.entries(face.emotion_scores ?? {}).sort((a, b) => b[1] - a[1]);
+        return top ? { emotion: top[0], score: top[1], rank: 1 } : null;
+    }
 
     const emotions = Object.entries(face.attributes.emotions);
     if (emotions.length === 0) return null;

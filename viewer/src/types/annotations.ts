@@ -233,7 +233,8 @@ export interface LAIONFaceAnnotation {
   person_label: string; // e.g., "unknown", "parent", "child"
   person_label_confidence: number;
   person_labeling_method: string; // e.g., "none", "automatic_size_based"
-  attributes: {
+  emotion_scores?: Record<string, number>; // DeepFace: 0-1 for each emotion
+  attributes?: { // LAION
     emotions: Record<string, {
       score: number;
       rank: number;

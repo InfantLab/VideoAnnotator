@@ -27,6 +27,15 @@ describe('Tally', () => {
     expect(screen.getByTestId('tally-hint')).toHaveTextContent('Say in the question which answers are allowed');
   });
 
+  it('counts the fields that repeat, never the descriptions', () => {
+    const shape = [{ name: 'Scene', kind: 'text' as const }, { name: 'People', kind: 'number' as const }];
+    const said = ['a room', 'a living room', 'a piano'].map((Scene) => ({ ...a(Scene), fields: { Scene, People: 2 }, fit: true }));
+    const { rerender } = render(<Tally answers={said} shape={shape} />);
+    expect(screen.getAllByTestId('tally-field').map((f) => f.textContent)).toEqual(['People2 3']);
+    rerender(<Tally answers={[a('a room'), a('a piano')]} shape={[shape[0]]} />);
+    expect(screen.queryAllByTestId('tally-item')).toHaveLength(0);
+  });
+
   it("doesn't count errors as different answers", () => {
     render(<Tally answers={[a('X'), ...Array.from({ length: 12 }, () => a(null, 'error'))]} />);
     expect(screen.queryByTestId('tally-hint')).not.toBeInTheDocument();

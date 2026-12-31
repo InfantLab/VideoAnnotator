@@ -52,6 +52,17 @@ export function readJson(text: string | null | undefined): Record<string, unknow
   }
 }
 
+/** A value from a model's JSON in words: lists and objects too, never "[object Object]". */
+export function valueWords(value: unknown): string {
+  if (Array.isArray(value)) return value.map(valueWords).join('; ');
+  if (value && typeof value === 'object') {
+    return Object.entries(value)
+      .map(([k, v]) => `${k} ${valueWords(v)}`)
+      .join(', ');
+  }
+  return String(value);
+}
+
 function trigrams(text: string): Map<string, number> {
   const padded = `  ${text} `;
   const counts = new Map<string, number>();

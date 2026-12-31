@@ -2,7 +2,8 @@ import { Lightbulb } from 'lucide-react';
 import { ALLOWED_ANSWERS_HINT, MANY_ANSWERS, tally } from '@/lib/ask';
 import { answerText, readJson } from '@/lib/answerColours';
 import { cn } from '@/lib/utils';
-import type { AskAnswer } from '@/types/ask';
+import { countedField } from '@/lib/answerShape';
+import type { AnswerShape, AskAnswer } from '@/types/ask';
 
 interface TallyProps {
   answers: AskAnswer[];
@@ -10,6 +11,8 @@ interface TallyProps {
   colour?: (answer: Pick<AskAnswer, 'label' | 'fields'>) => string;
   /** The answer at the selected moment: its line is marked (UAT #24). */
   selected?: AskAnswer | null;
+  /** The fields asked for: short text is described anew each time, so isn't counted. */
+  shape?: AnswerShape | null;
 }
 
 /** Distinct answers with counts; errors and skipped samples are not answers (FR-009). */
@@ -30,15 +33,20 @@ function fieldCounts(answers: AskAnswer[]): [string, [string, number][]][] | nul
   return [...counts].map(([name, values]) => [name, [...values].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))]);
 }
 
-export function Tally({ answers, colour, selected }: TallyProps) {
+export function Tally({ answers, colour, selected, shape }: TallyProps) {
   const t = tally(answers);
   if (!answers.length) return null;
-  const byField = fieldCounts(answers);
+  const text = new Set((shape ?? []).filter((f) => f.kind === 'text').map((f) => f.name));
+  const allFields = fieldCounts(answers);
+  const byField = allFields?.filter(([name]) => !text.has(name));
+  // A single short-text field: nothing to count either.
+  const counted = !allFields && !(shape?.length && text.size === shape.length);
+  const dotted = countedField(shape) ?? allFields?.[0]?.[0];
   const selectedFields = selected ? selected.fields ?? readJson(selected.label) : null;
   return (
     <div className="space-y-2" data-testid="tally">
-      {byField?.map(([name, values], i) => (
-        <div key={name} className="space-y-1" data-testid="tally-field">
+      {byField?.map(([name, values]) => (
+        <div key={name} className="flex flex-wrap items-baseline gap-x-2 gap-y-1" data-testid="tally-field">
           <p className="text-xs text-muted-foreground">{name}</p>
           <ul className="flex flex-wrap gap-1.5 text-sm">
             {values.map(([value, count]) => {
@@ -50,7 +58,7 @@ export function Tally({ answers, colour, selected }: TallyProps) {
                   data-testid="tally-item"
                   data-selected={isSelected ? 'true' : 'false'}
                 >
-                  {colour && i === 0 && (
+                  {colour && name === dotted && (
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour({ label: value, fields: null }) }} aria-hidden="true" />
                   )}
                   <span className="font-medium">{value || '(empty)'}</span> <span className="text-muted-foreground">{count}</span>
@@ -61,7 +69,7 @@ export function Tally({ answers, colour, selected }: TallyProps) {
         </div>
       ))}
       <ul className="flex flex-wrap gap-1.5 text-sm">
-        {!byField && t.answers.map(([label, count]) => {
+        {counted && t.answers.map(([label, count]) => {
           const isSelected = !!selected && selected.status === 'answered' && answerText(selected) === label;
           return (
             <li
@@ -91,7 +99,7 @@ export function Tally({ answers, colour, selected }: TallyProps) {
           </li>
         )}
       </ul>
-      {t.answers.length > MANY_ANSWERS && (
+      {counted && t.answers.length > MANY_ANSWERS && (
         <p className="flex items-start gap-1 text-xs text-amber-700 dark:text-amber-400" data-testid="tally-hint">
           <Lightbulb className="mt-0.5 h-3 w-3 shrink-0" /> {t.answers.length} different answers. {ALLOWED_ANSWERS_HINT}
         </p>

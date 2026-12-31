@@ -5,7 +5,8 @@
  */
 import type { Row } from '@/lib/table/rows';
 
-export type LaneForm = 'span' | 'moment' | 'numeric' | 'presence';
+/** `category`: one label at a time per row, held from each sample to the next. */
+export type LaneForm = 'span' | 'moment' | 'numeric' | 'presence' | 'category';
 
 export interface LaneKind {
   kind: string;
@@ -62,10 +63,10 @@ const KINDS: Omit<LaneKind, 'order'>[] = [
   {
     kind: 'emotion',
     label: 'Emotion',
-    description: 'The most likely facial expression per detected face, and valence and arousal where measured',
+    description: "Each person's most likely facial expression in every sampled frame, and valence and arousal where measured",
     measures: ['emotion', 'valence', 'arousal'],
-    form: 'moment',
-    rowsBy: 'label',
+    form: 'category',
+    rowsBy: 'track',
     overlay: true,
   },
   {

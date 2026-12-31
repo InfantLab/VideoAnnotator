@@ -182,3 +182,46 @@ describe('zoom, pan and follow', () => {
     expect(followView(view, 10.1, D)).toEqual({ start: 10.1, end: 20.1 });
   });
 });
+
+describe('the emotion lane', () => {
+  const face = (start: number, track: string, label: string, over: Partial<Row> = {}) =>
+    row({ pipeline: 'face_analysis', measure: 'emotion', start, track, label, confidence: 0.5, ...over });
+  const lane = (rows: Row[]) => buildLanes(rows, RUNS).find((l) => l.kind === 'emotion')!;
+
+  it('has a row per person, named and coloured as in People, not a row per emotion', () => {
+    const lanes = buildLanes(
+      [
+        row({ track: 'person_v_001', label: 'parent' }),
+        row({ track: 'person_v_002' }),
+        ...[0, 1, 2].flatMap((t) => [face(t, 'person_v_001', 'happy'), face(t, 'person_v_002', t ? 'sad' : 'fear')]),
+      ],
+      RUNS,
+    );
+    const emotion = lanes.find((l) => l.kind === 'emotion')!;
+    const people = lanes.find((l) => l.kind === 'people')!;
+    expect(emotion.rows.map((r) => r.label)).toEqual(['person 1 (parent)', 'person 2']);
+    expect(emotion.rows.map((r) => r.colour)).toEqual(people.rows.map((r) => r.colour));
+    expect(emotion.rows[1].events.map((e) => e.label)).toEqual(['fear', 'sad', 'sad']);
+    expect(emotion.legend!.map((l) => l.label)).toEqual(['fear', 'happy', 'sad']);
+  });
+
+  it('holds a sample until the next, and never across a gap', () => {
+    const [person] = lane([0, 1, 2, 7, 8].map((t) => face(t, 'person_v_001', 'happy'))).rows;
+    expect(person.events.map((e) => [e.start, e.end])).toEqual([[0, 1], [1, 2], [2, 3], [7, 8], [8, 9]]);
+  });
+
+  it('tells unlinked faces in one frame apart by place, hiding none', () => {
+    const rows = lane([
+      face(0, '', 'sad', { x: 300 }), face(0, '', 'happy', { x: 10 }), face(1, '', 'fear', { x: 20 }),
+    ]).rows;
+    expect(rows.map((r) => [r.label, r.events.map((e) => e.label)])).toEqual([
+      ['face 1 from left', ['happy', 'fear']],
+      ['face 2 from left', ['sad']],
+    ]);
+  });
+
+  it('keeps valence and arousal as lines', () => {
+    const rows = lane([face(0, 'person_v_001', 'happy'), row({ pipeline: 'face_analysis', measure: 'valence', value: 0.2 })]).rows;
+    expect(rows.map((r) => [r.label, r.form])).toEqual([['person 1', 'category'], ['valence', 'numeric']]);
+  });
+});

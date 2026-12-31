@@ -9,21 +9,26 @@ export const isSingle = (run: Pick<RunSummary, 'id' | 'job_ids'>) => run.job_ids
 
 export const finishedCount = (run: Pick<ActivityRun, 'done' | 'failed' | 'cancelled'>) => run.done + run.failed + run.cancelled;
 
-type Counts = Pick<RunSummary, 'active' | 'total' | 'done' | 'failed' | 'running' | 'waiting' | 'cancelled'>;
+type Counts = Pick<RunSummary, 'active' | 'total' | 'done' | 'failed' | 'running' | 'waiting' | 'cancelled' | 'partly_failed'>;
+
+/** Videos that finished, but not with every pipeline: said wherever a run's outcome is. */
+const partly = (n: number) => `${n} with a pipeline that failed`;
 
 /** "running 31/48", "waiting 0/48", "✓ 12 Oct", "stopped". */
 export function runStatus(run: RunSummary): string {
   if (run.active) return `${run.running > 0 ? 'running' : 'waiting'} ${finishedCount(run)}/${run.total}`;
   if (run.cancelled > 0 && run.done === 0) return 'stopped';
-  const when = formatWhen(run.finished_at);
-  return run.failed > 0 ? `finished ${when}, ${run.failed} failed` : `finished ${when}`;
+  const parts = [`finished ${formatWhen(run.finished_at)}`];
+  if (run.failed > 0) parts.push(`${run.failed} failed`);
+  if (run.partly_failed) parts.push(partly(run.partly_failed));
+  return parts.join(', ');
 }
 
 export type RunState = 'running' | 'waiting' | 'done' | 'failed' | 'stopped';
 
 export function runStateOf(run: Counts): RunState {
   if (run.active) return run.running > 0 ? 'running' : 'waiting';
-  if (run.failed > 0) return 'failed';
+  if (run.failed > 0 || run.partly_failed) return 'failed';
   if (run.cancelled > 0) return 'stopped';
   return 'done';
 }
@@ -35,10 +40,12 @@ export function runOutcome(run: Counts): string {
     if (run.running) parts.push(`${run.running} running`);
     if (run.waiting) parts.push(`${run.waiting} waiting`);
     if (run.failed) parts.push(`${run.failed} failed`);
+    if (run.partly_failed) parts.push(partly(run.partly_failed));
     return parts.join(' · ');
   }
   const parts = [`${run.done} done`];
   if (run.failed) parts.push(`${run.failed} failed`);
+  if (run.partly_failed) parts.push(partly(run.partly_failed));
   if (run.cancelled) parts.push(`${run.cancelled} stopped`);
   return parts.join(', ');
 }

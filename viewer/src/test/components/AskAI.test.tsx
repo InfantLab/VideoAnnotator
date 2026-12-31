@@ -168,11 +168,13 @@ describe('Ask AI', () => {
       await userEvent.click(await screen.findByTestId('try-moments'));
       expect(apiClient.createTry).toHaveBeenCalledWith(expect.objectContaining({ count: expect.any(Number) }));
       const featured = await screen.findByTestId('featured-answer', {}, { timeout: 3000 });
-      expect(within(featured).getByText('Moment 2 of 2')).toBeInTheDocument();
-      expect(within(featured).getByText('NO_TOUCH')).toBeInTheDocument();
-      await userEvent.click(within(featured).getByRole('button', { name: 'Previous moment' }));
+      // The player is at 0:00, so the card is about that moment, and moves with it.
       expect(within(featured).getByText('Moment 1 of 2')).toBeInTheDocument();
       expect(within(featured).getByText('TOUCH')).toBeInTheDocument();
+      expect(within(featured).queryByRole('img')).not.toBeInTheDocument();
+      await userEvent.click(within(featured).getByRole('button', { name: 'Next moment' }));
+      expect(within(featured).getByText('Moment 2 of 2')).toBeInTheDocument();
+      expect(within(featured).getByText('NO_TOUCH')).toBeInTheDocument();
     });
 
     it("says what's missing when the model server can't be reached", async () => {
@@ -205,7 +207,26 @@ describe('Ask AI', () => {
       await userEvent.click(screen.getByRole('button', { name: /Examples/ }));
       await userEvent.click(await screen.findByText('Touch'));
       await userEvent.click(await screen.findByRole('button', { name: 'Replace' }));
-      expect((question as HTMLTextAreaElement).value).toContain('touching, not touching');
+      expect((question as HTMLTextAreaElement).value).toContain('Answer as JSON with "Touching": "yes" or "no".');
+      expect((question as HTMLTextAreaElement).value).not.toContain('at the caregiver');
+    });
+
+    it("an example brings its own fields, never leaving the last question's", async () => {
+      renderAsk();
+      await screen.findByLabelText('Question');
+      const pick = async (title: string) => {
+        await userEvent.click(screen.getByRole('button', { name: /Examples/ }));
+        await userEvent.click(await screen.findByText(title));
+      };
+      await pick('Scene and people');
+      expect(screen.getAllByTestId('shape-field')).toHaveLength(4);
+      await pick('Gaze');
+      await userEvent.click(await screen.findByRole('button', { name: 'Replace' }));
+      expect(screen.getAllByTestId('shape-field')).toHaveLength(1);
+      expect(screen.getByLabelText('Field 1 name')).toHaveValue('Infant gaze');
+      await pick('Describe');
+      await userEvent.click(await screen.findByRole('button', { name: 'Replace' }));
+      expect(screen.queryAllByTestId('shape-field')).toHaveLength(0);
     });
   });
 

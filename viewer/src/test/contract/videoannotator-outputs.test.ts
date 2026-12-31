@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseElanFile } from '@/lib/parsers/elan';
 import { detectFileType, mergeAnnotationData } from '@/lib/parsers/merger';
+import { getDominantEmotion } from '@/lib/parsers/face';
 
 const CURRENT = path.resolve(__dirname, '../../../../tests/fixtures/viewer_contract');
 // The same outputs as made before spec 017 added provenance records.
@@ -30,7 +31,7 @@ const EXPECTED_TYPE: Record<string, string> = {
   'demo_clip_openface3_analysis.json': 'openface3_faces',
   'demo_clip_openface3_detailed.json': 'openface3_faces',
   'demo_clip_person_tracking.json': 'person_tracking',
-  'demo_clip_person_tracks.json': 'unknown',
+  'demo_clip_person_tracks.json': 'summary',
   'demo_clip_scene_detection.json': 'scene_detection',
   'demo_clip_speaker_diarization.rttm': 'speaker_diarization',
   'demo_clip_speech_recognition.vtt': 'speech_recognition',
@@ -119,6 +120,16 @@ describe.each([
     expect(data.speech_recognition?.length).toBeGreaterThan(0);
     expect(data.speaker_diarization?.length).toBeGreaterThan(0);
     expect(data.vlm_annotations?.length).toBeGreaterThan(0);
+  });
+
+  it('finds the emotion to write on the video for each DeepFace face', async () => {
+    const { data } = await loadLikeArtifactsZip();
+    const annotated = JSON.parse(
+      readFileSync(path.join(FIXTURES, 'demo_clip_face_detections.json'), 'utf8'),
+    ).annotations.map((a: { emotion: string }) => a.emotion);
+
+    expect(annotated[0]).toBeTruthy();
+    expect(data.face_analysis!.map((face) => getDominantEmotion(face)?.emotion)).toEqual(annotated);
   });
 
   it('parses timestamps and boxes into the shapes the overlays draw', async () => {

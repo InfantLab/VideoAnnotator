@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import tomllib
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +27,7 @@ from typing import Any
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
+from sqlalchemy.exc import OperationalError
 
 from ..database import database as _db_module
 from ..database.models import ExtrasInstallJob, ExtrasInstallJobStatus
@@ -35,6 +37,11 @@ from ..utils.logging_config import console
 LOGGER = logging.getLogger("videoannotator.api.extras_install")
 
 _DISTRIBUTION_NAME = "videoannotator"
+
+# Installs write gigabytes, which can hold up every database write for longer
+# than its own 30 s timeout; an install's outcome is worth waiting for.
+RECORD_FOR_S = 15 * 60
+RECORD_RETRY_S = 5.0
 
 # --- Dedup tracking (FR-010): at most one in-flight install per extra_name ---
 _lock = threading.Lock()
@@ -59,6 +66,8 @@ _restore_failed: dict[str, str] = {}  # extra_name -> why
 RESTORE_NOTE = (
     "Restoring pipelines installed before VideoAnnotator was updated or restarted."
 )
+# Starts the note on an install a restart cut off.
+INTERRUPTED_NOTE = "[interrupted]"
 
 
 def restart_required() -> bool:
@@ -430,18 +439,38 @@ def _activate_live() -> None:
 
 
 def remembered_groups() -> list[str]:
-    """Extras groups with a completed install: the ones the researcher added."""
+    """Extras groups the researcher added: a completed install, or a last one cut
+    off by a restart.
+
+    Up to 1.7.1 a finished install could be recorded as cut off (see `_record`).
+    A restore that was itself cut off isn't tried again, in case it is what
+    stops the server.
+    """
     db = _db_module.SessionLocal()
     try:
         rows = (
-            db.query(ExtrasInstallJob.extra_name)
-            .filter(ExtrasInstallJob.status == ExtrasInstallJobStatus.COMPLETED)
-            .distinct()
+            db.query(
+                ExtrasInstallJob.extra_name,
+                ExtrasInstallJob.status,
+                ExtrasInstallJob.command_output,
+            )
+            .order_by(ExtrasInstallJob.created_at)
             .all()
         )
     finally:
         db.close()
-    return sorted(row[0] for row in rows)
+    remembered = {
+        name for name, status, _ in rows if status == ExtrasInstallJobStatus.COMPLETED
+    }
+    last = {name: (status, output or "") for name, status, output in rows}
+    remembered.update(
+        name
+        for name, (status, output) in last.items()
+        if status == ExtrasInstallJobStatus.FAILED
+        and INTERRUPTED_NOTE in output
+        and RESTORE_NOTE not in output
+    )
+    return sorted(remembered)
 
 
 def group_importable(extra_name: str) -> bool:
@@ -503,29 +532,56 @@ def _settle_restore(extra_name: str, status: str, output: str | None) -> None:
     _restoring.discard(extra_name)
 
 
+def _record(job_id: str, **values: Any) -> bool:
+    """Write `values` to the install's row, trying again while the database is
+    busy. False when there is no such row.
+
+    An outcome that was never written left a finished install "running", then
+    "failed" after a restart, and so not restored after an update.
+    """
+    deadline = time.monotonic() + RECORD_FOR_S
+    while True:
+        db = _db_module.SessionLocal()
+        try:
+            found = (
+                db.query(ExtrasInstallJob)
+                .filter(ExtrasInstallJob.id == job_id)
+                .update(values, synchronize_session=False)
+            )
+            db.commit()
+            return bool(found)
+        except OperationalError as exc:
+            db.rollback()
+            if time.monotonic() >= deadline:
+                raise
+            LOGGER.warning(
+                "Database busy recording install %s, trying again: %s", job_id, exc.orig
+            )
+        finally:
+            db.close()
+        time.sleep(RECORD_RETRY_S)
+
+
 def run_install(job_id: str, extra_name: str) -> None:
     """Run the install for `extra_name` and update the `ExtrasInstallJob`
     row identified by `job_id` as it progresses.
 
     Intended to run on a background `threading.Thread`, not the request
     thread that triggered it (FR-004 -- the endpoint must not block on
-    this). Opens its own DB session since it does not run within a request.
+    this). Writes through `_record`, in sessions of its own, since it does not
+    run within a request.
 
     Looks up `SessionLocal` on the `database` module fresh at call time
     (rather than importing the name once at module load) so it stays
     correct if a test fixture swaps in a different engine/session factory
     after this module was first imported.
     """
-    db = _db_module.SessionLocal()
     try:
-        job = db.query(ExtrasInstallJob).filter(ExtrasInstallJob.id == job_id).first()
-        if job is None:
+        if not _record(
+            job_id, status=ExtrasInstallJobStatus.RUNNING, started_at=datetime.now()
+        ):
             LOGGER.error("run_install: job %s vanished before it could start", job_id)
             return
-
-        job.status = ExtrasInstallJobStatus.RUNNING
-        job.started_at = datetime.now()
-        db.commit()
 
         command, cwd = resolve_install_command(extra_name)
         LOGGER.info("Installing extras group %r: %s", extra_name, " ".join(command))
@@ -542,14 +598,13 @@ def run_install(job_id: str, extra_name: str) -> None:
                 check=False,
             )
             output = (result.stdout or "") + (result.stderr or "")
-            job.command_output = output
             status = (
                 ExtrasInstallJobStatus.COMPLETED
                 if result.returncode == 0
                 else ExtrasInstallJobStatus.FAILED
             )
         except OSError as exc:
-            job.command_output = f"Failed to launch install command: {exc}"
+            output = f"Failed to launch install command: {exc}"
             status = ExtrasInstallJobStatus.FAILED
 
         # Settle activation before the job reads as `completed`: a client
@@ -584,12 +639,11 @@ def run_install(job_id: str, extra_name: str) -> None:
                 "the viewer shows the installer's output."
             )
 
-        job.status = status
-        job.finished_at = datetime.now()
-        db.commit()
-        _settle_restore(extra_name, status, job.command_output)
+        _record(
+            job_id, status=status, command_output=output, finished_at=datetime.now()
+        )
+        _settle_restore(extra_name, status, output)
     finally:
-        db.close()
         _end_install(extra_name)
         _restoring.discard(extra_name)
 

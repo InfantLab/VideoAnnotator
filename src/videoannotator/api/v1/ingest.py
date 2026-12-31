@@ -51,6 +51,7 @@ from ...config_env import (
 from ...database.crud import SavedDatasetCRUD
 from ...database.database import get_db
 from ...results_folder import (
+    ResultsFolderError,
     RunFolder,
     display_path,
     folder_opener,
@@ -938,6 +939,7 @@ async def ingest_folder(
     )
 
     created: list[str] = []
+    prepared: list[tuple[BatchJob, Path, dict[str, Any]]] = []
 
     for video_path in videos:
         try:
@@ -966,7 +968,23 @@ async def ingest_folder(
             )
             # Results go to the run's folder, never beside the video; deleting
             # the job removes them and never touches the researcher's video.
-            run.add_video(job, video_path, size_bytes=size_bytes)
+            entry = run.prepare_video(job, video_path, size_bytes=size_bytes)
+            prepared.append((job, video_path, entry))
+        except Exception as e:  # one bad file shouldn't sink the batch
+            logger.warning(f"[INGEST] Could not create job for {video_path}: {e}")
+            skipped.append(IngestSkipped(filename=video_path.name, reason=str(e)))
+
+    if prepared:
+        # Once for the whole run: rewriting run.json for every video took most
+        # of the time on Windows. Before any job is saved, as workers update it.
+        try:
+            run.record_videos([entry for _, _, entry in prepared])
+        except OSError as e:
+            shutil.rmtree(run.path, ignore_errors=True)
+            raise ResultsFolderError(run.path, e.strerror or str(e)) from e
+
+    for job, video_path, _ in prepared:
+        try:
             provider.create_job_dir(job.job_id)
             job.storage_path = provider.get_absolute_path(job.job_id, "")
 

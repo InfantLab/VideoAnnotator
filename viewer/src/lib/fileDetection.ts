@@ -28,6 +28,8 @@ export type DetectedFileType =
   | 'complete_results'
   /** A companion `<output>.provenance.json` (spec 017): read with its output, never drawn. */
   | 'provenance'
+  /** Says again what another output says (person_tracks.json): recognised, not drawn. */
+  | 'summary'
   | 'unknown';
 
 export interface DetectedFile {
@@ -92,7 +94,7 @@ export async function detectFileType(file: File): Promise<DetectedFile> {
 
 type JSONStructureType = Exclude<
   DetectedFileType,
-  'video' | 'audio' | 'unknown' | 'speech_recognition' | 'speaker_diarization' | 'elan_ground_truth' | 'provenance'
+  'video' | 'audio' | 'unknown' | 'speech_recognition' | 'speaker_diarization' | 'elan_ground_truth' | 'provenance' | 'summary'
 >;
 
 const STRUCTURE_CONFIDENCE: Record<JSONStructureType, number> = {
@@ -163,7 +165,7 @@ async function detectJSONFile(file: File): Promise<DetectedFile> {
 
   const structure = detectJSONStructure(data);
   if (structure === 'person_id_summary') {
-    return { file, type: 'unknown', confidence: 0.9 };
+    return { file, type: 'summary', confidence: 0.9 };
   }
   if (structure) {
     return { file, type: structure, pipeline: PIPELINE_OF[structure] ?? structure, confidence: STRUCTURE_CONFIDENCE[structure] };
@@ -197,6 +199,7 @@ export function describeFileType(type: DetectedFileType): string {
     case 'openface3_faces': return 'Face measures (OpenFace 3)';
     case 'complete_results': return 'All results from a run';
     case 'provenance': return 'How the results were made';
+    case 'summary': return 'Summary of the people tracked';
     default: return 'Not recognised';
   }
 }
@@ -212,7 +215,7 @@ export function validateFileSize(file: File, type: DetectedFileType): { valid: b
   return { valid: true };
 }
 
-/** Whether a set of detected files can be opened, and what to warn about. */
+/** Whether a set of detected files can be opened, and what to warn about (the merger names each file it leaves out). */
 export function validateFileSet(detected: DetectedFile[]): { valid: boolean; missing: string[]; warnings: string[] } {
   const types = detected.map((d) => d.type);
   const missing: string[] = [];
@@ -223,10 +226,6 @@ export function validateFileSet(detected: DetectedFile[]): { valid: boolean; mis
   }
   if (!types.some(isAnnotationType)) {
     warnings.push('No annotation files detected. Consider adding tracking, speech, or scene data.');
-  }
-  const unknown = types.filter((t) => t === 'unknown').length;
-  if (unknown > 0) {
-    warnings.push(`${unknown} file(s) could not be identified. Check file formats.`);
   }
   return { valid: missing.length === 0, missing, warnings };
 }

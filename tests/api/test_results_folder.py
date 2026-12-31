@@ -156,6 +156,58 @@ class TestFolderIngest:
         run = Path(body["results_folder"]["path"])
         assert len([p for p in run.iterdir() if p.is_dir()]) == 100
 
+    def test_the_run_record_is_written_once_however_many_videos(
+        self, study, results_root, monkeypatch
+    ):
+        # Not timed, so it holds on a slow machine too.
+        from videoannotator import results_folder
+
+        writes = []
+        original = results_folder._write_record
+
+        def counted(folder, record):
+            writes.append([v["job_id"] for v in record["videos"]])
+            original(folder, record)
+
+        monkeypatch.setattr(results_folder, "_write_record", counted)
+        body = _ingest(study)
+        assert len(body["created"]) == 3
+        assert writes == [[], body["created"]]  # the empty record, then every video
+
+    def test_videos_are_recorded_before_any_job_is_saved(self, study, monkeypatch):
+        """A worker may start a job once saved, and updates its run.json entry."""
+        backend = type(get_storage_backend())
+        original = backend.save_job_metadata
+        recorded = []
+
+        def saving(self, job):
+            record = json.loads((job.output_dir.parent / "run.json").read_text())
+            recorded.append(job.job_id in {v["job_id"] for v in record["videos"]})
+            original(self, job)
+
+        monkeypatch.setattr(backend, "save_job_metadata", saving)
+        _ingest(study)
+        assert recorded == [True, True, True]
+
+    def test_an_unwritable_run_record_refuses_the_run(
+        self, study, results_root, monkeypatch
+    ):
+        from videoannotator import results_folder
+
+        def full(folder, change):
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(results_folder, "_update_record", full)
+        before = len(get_storage_backend().list_jobs())
+        response = client.post(
+            "/api/v1/ingest",
+            json={"path": str(study), "selected_pipelines": ["scene_detection"]},
+        )
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "RESULTS_DIR_UNWRITABLE"
+        assert len(get_storage_backend().list_jobs()) == before
+        assert not [p for p in results_root.iterdir() if p.is_dir()]
+
 
 class TestUpload:
     def test_results_go_to_the_results_folder_and_the_copy_stays_internal(

@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-31
+
+### Changed
+
+- **The emotion timeline can be read at a glance.** Each person has a row, and each emotion is a
+  labelled block in its own colour, with a legend; the label on the video uses the same colour.
+  A row is empty where that person's face wasn't analysed.
+- **Ask AI keeps the video and its answers together.** The answer sits beside the video and follows
+  it, with the timeline and the table straight below, instead of under the settings. The table has
+  a column per field. Only answers that repeat are counted and coloured, not short-text
+  descriptions, and the thumbnail is gone where it only repeated the player's picture.
+- **An Ask AI answer that doesn't fit its fields shows what the model said first**, then why it
+  didn't fit. When the model gives several parts for one field, it says to make a field for each.
+
+### Fixed
+
+- **A finished install is recorded even when the database is busy.** Its record could stay
+  "running", then read "failed" after a restart, and the pipelines weren't put back after an update.
+  Pipelines whose record 1.7.1 lost this way are put back when you update.
+- **A run where only a pipeline failed says so.** It counted as plain "done", with a green tick.
+  Runs now shows how many videos had a pipeline that failed, with a way to what failed and to
+  running just that pipeline again.
+- **Opening results from your computer names any file it leaves out**, instead of "1 warnings
+  occurred". The people summary in a results folder no longer sets it off.
+- **PyAV is 19.0.2**, not 19.0.1, which its makers withdrew for a memory bug when reading some
+  sound. VideoAnnotator reads sound another way, so its results aren't affected.
+- **Ask AI's examples fill in the fields**, not only the question. The previous question's fields
+  used to stay, and the new answers were checked against them.
+- **Speaker turns work straight after installing them from the viewer.** They failed on every video
+  with "pyannote.core required for RTTM export" until the server was restarted.
+- **DeepFace's emotion labels show on the video again.** With Emotion switched on they were never
+  drawn, though the results, the Data tab and the timeline had them.
+- **Starting a run on a large folder is faster**, most of all on Windows. The run's `run.json` is
+  written once for the whole run, not once for every video. If it can't be written (a full disk,
+  say), the run is refused with the reason, instead of being created with no videos.
+
 ## [1.7.1] - 2026-12-30
 
 Fixes to v1.7.0, four of them to do with security. Labs that share one server between several

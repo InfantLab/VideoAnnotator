@@ -144,6 +144,9 @@ runs): its videos, its progress, and **Cancel**, **Retry failed videos**, **Run 
 **48 videos → results table**, with **ELAN** and **Methods** beside it. A run of Ask AI's question
 adds **Compare answers**.
 
+A video whose other pipelines worked counts as done, and the run says how many had **a pipeline that
+failed**; **Retry failed videos** is only for videos that failed altogether.
+
 When anything in a run failed, **What failed** under the header lists each pipeline that failed,
 on which videos, and why in plain words, with what to do: a link to where it is fixed (a model
 server, a Hugging Face token, installing a pipeline) and **Run *pipeline* again on these

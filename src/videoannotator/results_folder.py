@@ -273,7 +273,22 @@ class RunFolder:
         uploaded_name: str | None = None,
         size_bytes: int | None = None,
     ) -> Path:
-        """Give `job` its own video folder here and record it in `run.json`.
+        """Give `job` its own video folder here and record it in `run.json`."""
+        entry = self.prepare_video(
+            job, video, uploaded_name=uploaded_name, size_bytes=size_bytes
+        )
+        self.record_videos([entry])
+        return self.path / entry["folder"]
+
+    def prepare_video(
+        self,
+        job: Any,
+        video: Path,
+        *,
+        uploaded_name: str | None = None,
+        size_bytes: int | None = None,
+    ) -> dict[str, Any]:
+        """Give `job` its own video folder; returns its entry for `record_videos`.
 
         Named after the video. A second video with the same name gets its path
         within the source folder (`site_a__child01`), then a number.
@@ -314,19 +329,21 @@ class RunFolder:
         if uploaded_name and size_bytes is not None:
             source["size_bytes"] = size_bytes
 
-        def add(record: dict[str, Any]) -> None:
-            record["videos"].append(
-                {
-                    "job_id": job.job_id,
-                    "folder": folder.name,
-                    "source": source,
-                    "status": "pending",
-                }
-            )
-
-        _update_record(self.path, add)
         job.output_dir = folder
-        return folder
+        return {
+            "job_id": job.job_id,
+            "folder": folder.name,
+            "source": source,
+            "status": "pending",
+        }
+
+    def record_videos(self, entries: list[dict[str, Any]]) -> None:
+        """Add prepared videos to `run.json`, in one write however many.
+
+        Call it before saving their jobs: a worker may start a job as soon as
+        it is saved, and updates its entry here.
+        """
+        _update_record(self.path, lambda record: record["videos"].extend(entries))
 
 
 def run_folder_of(job: Any) -> Path | None:

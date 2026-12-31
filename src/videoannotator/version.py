@@ -10,10 +10,10 @@ from typing import Any
 from videoannotator.utils.logging_config import get_logger
 
 logger = get_logger("videoannotator.version")
-__version__ = "1.7.1"
-__version_info__ = (1, 7, 1, "final")
-# Release version for v1.7.1
-__release_date__ = "2026-12-30"
+__version__ = "1.7.2"
+__version_info__ = (1, 7, 2, "final")
+# Release version for v1.7.2
+__release_date__ = "2026-12-31"
 __author__ = "VideoAnnotator Team"
 __license__ = "MIT"
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { inkOn } from '@/lib/emotionColours';
 import {
   densityBins,
   rowHeight,
@@ -59,6 +60,26 @@ function drawNumeric(ctx: CanvasRenderingContext2D, row: LaneRow, events: LaneEv
   ctx.stroke();
 }
 
+/** Blocks of one label at a time; neighbours with the same label read as one. */
+function drawCategory(ctx: CanvasRenderingContext2D, row: LaneRow, events: LaneEvent[], view: ViewRange, width: number, top: number, height: number) {
+  ctx.font = '11px sans-serif';
+  for (let i = 0; i < events.length; ) {
+    const first = events[i];
+    let last = first;
+    for (i++; i < events.length && events[i].label === first.label && last.end !== null && events[i].start <= last.end + 1e-6; i++) last = events[i];
+    const start = Math.max(0, x(first.start, view, width));
+    const end = Math.min(width, x(last.end ?? last.start, view, width));
+    const colour = first.colour ?? row.colour;
+    ctx.fillStyle = colour;
+    // A gap between blocks, unless they're too thin to spare it.
+    ctx.fillRect(start, top + 2, Math.max(1, end - start - (end - start > 4 ? 1 : 0)), height - 4);
+    if (first.label && ctx.measureText(first.label).width + 8 <= end - start) {
+      ctx.fillStyle = inkOn(colour);
+      ctx.fillText(first.label, start + 4, top + height - 5);
+    }
+  }
+}
+
 const NOTE_COLOUR = 'hsl(38, 92%, 50%)';
 
 /** Researchers' notes: outlined, never filled like pipeline output (Principle VI). */
@@ -108,8 +129,9 @@ function drawRow(
     drawDensity(ctx, row, view, width, top, height);
     return;
   }
+  if (row.form === 'category') drawCategory(ctx, row, events, view, width, top, height);
   ctx.fillStyle = row.colour;
-  for (const e of events) {
+  for (const e of row.form === 'category' ? [] : events) {
     const start = x(e.start, view, width);
     if (row.form === 'moment' || (row.form === 'span' && e.end === null)) {
       ctx.fillRect(start - 1, top + 2, 2, height - 4);
@@ -132,9 +154,12 @@ function drawRow(
     if (selected) {
       const start = x(selected.start, view, width);
       const end = x(selected.end ?? selected.start, view, width);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(start - 2, top + 1, Math.max(4, end - start + 4), height - 2);
+      // Dark under white, so it shows on any block and in both themes.
+      for (const [colour, line] of [['rgba(0, 0, 0, 0.8)', 4], ['rgba(255, 255, 255, 0.95)', 2]] as const) {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = line;
+        ctx.strokeRect(start - 2, top + 1, Math.max(4, end - start + 4), height - 2);
+      }
     }
   }
 }

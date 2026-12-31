@@ -5144,6 +5144,12 @@ export interface components {
             waiting: number;
             /** Cancelled */
             cancelled: number;
+            /**
+             * Partly Failed
+             * @description Of the videos done, how many had a pipeline that failed
+             * @default 0
+             */
+            partly_failed?: number;
             /** Started At */
             started_at?: string | null;
             /** Finished At */
@@ -5306,6 +5312,12 @@ export interface components {
             waiting: number;
             /** Cancelled */
             cancelled: number;
+            /**
+             * Partly Failed
+             * @description Of the videos done, how many had a pipeline that failed
+             * @default 0
+             */
+            partly_failed?: number;
             /** Started At */
             started_at?: string | null;
             /** Finished At */
