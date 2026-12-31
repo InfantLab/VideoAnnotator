@@ -226,7 +226,8 @@ then **Run Ask AI again on these videos…** reruns just Ask AI, with the run's 
 
 ## Answers out
 
-The panel beside the table counts the distinct answers. Errors and skipped
+The line above the table counts the distinct answers. Short-text fields aren't
+counted, because the model words them afresh each time. Errors and skipped
 samples are counted apart: they are not answers. More than ten different
 answers usually means the question doesn't say which answers are allowed; Ask
 AI suggests saying so.

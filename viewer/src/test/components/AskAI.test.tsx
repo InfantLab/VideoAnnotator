@@ -168,11 +168,13 @@ describe('Ask AI', () => {
       await userEvent.click(await screen.findByTestId('try-moments'));
       expect(apiClient.createTry).toHaveBeenCalledWith(expect.objectContaining({ count: expect.any(Number) }));
       const featured = await screen.findByTestId('featured-answer', {}, { timeout: 3000 });
-      expect(within(featured).getByText('Moment 2 of 2')).toBeInTheDocument();
-      expect(within(featured).getByText('NO_TOUCH')).toBeInTheDocument();
-      await userEvent.click(within(featured).getByRole('button', { name: 'Previous moment' }));
+      // The player is at 0:00, so the card is about that moment, and moves with it.
       expect(within(featured).getByText('Moment 1 of 2')).toBeInTheDocument();
       expect(within(featured).getByText('TOUCH')).toBeInTheDocument();
+      expect(within(featured).queryByRole('img')).not.toBeInTheDocument();
+      await userEvent.click(within(featured).getByRole('button', { name: 'Next moment' }));
+      expect(within(featured).getByText('Moment 2 of 2')).toBeInTheDocument();
+      expect(within(featured).getByText('NO_TOUCH')).toBeInTheDocument();
     });
 
     it("says what's missing when the model server can't be reached", async () => {

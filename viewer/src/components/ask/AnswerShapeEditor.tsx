@@ -183,16 +183,16 @@ export function AnswerShapeEditor({ value, onChange, onSuggest, cantEnforce, enf
         <div className="space-y-2">
           {shape.map((field, i) => (
             <div key={i} className="space-y-1 rounded border p-2" data-testid="shape-field">
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex items-center gap-1">
                 <Input
                   aria-label={`Field ${i + 1} name`}
-                  className="h-8 w-40 text-xs"
+                  className="h-8 min-w-0 flex-1 text-xs"
                   value={field.name}
                   onChange={(e) => update(i, { name: e.target.value })}
                 />
                 <select
                   aria-label={`Field ${i + 1} kind`}
-                  className="h-8 rounded-md border bg-background px-2 text-xs"
+                  className="h-8 shrink-0 rounded-md border bg-background px-1 text-xs"
                   value={field.kind}
                   onChange={(e) => update(i, { kind: e.target.value as AnswerShapeField['kind'] })}
                 >
@@ -202,15 +202,15 @@ export function AnswerShapeEditor({ value, onChange, onSuggest, cantEnforce, enf
                     </option>
                   ))}
                 </select>
-                <span className="ml-auto flex">
-                  <Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={`Move field ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                <span className="flex shrink-0">
+                  <Button type="button" size="icon" variant="ghost" className="h-7 w-6" aria-label={`Move field ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                     <ArrowUp className="h-3.5 w-3.5" />
                   </Button>
                   <Button
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7"
+                    className="h-7 w-6"
                     aria-label={`Move field ${i + 1} down`}
                     disabled={i === shape.length - 1}
                     onClick={() => move(i, 1)}
@@ -221,7 +221,7 @@ export function AnswerShapeEditor({ value, onChange, onSuggest, cantEnforce, enf
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7"
+                    className="h-7 w-6"
                     aria-label={`Remove field ${i + 1}`}
                     onClick={() => onChange(shape.length > 1 ? shape.filter((_, j) => j !== i) : null)}
                   >

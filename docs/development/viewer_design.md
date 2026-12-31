@@ -200,6 +200,7 @@ settings hashes, raw files) sits behind one consistent "Technical details" discl
 | D6 | 2026-10-27 | The Video page's Data tab shows a summary by default: one row per event a researcher would name (a turn, a scene, a face's top emotion, an answer as text), duplicates removed; "All rows" shows the raw rows (UAT #46) | Spec 028 US3: every table row beside the video |
 | D7 | 2026-10-27 | A video the browser can't play gets "Make a copy this browser can play": the server makes an H.264 copy with ffmpeg, keeps it beside the results and plays it from then on; results still come from the original (UAT #54) | Telling the researcher to re-encode with ffmpeg |
 | D8 | 2026-12-31 | Emotions are categories: one row per person, a labelled block per emotion in a fixed colour of its own, a legend, and the same colour beside the label on the video. The colours are told apart with colour-blind vision; the word is always there too | One pink hue for every emotion, one row per face, read only by hovering |
+| D9 | 2026-12-31 | On Ask AI the setup is one column and everything about the answers is the other: the video with the answer at its moment beside it, then the timeline, then the table with a column per field. Only fields whose answers repeat are counted and coloured | The timeline and answers under the setup column, in a short scrolling box; every short-text description counted once |
 
 ## Open
 

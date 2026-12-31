@@ -18,8 +18,10 @@ const misfit: AskAnswer = {
 describe('misfits', () => {
   it('the table shows fields, and a misfit with its problem and the reply', () => {
     render(<AnswersTable columns={[{ key: 'e', title: 'q', subtitle: '', answers: [fits, misfit], frames: 1 }]} highlight={null} onSeek={() => undefined} />);
-    expect(screen.getByTestId('answer-fields')).toHaveTextContent('touch yes');
-    expect(screen.getByTestId('answer-fields')).toHaveTextContent('initiator adult');
+    // A column per field, and the misfit across them.
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Time', 'Frames', 'touch', 'initiator']);
+    expect(screen.getAllByTestId('answer-field').map((c) => c.textContent)).toEqual(['yes', 'adult']);
+    expect(screen.getByTestId('misfit').closest('td')).toHaveAttribute('colspan', '2');
     expect(screen.getByTestId('misfit')).toHaveTextContent("Didn't fit: The reply isn't JSON.");
     expect(screen.getByText('TOUCH')).toBeInTheDocument();
   });

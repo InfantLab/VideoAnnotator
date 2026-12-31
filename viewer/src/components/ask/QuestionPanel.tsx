@@ -73,9 +73,6 @@ export function QuestionPanel(props: QuestionPanelProps) {
             )}
             Try on this frame
           </Button>
-          <span className="text-xs text-muted-foreground tabular-nums">{props.here}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={props.onTryMoments} disabled={blocked || props.tryCount === 0} className="gap-1" data-testid="try-moments">
             {busy && props.trying === 'moments' ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -84,8 +81,10 @@ export function QuestionPanel(props: QuestionPanelProps) {
             )}{' '}
             Try on {props.tryCount} moment{props.tryCount === 1 ? '' : 's'}
           </Button>
-          <span className="text-xs text-muted-foreground">spread over the moments set below: {props.momentsFrom}</span>
         </div>
+        <p className="text-xs text-muted-foreground tabular-nums">
+          This frame: {props.here}. Moments: spread over those set below, {props.momentsFrom}.
+        </p>
       </div>
     </div>
   );

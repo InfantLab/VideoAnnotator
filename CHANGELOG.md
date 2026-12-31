@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The emotion timeline can be read at a glance.** Each person has a row, and each emotion is a
   labelled block in its own colour, with a legend; the label on the video uses the same colour.
   A row is empty where that person's face wasn't analysed.
+- **Ask AI keeps the video and its answers together.** The answer sits beside the video and follows
+  it, with the timeline and the table straight below, instead of under the settings. The table has
+  a column per field. Only answers that repeat are counted and coloured, not short-text
+  descriptions, and the thumbnail is gone where it only repeated the player's picture.
 - **An Ask AI answer that doesn't fit its fields shows what the model said first**, then why it
   didn't fit. When the model gives several parts for one field, it says to make a field for each.
 

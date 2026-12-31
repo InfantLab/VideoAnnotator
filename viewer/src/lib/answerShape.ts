@@ -71,6 +71,9 @@ export function shapeProblem(raw: unknown): string | null {
   return null;
 }
 
+/** The first field whose answers repeat, so can be counted and coloured; none when all are short text. */
+export const countedField = (shape: AnswerShape | null | undefined): string | undefined => shape?.find((f) => f.kind !== 'text')?.name;
+
 /** The shape as the server stores it: only the keys each kind uses. */
 export function cleanShape(shape: AnswerShape): AnswerShape {
   return shape.map((f) => {
