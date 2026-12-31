@@ -176,6 +176,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     try:
         from ..database.database import SessionLocal
         from ..database.models import ExtrasInstallJob, ExtrasInstallJobStatus
+        from .extras_install import INTERRUPTED_NOTE
 
         db = SessionLocal()
         try:
@@ -192,7 +193,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 job.status = ExtrasInstallJobStatus.FAILED
                 job.command_output = (
                     (job.command_output or "")
-                    + "\n[interrupted] Server process restarted while this "
+                    + f"\n{INTERRUPTED_NOTE} Server process restarted while this "
                     "install was in progress; result is unknown. Retry the "
                     "install if the extras group is still unavailable."
                 ).strip()

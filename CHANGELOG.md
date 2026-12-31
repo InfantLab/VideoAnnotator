@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A finished install is recorded even when the database is busy.** Its record could stay
   "running", then read "failed" after a restart, and the pipelines weren't put back after an update.
+  Pipelines whose record 1.7.1 lost this way are put back when you update.
 - **A run where only a pipeline failed says so.** It counted as plain "done", with a green tick.
   Runs now shows how many videos had a pipeline that failed, with a way to what failed and to
   running just that pipeline again.

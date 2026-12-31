@@ -7,6 +7,7 @@ runs a real install: `start_install` is always replaced.
 """
 
 import asyncio
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -71,6 +72,28 @@ def test_only_completed_installs_are_remembered(db):
     _row(db, "face", ExtrasInstallJobStatus.FAILED)
     _row(db, "audio", ExtrasInstallJobStatus.PENDING)
     assert extras_install.remembered_groups() == ["scene"]
+
+
+def test_an_install_cut_off_by_a_restart_is_tried_once_more(db):
+    """1.7.1 could record a finished install as cut off; an update then lost it."""
+    note = f"Installing\n{extras_install.INTERRUPTED_NOTE} Server process restarted"
+
+    def cut_off(extra, output, minute):
+        db.add(
+            ExtrasInstallJob(
+                extra_name=extra,
+                status=ExtrasInstallJobStatus.FAILED,
+                command_output=output,
+                created_at=datetime(2026, 12, 31, 12, minute),
+            )
+        )
+        db.commit()
+
+    cut_off("llm", note, 0)
+    assert extras_install.remembered_groups() == ["llm"]
+    # The second try was cut off too: perhaps it is what stops the server.
+    cut_off("llm", f"{extras_install.RESTORE_NOTE}\n{note}", 1)
+    assert extras_install.remembered_groups() == []
 
 
 def test_a_missing_group_is_installed_again_once(db, started, monkeypatch):

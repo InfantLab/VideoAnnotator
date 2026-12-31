@@ -66,6 +66,8 @@ _restore_failed: dict[str, str] = {}  # extra_name -> why
 RESTORE_NOTE = (
     "Restoring pipelines installed before VideoAnnotator was updated or restarted."
 )
+# Starts the note on an install a restart cut off.
+INTERRUPTED_NOTE = "[interrupted]"
 
 
 def restart_required() -> bool:
@@ -437,18 +439,38 @@ def _activate_live() -> None:
 
 
 def remembered_groups() -> list[str]:
-    """Extras groups with a completed install: the ones the researcher added."""
+    """Extras groups the researcher added: a completed install, or a last one cut
+    off by a restart.
+
+    Up to 1.7.1 a finished install could be recorded as cut off (see `_record`).
+    A restore that was itself cut off isn't tried again, in case it is what
+    stops the server.
+    """
     db = _db_module.SessionLocal()
     try:
         rows = (
-            db.query(ExtrasInstallJob.extra_name)
-            .filter(ExtrasInstallJob.status == ExtrasInstallJobStatus.COMPLETED)
-            .distinct()
+            db.query(
+                ExtrasInstallJob.extra_name,
+                ExtrasInstallJob.status,
+                ExtrasInstallJob.command_output,
+            )
+            .order_by(ExtrasInstallJob.created_at)
             .all()
         )
     finally:
         db.close()
-    return sorted(row[0] for row in rows)
+    remembered = {
+        name for name, status, _ in rows if status == ExtrasInstallJobStatus.COMPLETED
+    }
+    last = {name: (status, output or "") for name, status, output in rows}
+    remembered.update(
+        name
+        for name, (status, output) in last.items()
+        if status == ExtrasInstallJobStatus.FAILED
+        and INTERRUPTED_NOTE in output
+        and RESTORE_NOTE not in output
+    )
+    return sorted(remembered)
 
 
 def group_importable(extra_name: str) -> bool:

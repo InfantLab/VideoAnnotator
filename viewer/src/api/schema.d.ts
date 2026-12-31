@@ -3204,7 +3204,6 @@ export interface components {
         Body_submit_job_api_v1_jobs__post: {
             /**
              * Video
-             * Format: binary
              * @description Video file to process (MP4, AVI, MOV, MKV, WEBM)
              */
             video: string;
@@ -3238,7 +3237,6 @@ export interface components {
         Body_upload_video_api_v1_videos_post: {
             /**
              * Video
-             * Format: binary
              * @description The video file
              */
             video: string;
@@ -5579,6 +5577,10 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
         /** ValuesRequest */
         ValuesRequest: {
