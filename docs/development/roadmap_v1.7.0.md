@@ -240,6 +240,11 @@ seam, API fuzzing, mutation reports, and the coverage gate.
       PyPI refused the name `videoannotator` as too similar to `video-annotator`: still to settle.
 - [x] v1.7.1, security and review fixes, released 2026-12-30 (PRs #15 and #17 → `3e12302`; Zenodo
       10.5281/zenodo.25792752).
+- [x] v1.7.2, fixes from filming the tutorial, released 2026-12-31 (PR #18 → `357cfa6`; Zenodo
+      10.5281/zenodo.25841208).
+- [ ] The released launcher thinks it is a development copy: the release job's `sed` replaces
+      `@VERSION@` in its comparisons too. It runs `:latest` instead of its own version, says
+      "development launcher", and `update` never updates the launcher itself. In every release so far.
 - [ ] Announce: mailing lists, webinar, conference tutorial.
 
 ---
