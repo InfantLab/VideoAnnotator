@@ -21,6 +21,8 @@ describe('a run in words (viewer design "Run row")', () => {
     expect(runStateOf(partly)).toBe('failed');
     expect(runOutcome(partly)).toBe('48 done, 2 with a pipeline that failed');
     expect(runStatus(partly)).toContain('2 with a pipeline that failed');
+    // Videos that failed outright don't hide them.
+    expect(runStatus({ ...partly, done: 47, failed: 1 })).toMatch(/, 1 failed, 2 with a pipeline that failed$/);
   });
 
   it('waiting, stopped and done', () => {

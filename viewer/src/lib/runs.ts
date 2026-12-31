@@ -18,9 +18,10 @@ const partly = (n: number) => `${n} with a pipeline that failed`;
 export function runStatus(run: RunSummary): string {
   if (run.active) return `${run.running > 0 ? 'running' : 'waiting'} ${finishedCount(run)}/${run.total}`;
   if (run.cancelled > 0 && run.done === 0) return 'stopped';
-  const when = formatWhen(run.finished_at);
-  if (run.failed > 0) return `finished ${when}, ${run.failed} failed`;
-  return run.partly_failed ? `finished ${when}, ${partly(run.partly_failed)}` : `finished ${when}`;
+  const parts = [`finished ${formatWhen(run.finished_at)}`];
+  if (run.failed > 0) parts.push(`${run.failed} failed`);
+  if (run.partly_failed) parts.push(partly(run.partly_failed));
+  return parts.join(', ');
 }
 
 export type RunState = 'running' | 'waiting' | 'done' | 'failed' | 'stopped';
