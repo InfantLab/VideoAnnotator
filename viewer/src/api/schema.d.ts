@@ -3204,6 +3204,7 @@ export interface components {
         Body_submit_job_api_v1_jobs__post: {
             /**
              * Video
+             * Format: binary
              * @description Video file to process (MP4, AVI, MOV, MKV, WEBM)
              */
             video: string;
@@ -3237,6 +3238,7 @@ export interface components {
         Body_upload_video_api_v1_videos_post: {
             /**
              * Video
+             * Format: binary
              * @description The video file
              */
             video: string;
@@ -5144,6 +5146,12 @@ export interface components {
             waiting: number;
             /** Cancelled */
             cancelled: number;
+            /**
+             * Partly Failed
+             * @description Of the videos done, how many had a pipeline that failed
+             * @default 0
+             */
+            partly_failed?: number;
             /** Started At */
             started_at?: string | null;
             /** Finished At */
@@ -5306,6 +5314,12 @@ export interface components {
             waiting: number;
             /** Cancelled */
             cancelled: number;
+            /**
+             * Partly Failed
+             * @description Of the videos done, how many had a pipeline that failed
+             * @default 0
+             */
+            partly_failed?: number;
             /** Started At */
             started_at?: string | null;
             /** Finished At */
@@ -5565,10 +5579,6 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
         };
         /** ValuesRequest */
         ValuesRequest: {

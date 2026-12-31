@@ -221,7 +221,7 @@ export async function mergeAnnotationData(
 
             processedFiles++;
         } catch (error) {
-            warnings.push(`Failed to parse complete results ${completeResultsFile.file.name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            warnings.push(`${completeResultsFile.file.name} couldn't be read: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
     }
 
@@ -316,12 +316,15 @@ export async function mergeAnnotationData(
                 case 'provenance':
                     break; // read with the output it describes
 
+                case 'summary':
+                    break; // the tracking file has it all
+
                 case 'unknown':
-                    warnings.push(`Could not determine type of file: ${detectedFile.file.name}`);
+                    warnings.push(`${detectedFile.file.name} wasn't recognised, so it was left out.`);
                     break;
             }
         } catch (error) {
-            warnings.push(`Failed to parse ${detectedFile.file.name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            warnings.push(`${detectedFile.file.name} couldn't be read: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
 
         processedFiles++;

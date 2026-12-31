@@ -31,7 +31,7 @@ const EXPECTED_TYPE: Record<string, string> = {
   'demo_clip_openface3_analysis.json': 'openface3_faces',
   'demo_clip_openface3_detailed.json': 'openface3_faces',
   'demo_clip_person_tracking.json': 'person_tracking',
-  'demo_clip_person_tracks.json': 'unknown',
+  'demo_clip_person_tracks.json': 'summary',
   'demo_clip_scene_detection.json': 'scene_detection',
   'demo_clip_speaker_diarization.rttm': 'speaker_diarization',
   'demo_clip_speech_recognition.vtt': 'speech_recognition',

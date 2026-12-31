@@ -136,6 +136,10 @@ class RunSummary(BaseModel):
     running: int
     waiting: int
     cancelled: int
+    partly_failed: int = Field(
+        default=0,
+        description="Of the videos done, how many had a pipeline that failed",
+    )
     started_at: datetime | None = None
     finished_at: datetime | None = None
     pipelines: list[str]
@@ -207,6 +211,11 @@ def run_summary(run: Run, catalog: Catalog) -> RunSummary:
         **run.to_dict(),
         project=ProjectRef(id=str(project.id), name=project.name) if project else None,
         active=run.active,
+        partly_failed=sum(
+            job.status == "completed"
+            and any(r.status == "failed" for r in job.pipelines.values())
+            for job in run.jobs
+        ),
         job_ids=[j.job_id for j in run.jobs],
     )
 

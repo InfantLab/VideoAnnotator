@@ -5,6 +5,7 @@ None of these tests invoke a real `pip`/`uv` install -- `subprocess.run` is
 always mocked, even in the run_install tests below.
 """
 
+import sqlite3
 import subprocess
 import threading
 from typing import ClassVar
@@ -13,7 +14,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 from videoannotator.api import extras_install
 from videoannotator.database.models import ExtrasInstallJob, ExtrasInstallJobStatus
@@ -528,6 +529,57 @@ class TestRunInstall:
         assert job.status == ExtrasInstallJobStatus.FAILED
         assert "command not found" in job.command_output
         assert "person" not in extras_install._in_flight
+
+    @pytest.mark.parametrize("busy_until", [1, 3])
+    def test_a_busy_database_does_not_lose_the_outcome(
+        self, tmp_path, monkeypatch, busy_until
+    ):
+        """Another connection holds the database as the install finishes, for
+        longer than the connection waits (seen in a live install of 1.7.1)."""
+        path = tmp_path / "busy.db"
+        engine = create_engine(
+            f"sqlite:///{path}",
+            connect_args={"check_same_thread": False, "timeout": 0.05},
+            poolclass=NullPool,
+        )
+        monkeypatch.setattr(
+            extras_install._db_module,
+            "SessionLocal",
+            sessionmaker(autocommit=False, autoflush=False, bind=engine),
+        )
+        extras_install._db_module.Base.metadata.create_all(bind=engine)
+        with extras_install._db_module.SessionLocal() as db:
+            job = ExtrasInstallJob(
+                extra_name="llm", status=ExtrasInstallJobStatus.PENDING
+            )
+            db.add(job)
+            db.commit()
+            job_id = str(job.id)
+
+        other = sqlite3.connect(path, isolation_level=None)
+        waits = []
+
+        def install(*_args, **_kwargs):
+            other.execute("BEGIN EXCLUSIVE")
+            return MagicMock(returncode=0, stdout="Installed", stderr="")
+
+        def wait(_seconds):
+            waits.append(1)
+            if len(waits) == busy_until:
+                other.execute("COMMIT")
+
+        monkeypatch.setattr(extras_install.time, "sleep", wait)
+        with (
+            patch.object(subprocess, "run", side_effect=install),
+            patch.object(
+                extras_install, "resolve_install_command", return_value=(["uv"], None)
+            ),
+        ):
+            extras_install.run_install(job_id, "llm")
+        other.close()
+
+        assert len(waits) == busy_until
+        assert extras_install.remembered_groups() == ["llm"]
 
     def test_missing_job_row_returns_early_without_error(self, temp_db):
         # Should not raise even though no such job exists.

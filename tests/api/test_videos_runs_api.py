@@ -60,6 +60,7 @@ def test_running_first_then_newest_with_videos_and_why_one_failed(api):
     assert sorted(old["videos"]) == ["a.mp4", "b.mp4"]
     assert (old["done"], old["failed"], old["failure"]) == (1, 1, "No faces model")
     assert old["failure_pipeline"] == "face_analysis"
+    assert old["partly_failed"] == 0
     assert body["runs"][0]["active"] is True
     assert body["runs"][1]["failure"] is None
     assert [r["id"] for r in _runs(api, limit=1, offset=1)["runs"]] == ["new"]
@@ -83,6 +84,7 @@ def test_a_step_that_failed_in_a_finished_video_says_why(api):
         "Cannot connect to Ollama",
         "vlm_annotation",
     )
+    assert (ask["done"], ask["failed"], ask["partly_failed"]) == (1, 0, 1)
 
 
 def test_videos_by_their_last_run(api):

@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A finished install is recorded even when the database is busy.** Its record could stay
+  "running", then read "failed" after a restart, and the pipelines weren't put back after an update.
+- **A run where only a pipeline failed says so.** It counted as plain "done", with a green tick.
+  Runs now shows how many videos had a pipeline that failed, with a way to what failed and to
+  running just that pipeline again.
+- **Opening results from your computer names any file it leaves out**, instead of "1 warnings
+  occurred". The people summary in a results folder no longer sets it off.
+- **PyAV is 19.0.2**, not 19.0.1, which its makers withdrew for a memory bug when reading some
+  sound. VideoAnnotator reads sound another way, so its results aren't affected.
 - **Ask AI's examples fill in the fields**, not only the question. The previous question's fields
   used to stay, and the new answers were checked against them.
 - **Speaker turns work straight after installing them from the viewer.** They failed on every video

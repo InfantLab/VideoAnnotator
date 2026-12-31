@@ -43,7 +43,7 @@ describe('detectFileType', () => {
   });
 
   it('does not take a person ID summary for frames to draw', async () => {
-    expect((await detectFileType(json({ person_tracks: [] }))).type).toBe('unknown');
+    expect((await detectFileType(json({ person_tracks: [] }))).type).toBe('summary');
   });
 
   it('falls back to the VideoAnnotator file name when the JSON says nothing', async () => {
@@ -94,11 +94,11 @@ describe('validateFileSet', () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it('warns about files it cannot identify', async () => {
+  it('warns when there are no results to show', async () => {
     const result = validateFileSet(
       await detectFileTypes([new File([''], 'clip.mp4', { type: 'video/mp4' }), new File([''], 'x.xyz')]),
     );
-    expect(result.warnings).toContain('1 file(s) could not be identified. Check file formats.');
+    expect(result.warnings).toEqual(['No annotation files detected. Consider adding tracking, speech, or scene data.']);
   });
 });
 

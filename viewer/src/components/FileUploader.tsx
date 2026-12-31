@@ -112,14 +112,6 @@ export const FileUploader = ({ onVideoLoad, onAnnotationLoad, onFilesLoaded }: F
         return;
       }
 
-      // Show warnings if any
-      if (validation.warnings.length > 0) {
-        toast({
-          title: "File set warnings",
-          description: validation.warnings.join(', '),
-        });
-      }
-
       setProcessingStage('Processing files...');
       setProcessingProgress(50);
 
@@ -140,11 +132,11 @@ export const FileUploader = ({ onVideoLoad, onAnnotationLoad, onFilesLoaded }: F
       setProcessingProgress(100);
 
       // Show results
-      if (result.metadata.warnings.length > 0) {
+      const warnings = [...validation.warnings, ...result.metadata.warnings];
+      if (warnings.length > 0) {
         toast({
-          title: "Files loaded with warnings",
-          description: `${result.metadata.warnings.length} warnings occurred during parsing.`,
-          variant: "destructive",
+          title: 'Opened, with something to check',
+          description: warnings.join(' · '),
         });
       } else {
         toast({
