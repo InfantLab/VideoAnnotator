@@ -67,12 +67,15 @@ Backward Compatibility by Default). `/speckit-plan`'s Constitution Check gate ev
 against it.
 
 ## Current Plan
-v1.7.1, security and review fixes, released 2026-12-30 (PRs #15 and #17 → `3e12302`, tag `v1.7.1`,
+v1.7.3, a launcher fix with the app unchanged, released 2026-12-31 (PR #19, tag `v1.7.3`, image
+`ghcr.io/infantlab/videoannotator:1.7.3`). v1.7.2, fixes from filming the tutorial, released 2026-12-31 (PR #18 → `357cfa6`, tag `v1.7.2`,
+Zenodo 10.5281/zenodo.25841208, image `ghcr.io/infantlab/videoannotator:1.7.2`). v1.7.1, security and
+review fixes, released 2026-12-30 (PRs #15 and #17 → `3e12302`, tag `v1.7.1`,
 Zenodo 10.5281/zenodo.25792752, image `ghcr.io/infantlab/videoannotator:1.7.1`). v1.7.0, the public
 release, released 2026-12-18 (PR #14 → `58f88e5`, tag `v1.7.0`, Zenodo
 10.5281/zenodo.25384839, image `ghcr.io/infantlab/videoannotator:1.7.0`). **PyPI refused the name
 `videoannotator`** ("too similar" to the unrelated `video-annotator`); until that is settled,
-install from GitHub (`pip install "videoannotator[all] @ git+https://github.com/InfantLab/VideoAnnotator@v1.7.1"`),
+install from GitHub (`pip install "videoannotator[all] @ git+https://github.com/InfantLab/VideoAnnotator@v1.7.3"`),
 and docs that say `pip install videoannotator[...]` are wrong. Work continues on `1.7-dev`
 (`docs/development/roadmap_v1.7.0.md`): announce; the screencast; the pilot (3–5 outside labs,
 after the release); first-time-user checks (027 SC-001/SC-005, 029 SC-001); llama.cpp, a hosted

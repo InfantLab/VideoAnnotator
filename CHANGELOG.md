@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-31
+
+Nothing in the app itself has changed since 1.7.2.
+
+### Fixed
+
+- **The launcher runs its own version and updates itself.** Every released launcher took itself for
+  a development copy: it said "development launcher" when starting, ran whatever image was newest,
+  and `videoannotator-start update` updated the app but never the launcher. Its download of a newer
+  launcher didn't work either. **If you installed the launcher before 1.7.3, run the one-line
+  installer once more**; your folders, results, models and settings are kept, and from then on
+  `update` does it all.
+
 ## [1.7.2] - 2026-12-31
 
 ### Changed

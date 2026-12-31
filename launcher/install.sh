@@ -29,7 +29,7 @@ done
 say() { [ "$quiet" = 1 ] || printf '%s\n' "$*"; }
 
 case "$VA_RELEASE" in
-    @VERSION@) url="https://github.com/$VA_GITHUB/releases/latest/download/videoannotator-start" ;;
+    @*) url="https://github.com/$VA_GITHUB/releases/latest/download/videoannotator-start" ;;
     v*) url="https://github.com/$VA_GITHUB/releases/download/$VA_RELEASE/videoannotator-start" ;;
     *) url="https://github.com/$VA_GITHUB/releases/download/v$VA_RELEASE/videoannotator-start" ;;
 esac

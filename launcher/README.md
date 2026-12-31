@@ -30,9 +30,10 @@ Both scripts are small named functions plus a `main`:
 - Messages are worded exactly as in the contract's Messages table: one line, plus the next step.
   Exit codes: 0 started or already running, 1 a problem, 2 the researcher cancelled.
 
-`VA_VERSION` is the placeholder `@VERSION@` in the repository. Release CI replaces it with the
-release version, which pins the image (`ghcr.io/infantlab/videoannotator:<version>`). From a
-source checkout the launcher runs `:latest` (or `--image`) and says "development launcher".
+`VA_VERSION` is the placeholder `@VERSION@` in the repository. Release CI replaces it, with
+`launcher/stamp.sh`, by the release version, everywhere it appears: so code must never compare with
+the whole placeholder (`va_is_development` / `Test-VaDevelopment` look for the `@`). The version pins the
+image (`ghcr.io/infantlab/videoannotator:<version>`). From a source checkout the launcher runs `:latest` (or `--image`) and says "development launcher".
 
 ## Shared test cases
 

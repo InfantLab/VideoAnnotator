@@ -221,3 +221,44 @@ Describe 'shares and stop requests' {
         Should -Invoke Write-VaSay -ParameterFilter { $Text -eq "Couldn't find Q:\Unplugged (an unplugged drive?), so it isn't shared this time." }
     }
 }
+
+# The files researchers get: the version stamped in everywhere, as release CI's
+# launcher/stamp.sh does. Up to 1.7.2 only the unstamped file was tested, and
+# every released launcher took itself for a development one.
+Describe 'a stamped launcher' {
+    BeforeAll {
+        $source = Join-Path (Join-Path (Join-Path $PSScriptRoot '..') '..') 'launcher'
+        foreach ($file in @('videoannotator-start.ps1', 'install.ps1')) {
+            (Get-Content -Raw -Path (Join-Path $source $file)).Replace('@VERSION@', '9.8.7') |
+                Set-Content -Path (Join-Path $TestDrive $file)
+        }
+        . (Join-Path $TestDrive 'videoannotator-start.ps1')
+    }
+
+    It 'runs its own version, not as a development launcher' {
+        Test-VaDevelopment | Should -BeFalse
+        Get-VaImage -Option '' -Saved 'ghcr.io/infantlab/videoannotator:latest' |
+            Should -BeExactly 'ghcr.io/infantlab/videoannotator:9.8.7'
+    }
+
+    It 'reads a file GitHub serves as bytes' {
+        Mock Invoke-WebRequest { [pscustomobject]@{ Content = [Text.Encoding]::UTF8.GetBytes('param()') } }
+        Invoke-VaHttp 'https://github.com/x/install.ps1' | Should -BeExactly 'param()'
+    }
+
+    It 'has an installer that fetches its own release' {
+        # Read, not run: running it would change this computer's PATH.
+        $text = Get-Content -Raw -Path (Join-Path $TestDrive 'install.ps1')
+        $text | Should -Match "\`$release = '9\.8\.7'"
+        $text | Should -Match "\`$release\.StartsWith\('@'\)"
+        $text | Should -Not -Match '@VERSION@'
+    }
+}
+
+Describe 'a development launcher' {
+    It 'runs the saved image, or the latest' {
+        $script:VaVersion = '@VERSION@'
+        Test-VaDevelopment | Should -BeTrue
+        Get-VaImage -Option '' -Saved '' | Should -BeExactly 'ghcr.io/infantlab/videoannotator:latest'
+    }
+}

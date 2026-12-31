@@ -591,7 +591,10 @@ function Invoke-VaHttp {
     $headers = @{}
     if ($Key) { $headers['Authorization'] = "Bearer $Key" }
     try {
-        return (Invoke-WebRequest -Uri $Url -Headers $headers -UseBasicParsing -TimeoutSec 10).Content
+        $content = (Invoke-WebRequest -Uri $Url -Headers $headers -UseBasicParsing -TimeoutSec 10).Content
+        # Bytes, not text, for a file GitHub serves as application/octet-stream.
+        if ($content -is [byte[]]) { return [Text.Encoding]::UTF8.GetString($content) }
+        return $content
     } catch {
         return $null
     }
@@ -729,10 +732,15 @@ function Invoke-VaRestart {
 # Commands
 # ---------------------------------------------------------------------------
 
+# Whether this is a source checkout's launcher. Never compared with the whole
+# placeholder: release CI replaces that everywhere, here too, and then every
+# released launcher took itself for a development one (up to 1.7.2).
+function Test-VaDevelopment { return $script:VaVersion.StartsWith('@') }
+
 function Get-VaImage {
     param([string]$Option, [string]$Saved)
     if ($Option) { return $Option }
-    if ($script:VaVersion -eq '@VERSION@') {
+    if (Test-VaDevelopment) {
         if ($Saved) { return $Saved }
         return "$($script:VaImageRepo):latest"
     }
@@ -742,7 +750,7 @@ function Get-VaImage {
 
 # Pull, start, wait, connect, save.
 function Invoke-VaLaunch {
-    if ($script:VaVersion -eq '@VERSION@' -and -not $script:ImageOption) {
+    if ((Test-VaDevelopment) -and -not $script:ImageOption) {
         Write-VaSay "(development launcher: running $($script:Image))"
     }
     Split-VaShare
@@ -962,7 +970,7 @@ function Get-VaLatestRelease {
 function Invoke-VaCommandUpdate {
     param([switch]$Continue)
     Use-VaEngine
-    if (-not $Continue -and $script:VaVersion -ne '@VERSION@') {
+    if (-not $Continue -and -not (Test-VaDevelopment)) {
         $latest = Get-VaLatestRelease
         if ($latest -and (Test-VaNewer $latest $script:VaVersion)) {
             Write-VaSay "Updating the start-up program to $latest..."
