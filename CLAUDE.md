@@ -67,7 +67,8 @@ Backward Compatibility by Default). `/speckit-plan`'s Constitution Check gate ev
 against it.
 
 ## Current Plan
-v1.7.3, a launcher fix with the app unchanged, released 2026-12-31 (PR #19, tag `v1.7.3`, image
+v1.7.3, a launcher fix with the app unchanged, released 2026-12-31 (PR #19 → `de8a560`, tag `v1.7.3`,
+Zenodo 10.5281/zenodo.25844075, image
 `ghcr.io/infantlab/videoannotator:1.7.3`). v1.7.2, fixes from filming the tutorial, released 2026-12-31 (PR #18 → `357cfa6`, tag `v1.7.2`,
 Zenodo 10.5281/zenodo.25841208, image `ghcr.io/infantlab/videoannotator:1.7.2`). v1.7.1, security and
 review fixes, released 2026-12-30 (PRs #15 and #17 → `3e12302`, tag `v1.7.1`,
