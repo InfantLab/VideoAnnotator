@@ -11,7 +11,7 @@ from videoannotator.utils.logging_config import get_logger
 
 logger = get_logger("videoannotator.version")
 __version__ = "1.7.3"
-__version_info__ = (1, 7, 2, "final")
+__version_info__ = (1, 7, 3, "final")
 # Release version for v1.7.3
 __release_date__ = "2026-12-31"
 __author__ = "VideoAnnotator Team"
